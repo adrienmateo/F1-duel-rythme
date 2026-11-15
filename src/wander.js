@@ -108,13 +108,13 @@ addEventListener("scroll", () => {
 
 // Mobile : la traversée du bouton « Chapitre suivant »
 const wanderIO = new IntersectionObserver((es) => es.forEach((e) => {
-  if (!e.isIntersecting || e.intersectionRatio < 0.9 || !MOB() || !wanderOk() || WANDER.chapSeen === NAV.chap) return;
-  WANDER.chapSeen = NAV.chap;
+  if (!e.isIntersecting || e.intersectionRatio < 0.9 || !MOB() || !wanderOk() || WANDER.chapSeen === NAV.chap || !e.target.closest(".ch-row.open")) return;
+  WANDER.chapSeen = NAV.chap; const tgt = e.target;
   setTimeout(() => {
-    const r = $("#mchap-next").getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+    const r = tgt.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
     const y = r.top + r.height / 2, W = innerWidth;
     wanderDrive((u) => { const e = 1 - Math.pow(1 - u, 1.6); return [-50 + e * (W + 100), y + Math.sin(u * Math.PI) * -6]; }, 1500,
       (u) => (u > 0.55 && u < 0.85 ? Math.sin(((u - 0.55) / 0.3) * Math.PI) * -0.45 : 0), 0.85);
   }, 250);
 }), { threshold: [0.9] });
-wanderIO.observe($("#mchap-next"));
+// les boutons « Chapitre suivant » sont observés quand les lignes sont dessinées (renderChapterCards)
