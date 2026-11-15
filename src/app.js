@@ -245,7 +245,19 @@ function buildModel(session, raw) {
   const isOut = (r) => !r || r.dnf || r.dns || r.dsq;
   const titleCase = (s) => String(s || "").toLowerCase().replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase());
 
-  drivers = raw.drivers.filter((x) => A.drivers.has(x.driver_number)).map((x) => {
+  // Remplaçant arrivé sans écurie (ex. Hirakawa chez Haas au Mexique 2026) : on garde son nom
+  // et on le rattache à la seule écurie qui n'a qu'une voiture en course. Si c'est ambigu, on ne devine pas.
+  const racing = raw.drivers.filter((x) => A.drivers.has(x.driver_number));
+  const orphans = racing.filter((x) => !x.team_name);
+  const perTeam = new Map();
+  for (const x of racing) if (x.team_name) perTeam.set(x.team_name, [...(perTeam.get(x.team_name) || []), x]);
+  const alone = [...perTeam.values()].filter((ds) => ds.length === 1);
+  if (orphans.length === 1 && alone.length === 1) {
+    const mate = alone[0][0];
+    Object.assign(orphans[0], { team_name: mate.team_name, team_colour: orphans[0].team_colour || mate.team_colour });
+  }
+
+  drivers = racing.map((x) => {
     const s = A.drivers.get(x.driver_number), r = results.get(x.driver_number);
     const first = x.first_name || "", lastN = x.last_name || "";
     const name = first && lastN ? `${first} ${titleCase(lastN)}` : titleCase(x.full_name || x.broadcast_name || x.name_acronym);

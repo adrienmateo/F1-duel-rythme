@@ -1,0 +1,38 @@
+# Journal des décisions
+
+La plus récente en haut.
+
+## 2026-11-14 — Remplaçant sans écurie dans les données
+
+**Contexte :** au Mexique 2026, le remplaçant de Haas (Hirakawa) arrive sans écurie ni couleur ; il s'affichait en gris et Bearman n'avait pas de duel.
+**Décision :** garder le nom fourni par les données et rattacher le pilote à la seule écurie qui n'a qu'une voiture en course ; ne rien deviner si c'est ambigu.
+**Écarté :** liste de pilotes écrite à la main (devient fausse à chaque changement de pilote).
+
+## 2026-11-14 — Page du GP : sommaire qui se déplie
+
+**Contexte :** la page doit se lire comme un fil tout en restant légère.
+**Options étudiées :** onglets de chapitres, long fil continu, sommaire qui se déplie, fil d'aperçus.
+**Décision :** sommaire qui se déplie, un chapitre ouvert à la fois, « n/4 chapitres vus » et « Chapitre suivant ».
+**Raison :** garde l'expérience allégée actuelle, où l'on ouvre ce qu'on veut.
+**Écarté :** remplacer « La course » par un replay sur le tracé (on ne pouvait plus choisir les pilotes comparés).
+
+## 2026-11-14 — Choix du GP sans connaître le calendrier
+
+**Contexte :** les visiteurs ne connaissent pas l'ordre des courses ; faire défiler toute la saison pour trouver un GP est pénible.
+**Options étudiées :** grille de la saison, cartes qui défilent, carte du monde, rangée nommée avec recherche.
+**Décision :** carte du monde sur ordinateur ; rangée nommée (mois, tracé, pays) avec recherche et « Premier / Dernier » partout, seule sur téléphone.
+**Raison :** on reconnaît un pays ou un tracé ; la carte est trop serrée au doigt.
+
+## 2026-11-14 — Couleurs : on garde la palette actuelle
+
+**Contexte :** refonte de l'expérience de visite.
+**Options étudiées :** plusieurs palettes (crème, prune, indigo), grands blocs foncés, variantes claires.
+**Décision :** palette, police et couleurs des pilotes et des pneus actuelles, inchangées.
+**Raison :** la direction artistique actuelle est jugée réussie ; seule l'expérience change.
+**Écarté :** grands aplats foncés (trop éloignés de l'esprit du site).
+
+## 2026-11-14 — Une page de garde avant les Grands Prix
+
+**Contexte :** sans explication orale, on ne comprend pas ce que propose le site.
+**Décision :** page de garde : scène (à concevoir), « La F1, tour par tour », une phrase, le bouton « Voir les Grands Prix », des statistiques réelles et un encart championnat masqué par défaut. Aucun résultat avant d'ouvrir un GP.
+**Écarté :** liste de questions générique en guise d'introduction (impersonnelle).

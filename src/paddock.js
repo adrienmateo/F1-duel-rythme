@@ -139,7 +139,7 @@ function pkShow(q) {
   // Jamais pendant une saisie, jamais devant un bouton, un lien ou un champ : on cherche une place libre en bas de l'écran
   const ae = document.activeElement; if (ae && (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && /^(text|email|search|number|tel|url|password)$/.test(ae.type)))) return q != null ? undefined : pkSchedule(PK_TEST ? 2000 : 20000);
   const w = MOB() ? 112 : 140, h = Math.round(w * 0.6), min = 16, max = innerWidth - w - 16;
-  const busyAt = (x, y) => { const el = document.elementFromPoint(x, y); return !!el?.closest("input, select, textarea, label, .pk-modal, .btn, .hf-cta, .hp-go, .share-btn, .mtabs, nav, header"); };
+  const busyAt = (x, y) => { const el = document.elementFromPoint(x, y); return !!el?.closest("input, select, textarea, label, .pk-modal, .btn, .pick-go, .hp-go, .share-btn, .mtabs, nav, header"); };
   const free = (left) => { for (const fx of [0.1, 0.5, 0.9]) for (const fy of [0.15, 0.6, 0.95]) if (busyAt(left + fx * w, innerHeight - h + fy * h)) return false; return true; };
   let left = null;
   for (let t = 0; t < 14 && left == null; t++) { const c = Math.round(min + Math.random() * Math.max(0, max - min)); if (free(c)) left = c; }
