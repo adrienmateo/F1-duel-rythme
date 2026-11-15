@@ -1,0 +1,209 @@
+/* Habillage « télé calme » : angles nets, barrettes en biais, titres Archivo en capitales, filets à l'accent.
+   Organisé par zone ; chargé après tous les autres styles. Couleurs = variables de head.html (palette Indigo, clair).
+   Échelle : corps 15 px, chiffres 19 px, titres de section 22-24 px, titre du GP 52 px.
+   Graisses : titres 800, libellés 700. Capitales : titres, surtitres, libellés courts seulement. */
+
+:root {
+  --tv-ease: cubic-bezier(.22, 1, .36, 1);
+  --tv-cut: 8px;
+  --tv-par: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);            /* parallélogramme discret */
+  --tv-bar: polygon(0 0, 100% 0, calc(100% - var(--tv-cut)) 100%, 0 100%);    /* barrette : bord droit en biais */
+  --tv-skew: skewX(-12deg);
+  --tv-num: 19px;                                                              /* chiffres mis en avant ≈ 1,25 × corps */
+}
+
+/* ---------- Typo commune : surtitres, titres ---------- */
+.eyebrow, .mc-title, .mc-k, .log-title, .board-head, .st-h, .under-head .lbl, table.x th,
+.garde-stats span, .gp small, .hw-k, .dsect-k, .mom-k, .ex-ref-k, .circ-pair-k, .champ-h {
+  font-family: var(--display); font-weight: 700; font-stretch: 125%; text-transform: uppercase; letter-spacing: .12em;
+}
+.eyebrow { font-size: 11px; display: inline-flex; align-items: center; gap: 7px; }
+.eyebrow::before { content: ""; width: 12px; height: 2px; background: var(--accent); flex: none; }
+h1, .home-h { font-weight: 800; font-stretch: 125%; letter-spacing: -.01em; line-height: 1; }
+.home-h { font-size: clamp(28px, 6vw, 48px); }
+h2 { font-family: var(--display); font-weight: 800; font-stretch: 125%; text-transform: uppercase; letter-spacing: -.005em; line-height: 1.05; font-size: clamp(20px, 2.4vw, 24px); }
+.under-head h3 { font-weight: 800; font-stretch: 125%; text-transform: uppercase; font-size: 17px; }
+
+/* ---------- Boutons : coupes en biais, casse normale ---------- */
+.btn, .hp-go, .pick-go, .garde-cta, .map-zoom button, .hq-b, .share-btn, .ch-next {
+  border-radius: 0; clip-path: var(--tv-par); box-shadow: none;
+  font-family: var(--display); font-weight: 700; font-stretch: 112%; letter-spacing: .01em;
+  padding-inline: 18px; transition: transform .2s var(--tv-ease), filter .2s var(--tv-ease), background .2s var(--tv-ease);
+}
+.btn:hover, .hp-go:hover, .pick-go:hover, .garde-cta:hover { box-shadow: none; filter: brightness(1.08); transform: translateY(-1px); }
+/* Les boutons à contour deviennent pleins (le biais couperait le contour) */
+.btn.ghost, .share-btn, .ch-next, .hq-b, .map-zoom button { border-color: transparent; background: var(--track); color: var(--ink); }
+.btn.ghost:hover, .share-btn:hover, .ch-next:hover, .hq-b:hover, .map-zoom button:hover { border-color: transparent; background: var(--line); }
+.map-zoom button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.ch-alt { border-radius: 0; font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+.ch-next small { font-family: var(--body); letter-spacing: 0; font-weight: 500; }
+/* Le biais rogne le contour de focus : on le dessine à l'intérieur */
+.btn:focus-visible, .hp-go:focus-visible, .pick-go:focus-visible, .garde-cta:focus-visible, .map-zoom button:focus-visible,
+.hq-b:focus-visible, .share-btn:focus-visible, .ch-next:focus-visible, .chip:focus-visible, .tower-row:focus-visible,
+nav.sections a:focus-visible, .tabs button:focus-visible, .home-years button:focus-visible {
+  outline: none; box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+/* ---------- Onglets ---------- */
+.tabs, .seg { border-radius: 4px; }
+.tabs button, .seg button { border-radius: 0; font-family: var(--display); font-weight: 700; font-stretch: 112%; letter-spacing: .01em; font-size: 13px; }
+.tabs .ind, .seg .ind { border-radius: 0; clip-path: var(--tv-par); box-shadow: none; }
+.home-years button { border-radius: 0; clip-path: var(--tv-par); font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+
+/* ---------- Puces pilotes ---------- */
+.chip { border-radius: 0; clip-path: var(--tv-par); border-color: transparent; background: var(--track); padding: 4px 12px 4px 10px; box-shadow: none;
+  font-family: var(--display); font-weight: 700; font-stretch: 112%; letter-spacing: .02em; }
+.chip:hover { box-shadow: none; background: var(--line); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--page); border-color: transparent; }
+.chip .sw { border-radius: 0; transform: var(--tv-skew); }
+
+/* ---------- En-tête du site ---------- */
+.logo { border-radius: 0; clip-path: var(--tv-par); width: 32px; }
+nav.sections a { border-radius: 0; clip-path: var(--tv-par); padding: 6px 12px;
+  font-family: var(--display); font-weight: 700; font-stretch: 112%; letter-spacing: .01em; font-size: 13px; }
+nav.sections .ind { border-radius: 0; clip-path: var(--tv-par); }
+.gp-pick { border-radius: 4px; }
+.gp-pick select { font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+
+/* ---------- Cartes : angles nets, coin coupé en bas à droite ---------- */
+.card, .ch-row, .garde-champ, .pick-in, .replay, .board, .fr-card, .hs-peek-in, .stat, .srow { border-radius: 4px; }
+/* Cartes à graphiques : pas de clip-path (il rognerait les infobulles ECharts qui débordent), un biseau dessiné dans le coin */
+.card, .ch-row { position: relative; }
+.card::after, .ch-row::after {
+  content: ""; position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; pointer-events: none;
+  background: linear-gradient(to top left, var(--track) 50%, transparent 50%);
+}
+/* Blocs sans contenu qui déborde : vrai coin coupé */
+.garde-champ, .pick-in, .fr-card, .hs-peek-in { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
+
+/* ---------- Accueil : page de garde ---------- */
+.garde-h { font-weight: 800; font-size: clamp(34px, 7vw, 52px); line-height: 1; letter-spacing: -.01em; }
+.garde-lights i { border-radius: 2px; transform: var(--tv-skew); }
+.garde-stats { border-left: 2px solid var(--accent); padding-left: 14px; gap: 14px 26px; }
+.garde-stats b { font-family: var(--display); font-weight: 800; font-stretch: 100%; font-size: 28px; line-height: 1; }
+.garde-champ { border-top: 2px solid var(--accent); }
+.gc-top b { font-weight: 800; font-stretch: 125%; letter-spacing: .03em; }
+.gc-top button { font-family: var(--display); font-weight: 700; font-stretch: 112%; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
+.gc-row { font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+.gc-row i { border-radius: 0; transform: var(--tv-skew); }
+.gc-row em { font-family: var(--display); font-weight: 800; font-stretch: 100%; }
+.gc-more { font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+
+/* Accueil : saison en barrettes */
+#home .hs-dots { gap: 4px; }
+#home .hs-dot, #home button.hs-dot, #home button.hs-dot:hover { border-radius: 0; transform: var(--tv-skew); }
+.hs-txt b { font-family: var(--display); font-weight: 800; font-stretch: 100%; }
+.hp-t b { font-weight: 800; font-stretch: 125%; font-size: 20px; }
+.hp-t small { font-family: var(--display); font-weight: 700; font-stretch: 112%; text-transform: uppercase; letter-spacing: .08em; }
+.hs-peek.on .hs-peek-in { box-shadow: inset 2px 0 0 var(--accent); }
+
+/* Accueil : recherche, rangée des GP, GP choisi */
+.hq input { border-radius: 4px; }
+.gp { border-radius: 3px; }
+.gp b { font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+.gp small { font-size: 11px; letter-spacing: .08em; }
+.gp.on { box-shadow: inset 0 -2px 0 var(--accent); }
+.pick-in { box-shadow: var(--sh-md), inset 2px 0 0 var(--accent); }
+.pick-t b { font-weight: 800; font-size: clamp(20px, 4vw, 24px); line-height: 1.05; }
+.pick-t small { font-family: var(--display); font-weight: 700; font-stretch: 112%; text-transform: uppercase; letter-spacing: .08em; }
+.map-tip { border-radius: 0; font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+
+/* ---------- Page du GP : en-tête ---------- */
+#gp-section h1#headline { font-size: clamp(32px, 4.2vw, 52px); line-height: 1; font-weight: 800; letter-spacing: -.01em; }
+#gp-meta { font-family: var(--display); font-weight: 700; font-stretch: 112%; text-transform: uppercase; letter-spacing: .08em; font-size: 12px; }
+.hc-hint { font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+
+/* ---------- Classement : barrettes télé ---------- */
+.tower { display: grid; gap: 3px; }
+.tower-row { border-radius: 0; clip-path: var(--tv-bar); padding: 10px 18px 10px 0; gap: 12px; background: var(--surface-2); border-color: transparent; }
+.tower-row:hover { background: var(--track); }
+.tower-row.p1 { background: var(--purple-soft); border-color: transparent; }
+.tower-row .pos { width: 40px; flex: none; text-align: center; font: 800 var(--tv-num)/1 var(--display); font-stretch: 100%; color: var(--ink-2); }
+.tower-row.p1 .pos { color: var(--accent); }
+.tower-row .bar { width: 4px; height: 24px; border-radius: 0; transform: var(--tv-skew); }
+.tower-row .name { font-family: var(--display); font-weight: 700; font-stretch: 112%; font-size: 15px; letter-spacing: .005em; }
+.tower-row .val { font: 700 15px var(--display); font-stretch: 100%; font-variant-numeric: tabular-nums; }
+.tower-row .tag { font-family: var(--display); font-weight: 700; font-stretch: 125%; letter-spacing: .1em; text-transform: uppercase; }
+
+/* ---------- La course en bref, frise ---------- */
+#kpis.bref { border-top: 2px solid var(--accent); }
+.bref li b { font-family: var(--display); font-weight: 800; font-stretch: 112%; font-size: 15px; }
+.fr-head, .fr-laps { font-family: var(--display); font-weight: 700; font-stretch: 125%; text-transform: uppercase; letter-spacing: .12em; }
+.fr-card b { font-weight: 800; font-stretch: 112%; font-size: 16px; }
+.fr-row b { font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+.fr-row .fr-lap { font-family: var(--display); font-weight: 700; font-stretch: 100%; }
+.log-row .lap { font: 700 13px var(--display); font-stretch: 100%; }
+
+/* ---------- Chapitres (lignes à déplier) ---------- */
+.mc-title { font-size: 12px; color: var(--ink-2); }
+.ch-bars i { border-radius: 0; transform: var(--tv-skew); }
+.ch-row.open { box-shadow: inset 2px 0 0 var(--accent), var(--sh-lg); }
+.mc-k { font-size: 11px; gap: 8px; }
+.mc-n { font: 800 15px/1 var(--display); font-stretch: 100%; color: var(--accent); letter-spacing: 0; }
+.ch-btn b { font-family: var(--display); font-weight: 800; font-stretch: 125%; text-transform: uppercase; letter-spacing: -.005em; font-size: 22px; line-height: 1.1; }
+.mc-sw i { border-radius: 0; transform: var(--tv-skew); }
+.howto { border-radius: 4px; }
+.howread { border-radius: 4px; box-shadow: inset 2px 0 0 var(--accent); }
+
+/* ---------- Moments ---------- */
+.mom-n { font: 800 var(--tv-num)/1 var(--display); font-stretch: 100%; }
+.mom-t { font-family: var(--display); font-weight: 800; font-stretch: 112%; font-size: 20px; line-height: 1.2; }
+
+/* ---------- La course : replay et classement au tour ---------- */
+.replay { box-shadow: inset 2px 0 0 var(--accent); }
+.replay #lapn { font: 800 var(--tv-num) var(--display); font-stretch: 112%; }
+.replay .btn.on { background: var(--ink); color: var(--page); }
+.board-sc { border-radius: 0; clip-path: var(--tv-par); padding-inline: 8px; font-family: var(--display); font-weight: 800; }
+.brow { clip-path: var(--tv-bar); }
+.brow .bp { font: 700 14px var(--display); font-stretch: 100%; text-align: center; }
+.brow .bsw { border-radius: 0; transform: var(--tv-skew); }
+.brow .bc { font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+.brow .bg { font-family: var(--display); font-weight: 700; font-stretch: 100%; font-variant-numeric: tabular-nums; }
+.lc-handle { border-radius: 0; clip-path: var(--tv-par); padding-inline: 10px; font-family: var(--display); font-weight: 800; }
+
+/* ---------- Duels ---------- */
+.duel { border-radius: 0; }
+.duel .team { font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+.duel .track, .duel .fill { border-radius: 0; clip-path: var(--tv-bar); }
+.duel .who { font-family: var(--display); font-weight: 700; font-stretch: 112%; }   /* pas de capitales : « +0,374 s » garde son s */
+.duel .who .gap { font-weight: 800; font-stretch: 100%; font-variant-numeric: tabular-nums; }
+.strat { border-radius: 0; clip-path: var(--tv-par); padding-inline: 7px; font-family: var(--display); font-weight: 800; font-stretch: 112%; letter-spacing: .06em; }
+
+/* ---------- Stratégies ---------- */
+.st-n, .st-c { font-family: var(--display); font-weight: 800; font-stretch: 100%; }
+.st-bar, .st-bar i { border-radius: 0; }
+.st-bar i { clip-path: var(--tv-bar); }
+.pit .rk { font: 700 13px var(--display); font-stretch: 100%; }
+.pit .bar, .pit .bar i { border-radius: 0; }
+.pit .v { font-family: var(--display); font-weight: 700; font-stretch: 100%; }
+
+/* ---------- Explorer ---------- */
+.ex-ref button { border-radius: 0; clip-path: var(--tv-par); font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+.cw { font-weight: 800; font-stretch: 112%; font-size: var(--tv-num); }
+.srow b { font: 800 15px var(--display); font-stretch: 112%; }
+.srow .sv { font-family: var(--display); font-weight: 700; font-stretch: 100%; }
+.stot { font: 800 var(--tv-num) var(--display); font-stretch: 100%; }
+.reg-key i { border-radius: 0; }
+.stat .v { font: 800 var(--tv-num) var(--display); font-stretch: 100%; }
+
+/* ---------- Mobile ---------- */
+@media (max-width: 640px) {
+  #gp-section h1#headline { font-size: clamp(28px, 9vw, 34px); }
+  .garde-h { font-size: clamp(30px, 9vw, 36px); }
+  .mtabs button { border-radius: 0; clip-path: var(--tv-par); font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+  .mdots i { border-radius: 0; transform: var(--tv-skew); }
+  .mst .v { font-family: var(--display); font-weight: 800; font-stretch: 100%; }
+  .mst .l, .mlist-head { font-family: var(--display); font-weight: 700; font-stretch: 125%; text-transform: uppercase; letter-spacing: .1em; }
+  .mrow .p { font-family: var(--display); font-weight: 800; font-stretch: 100%; }
+  .tower-row { padding-right: 14px; gap: 10px; }
+  .tower-row .pos { width: 34px; font-size: 17px; }
+  .tower-row .val { text-align: right; }
+  .tower-row:not(.p1) .val { white-space: nowrap; }
+  .ch-btn b { font-size: 18px; }
+  .exquick button { border-radius: 0; clip-path: var(--tv-par); font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .hp-go, .pick-go, .garde-cta, .chip, .ch-row { transition: none; }
+  .btn:hover, .hp-go:hover, .pick-go:hover, .garde-cta:hover { transform: none; }
+}

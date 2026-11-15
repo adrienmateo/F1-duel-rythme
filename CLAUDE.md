@@ -21,7 +21,7 @@ Dépôt : https://github.com/adrienmateo/F1-duel-rythme. L'ancienne adresse Netl
 - Info générale dans les chapitres ; le choix des pilotes se fait dans « Compare les pilotes de ton choix » (Explorer).
 
 ## Construction
-- `python3 build.py` assemble `index.html` : `src/head.html` + styles (`extra.css`, `mobile.css`, `pace.css`, `nav.css`, `arcade.css`) + `src/body.html` + UN seul `<script>` (`app.js`, `moments.js`, `mobile.js`, `pace.js`, `nav.js`, `wander.js`, `paddock.js`, `arcade.js`).
+- `python3 build.py` assemble `index.html` : `src/head.html` + styles (`extra.css`, `mobile.css`, `pace.css`, `nav.css`, `arcade.css`, `habillage.css`) + `src/body.html` + UN seul `<script>` (`app.js`, `moments.js`, `mobile.js`, `pace.js`, `nav.js`, `wander.js`, `paddock.js`, `arcade.js`).
   Même portée pour tout le script : les fonctions sont hissées, les `const` ne le sont pas. Toujours éditer `src/`, puis relancer `build.py`.
 - Le bloc « Calcul » de `index.html` (entre `/* ======================= Calcul` et `/* ======================= Rendu`) est relu par `report.mjs` et `archive.mjs` via `new Function` (`analyse`, `compactRace`, `gridFromPositions`) : ne pas casser ces repères.
 
