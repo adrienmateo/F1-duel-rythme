@@ -48,6 +48,7 @@ body.at-home { overflow: hidden; }
 main > #moments, main > #course, main > #rythme, main > #duels, main > #strategies, main > #explorer { display: none !important; }
 /* Aucun résultat visible derrière l'accueil ni pendant que le GP choisi se charge */
 body.at-home main, body.gp-wait main { visibility: hidden; }
+body.at-home .ch-row.open .ch-body, body.gp-wait .ch-row.open .ch-body { visibility: hidden; transition: grid-template-rows .45s cubic-bezier(.22, 1, .36, 1), visibility 0s; }
 .mchaps { display: grid; gap: 10px; margin: 26px 0 8px; }
 .ch-head { display: flex; justify-content: space-between; align-items: center; gap: 12px 18px; flex-wrap: wrap; margin: 4px 2px 0; }
 .mc-title { font: 700 12px var(--body); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }

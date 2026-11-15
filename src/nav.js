@@ -195,7 +195,7 @@ function renderChapterCards() {
       `<div class="ch-body" id="chb-${c.id}" role="region" aria-labelledby="chh-${c.id}"><div class="ch-in"><div class="ch-foot">${c.id === "pneus" ? `<button type="button" class="ch-alt" data-alt="explorer">Comparer les pilotes de ton choix</button>` : ""}<button type="button" class="ch-next" data-next="${nx.id}"><span><small>Chapitre suivant</small><br><b>${nx.k}</b></span>${CH_CHEV}</button></div></div></div></div>`;
   }).join("");
   $$("#mchaps .ch-btn").forEach((b) => b.addEventListener("click", () => { const { g } = parseHash(), id = b.closest(".ch-row").dataset.ch; navGo(NAV.chap === id ? "#" + g : `#${g}/${id}`); }));
-  $$("#mchaps .ch-next").forEach((b) => { b.addEventListener("click", () => { const { g } = parseHash(); navGo(`#${g}/${b.dataset.next}`, true); }); try { wanderIO.observe(b); } catch {} });
+  $$("#mchaps .ch-next").forEach((b) => { b.addEventListener("click", () => { const { g } = parseHash(), nx = b.dataset.next; navGo(`#${g}/${nx}`, true); setTimeout(() => $("#chh-" + nx)?.focus({ preventScroll: true }), 0); }); try { wanderIO.observe(b); } catch {} });
   $$("#mchaps .ch-alt").forEach((b) => b.addEventListener("click", () => { const { g } = parseHash(); navGo(`#${g}/${b.dataset.alt}`, true); }));
   updateSeen();
   const { g, c } = parseHash(); if (c && RACE && g === slugOf(RACE)) setTimeout(() => openChapter(c), 60); // adresse ouverte directement ou GP rechargé : le chapitre demandé se déplie
@@ -218,8 +218,10 @@ function openChapter(id) {
     NAV.chap = id;
     const sk = +$("#gp").value; if (sk) { if (!NAV.seen.has(sk)) NAV.seen.set(sk, new Set()); NAV.seen.get(sk).add(id); updateSeen(); }
     clearTimeout(NAV.settleT);
+    const fitCharts = () => Object.values(charts).forEach((ch) => { if (ch.el && row.contains(ch.el)) { if (ch.inst) ch.inst.resize(); else if (ch.el.offsetParent) draw(ch.el.id); } });
+    requestAnimationFrame(() => requestAnimationFrame(fitCharts)); // la largeur est connue dès que le corps est visible
     NAV.settleT = setTimeout(() => {
-      Object.values(charts).forEach((ch) => { if (ch.el && row.contains(ch.el)) { if (ch.inst) ch.inst.resize(); else if (ch.el.offsetParent) draw(ch.el.id); } });
+      fitCharts();
       $$(".mswipe", row).forEach((w) => w._refit && w._refit()); placeIndicators(); placeCursor();
       row.classList.add("settled");
       if (Math.abs(row.getBoundingClientRect().top - 76) > 60) row.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
@@ -241,7 +243,7 @@ function releaseChap(id) {
 }
 function closeChapter() {
   if (!NAV.chap) return;
-  collapseChap(NAV.chap); NAV.chap = null; markNav("gp-section");
+  clearTimeout(NAV.settleT); collapseChap(NAV.chap); NAV.chap = null; markNav("gp-section");
   setTimeout(placeIndicators, reduce ? 0 : 500);
 }
 
