@@ -70,6 +70,10 @@ body.at-home .ch-row.open .ch-body, body.gp-wait .ch-row.open .ch-body { visibil
 .mc-sw { display: flex; flex-direction: column; gap: 4px; }
 .mc-sw i { display: block; width: 26px; height: 6px; border-radius: 3px; }
 .mc-prev { display: none; }
+.mc-prev .pv-line { fill: none; stroke-width: 2.6; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.mc-prev .pv-ghost { fill: none; stroke: var(--grey-line); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.mc-prev text { font: 600 11px var(--mono); fill: var(--ink-2); }
+.mc-prev .pv-code { font-weight: 700; fill: var(--ink); }
 .ch-chev { width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); transition: transform .45s cubic-bezier(.22, 1, .36, 1), color .2s; }
 .ch-chev svg { width: 18px; height: 18px; }
 .ch-row.open .ch-chev { transform: rotate(90deg); color: var(--accent); }
