@@ -4641,7 +4641,7 @@ const ARC_ACTIONS = [["up", "Accélérer"], ["down", "Freiner"], ["left", "Tourn
 const ARC_DEFAULT_KEYS = { up: ["ArrowUp", "z", "w"], down: ["ArrowDown", "s"], left: ["ArrowLeft", "q", "a"], right: ["ArrowRight", "d"], view: ["c"] };
 const arcKeyName = (k) => ({ ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", " ": "Espace" })[k] || (k.length === 1 ? k.toUpperCase() : k);
 function arcLoadKeys() { try { const v = JSON.parse(localStorage.getItem(ARC.keysKey)); if (v && ARC_ACTIONS.every(([a]) => Array.isArray(v[a]))) return v; } catch {} return JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); }
-function arcLoadSet() { const d = { sens: 1, mode: "boutons", inv: false, lvl: 1, gfx: null, snd: false }; try { const v = JSON.parse(localStorage.getItem(ARC.setKey)); if (v) return { sens: +v.sens || 1, mode: v.mode === "inclinaison" ? "inclinaison" : "boutons", inv: !!v.inv, lvl: [0, 1, 2].includes(+v.lvl) ? +v.lvl : 1, gfx: ["standard", "ultra"].includes(v.gfx) ? v.gfx : null, snd: !!v.snd }; } catch {} return d; }
+function arcLoadSet() { const d = { sens: 1, mode: "boutons", inv: false, lvl: 1, gfx: null, snd: false, line: 2 }; try { const v = JSON.parse(localStorage.getItem(ARC.setKey)); if (v) return { sens: +v.sens || 1, mode: v.mode === "inclinaison" ? "inclinaison" : "boutons", inv: !!v.inv, lvl: [0, 1, 2].includes(+v.lvl) ? +v.lvl : 1, gfx: ["standard", "ultra"].includes(v.gfx) ? v.gfx : null, snd: !!v.snd, line: [0, 1, 2].includes(+v.line) ? +v.line : 2 }; } catch {} return d; }
 // Niveaux, calés sur un pilote automatique à trajectoire parfaite : Rookie = vainqueur un peu ralenti,
 // Pilote = son vrai meilleur tour, Champion = plus rapide que lui (le pilote automatique fait à peine jeu égal)
 const ARC_LVLS = [["Rookie", 1.02], ["Pilote", 0.985], ["Champion", 0.95]];
@@ -4892,6 +4892,10 @@ async function arcOpen(cfg) {
       <label class="a-opt"><input type="radio" name="arc-gfx" value="ultra" id="arc-g-u"><span><b>Ultra</b> Ombrage d'ambiance, herbe en brins, reflets d'un vrai panorama sur la voiture. Pour ordinateur.</span></label>
       <label class="a-opt"><input type="radio" name="arc-gfx" value="standard" id="arc-g-s"><span><b>Standard</b> Plus fluide, conseillé sur téléphone.</span></label>
       <p class="a-hint">S'applique au prochain lancement du jeu.</p></div>
+    <div class="a-gfx"><h3>TRAJECTOIRE IDÉALE</h3>
+      <label class="a-opt"><input type="radio" name="arc-line" value="2" id="arc-l2"><span><b>Complète</b> Verte pour accélérer, jaune pour lever le pied, rouge pour freiner. Elle rougit plus tôt si tu arrives trop vite.</span></label>
+      <label class="a-opt"><input type="radio" name="arc-line" value="1" id="arc-l1"><span><b>Freinages seulement</b> Seules les zones où il faut freiner sont tracées.</span></label>
+      <label class="a-opt"><input type="radio" name="arc-line" value="0" id="arc-l0"><span><b>Aucune</b> Tu trouves ta ligne tout seul.</span></label></div>
     <p class="a-note">Clavier : clique sur « + » puis appuie sur la touche voulue. Clique sur une touche pour la retirer.</p>
     <div class="a-row"><button class="a-btn" data-a="setok">OK</button><button class="a-btn ghost" data-a="setreset">Touches par défaut</button></div>
   </div></div>
@@ -5116,16 +5120,31 @@ async function arcOpen(cfg) {
     let v = 0; gT = new Float32Array(FIN + 1); for (let j = 0; j < FIN; j++) { const v1 = Math.min(gV[(START + j) % N], Math.sqrt(v * v + 2 * G_ACC * k * k * DS)); gT[j + 1] = gT[j] + 2 * DS / (v + v1 || 1); v = v1; }
     GHOST_TOTAL = gT[FIN];
   }
-  // Panneaux de freinage 3, 2, 1 (150, 100 et 50 m avant l'entrée des virages qui demandent un vrai freinage)
+  /* Trajectoire idéale : ligne de courbure minimale dans la largeur de la piste (extérieur, corde, extérieur),
+     puis vitesse conseillée : adhérence prudente en virage, moteur du joueur en accélération, freinage à 26 m/s² (marge sur les 34 réels) */
+  const RL = new Float32Array(N), RLW = W / 2 - 1.3, vRec = new Float32Array(N), RLC = new Float32Array(N);
+  { for (let it = 0; it < 420; it++) { const kk = it < 220 ? 6 : 3;
+      for (let i = 0; i < N; i++) { const a = (i - kk + N) % N, b = (i + kk) % N;
+        const tx = (P[a].x + L[a].x * RL[a] + P[b].x + L[b].x * RL[b]) / 2 - P[i].x, tz = (P[a].z + L[a].z * RL[a] + P[b].z + L[b].z * RL[b]) / 2 - P[i].z;
+        RL[i] += (Math.max(-RLW, Math.min(RLW, tx * L[i].x + tz * L[i].z)) - RL[i]) * 0.5; } }
+    const rx = (i) => P[i].x + L[i].x * RL[i], rz = (i) => P[i].z + L[i].z * RL[i];
+    for (let i = 0; i < N; i++) { const a = (i - 2 + N) % N, b = (i + 2) % N, h1 = Math.atan2(rx(i) - rx(a), rz(i) - rz(a)), h2 = Math.atan2(rx(b) - rx(i), rz(b) - rz(i));
+      let d = h2 - h1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; RLC[i] = Math.abs(d) / (4 * DS); }
+    for (let pass = 0; pass < 2; pass++) { const c = RLC.slice(); for (let i = 0; i < N; i++) RLC[i] = (c[(i - 1 + N) % N] + c[i] + c[(i + 1) % N]) / 3; }
+    for (let i = 0; i < N; i++) vRec[i] = Math.min(90, Math.sqrt(34 / Math.max(1e-4, RLC[i])));
+    for (let r = 0; r < 2; r++) {
+      for (let i = 1; i < N * 2; i++) { const a = i % N, b = (i - 1) % N, eng = 13 * Math.max(0.05, 1 - (vRec[b] / 93) ** 2); vRec[a] = Math.min(vRec[a], Math.sqrt(vRec[b] ** 2 + 2 * eng * DS)); }
+      for (let i = N * 2; i > 0; i--) { const a = i % N, b = (i + 1) % N; vRec[a] = Math.min(vRec[a], Math.sqrt(vRec[b] ** 2 + 2 * 26 * DS)); } } }
+  // Panneaux de freinage 3, 2, 1 (150, 100 et 50 m avant l'entrée des virages qui demandent un vrai freinage, chicanes comprises)
   { const board = (n) => new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(64, 64, (c, w, h) => { c.fillStyle = "#f4f4f4"; c.fillRect(0, 0, w, h); c.strokeStyle = "#14161b"; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6); c.fillStyle = "#14161b"; c.font = "bold 44px Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(n), w / 2, h / 2 + 3); }) });
     const mats = [null, board(1), board(2), board(3)], postM = new THREE.MeshLambertMaterial({ color: 0x30343c }), panelG = new THREE.PlaneGeometry(1.3, 1.3), postG = new THREE.BoxGeometry(0.12, 1.6, 0.12);
     let lastApex = -999, nb = 0;
     for (let i = 0; i < N; i++) {
-      const v = gV0[i]; let isMin = v < 70; for (let k = -30; k <= 30 && isMin; k++) if (gV0[(i + k + N) % N] < v) isMin = false;
-      if (!isMin || i - lastApex < 40) continue; lastApex = i;
-      let t = i; while (gV0[(t - 1 + N) % N] < v * 1.08 && i - t < 80) t--;
-      let b = t; while (gV0[(b - 1 + N) % N] > gV0[(b + N) % N] && t - b < 200) b--;
-      if ((t - b) * DS < 45) continue;
+      const v = vRec[i]; let isMin = v < 75; for (let k = -20; k <= 20 && isMin; k++) if (vRec[(i + k + N) % N] < v) isMin = false;
+      if (!isMin || i - lastApex < 25) continue; lastApex = i;
+      let t = i; while (vRec[(t - 1 + N) % N] < v * 1.08 && i - t < 80) t--;
+      let b = t; while (vRec[(b - 1 + N) % N] > vRec[(b + N) % N] && t - b < 200) b--;
+      if ((t - b) * DS < 24 || vRec[(b + N) % N] - v < 10) continue;
       const s = -sideOf(i);
       [3, 2, 1].forEach((n) => { const j = (((t - Math.round((n * 50) / DS)) % N) + N) % N; if ((t - j + N) % N > (t - b) + 25 || !clear(j, s * (W / 2 + 4.5))) return;
         const g = new THREE.Group(), p = P[j].clone().addScaledVector(L[j], s * (W / 2 + 4.5));
@@ -5133,6 +5152,28 @@ async function arcOpen(cfg) {
         const pan = new THREE.Mesh(panelG, mats[n]); pan.position.y = 1.9; g.add(pan);
         g.position.set(p.x, H[j] - 0.1, p.z); g.rotation.y = Math.atan2(T[j].x, T[j].z) + Math.PI; g.traverse((o) => (o.castShadow = !!o.isMesh)); scene.add(g); nb++; }); }
     q("tip").hidden = !nb; }
+  // Ligne au sol : verte = accélère, jaune = lève le pied, rouge = freine. Elle rougit plus tôt si tu arrives trop vite (freinage nécessaire > 22 m/s²).
+  const RLB = new Uint8Array(N), rlPos = new Float32Array(N * 6), rlCol = new Float32Array(N * 8), rlIdx = [], rlG = new THREE.BufferGeometry();
+  const RL_C = [[0.16, 0.85, 0.36], [1.0, 0.78, 0.1], [1.0, 0.15, 0.1]];
+  for (let i = 0; i < N; i++) { const n = (i + 1) % N, cx = P[i].x + L[i].x * RL[i], cz = P[i].z + L[i].z * RL[i], y = H[i] + 0.045;
+    rlPos.set([cx + L[i].x * 0.55, y, cz + L[i].z * 0.55, cx - L[i].x * 0.55, y, cz - L[i].z * 0.55], i * 6);
+    const dv = (vRec[n] ** 2 - vRec[i] ** 2) / (2 * DS); RLB[i] = dv < -6 ? 2 : dv < 0.5 && vRec[i] < 86 ? 1 : 0;
+    rlIdx.push(i * 2, i * 2 + 1, n * 2, i * 2 + 1, n * 2 + 1, n * 2); }
+  rlG.setAttribute("position", new THREE.BufferAttribute(rlPos, 3)); rlG.setAttribute("aC", new THREE.BufferAttribute(rlCol, 4)); rlG.setIndex(rlIdx); rlG.attributes.aC.setUsage(THREE.DynamicDrawUsage);
+  const rlMesh = new THREE.Mesh(rlG, new THREE.ShaderMaterial({ vertexShader: "attribute vec4 aC; varying vec4 vC; void main(){ vC = aC; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "varying vec4 vC; void main(){ if (vC.a < 0.01) discard; gl_FragColor = vC; }", transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  rlMesh.frustumCulled = false; rlMesh.renderOrder = 1; scene.add(rlMesh);
+  const rlSet = (i, kind) => { const mode = set.line, c = RL_C[kind], a = mode === 0 ? 0 : kind === 2 ? 0.68 : mode === 1 ? 0 : kind === 1 ? 0.55 : 0.45;
+    for (let v = 0; v < 2; v++) rlCol.set([c[0], c[1], c[2], a], i * 8 + v * 4); };
+  let rlFrom = 0, rlTo = 0;
+  function rlPaintAll() { for (let i = 0; i < N; i++) rlSet(i, RLB[i]); rlFrom = rlTo = 0; rlG.attributes.aC.needsUpdate = true; rlMesh.visible = set.line !== 0; }
+  function rlUpdate() {
+    let jr = 0; if (state === "race" && car.v > 5) { const v2 = car.v * car.v; for (let j = 2; j < 100; j++) { const vr = vRec[(car.i + j) % N]; if (car.v > vr + 1 && (v2 - vr * vr) / (2 * j * DS) > 22) jr = j; } }
+    const from = car.i, to = jr ? car.i + jr : car.i; if (from === rlFrom && to === rlTo) return;
+    for (let k = rlFrom; k <= rlTo; k++) rlSet(k % N, RLB[k % N]);
+    if (jr) for (let k = from; k <= to; k++) rlSet(k % N, 2);
+    rlFrom = from; rlTo = to; rlG.attributes.aC.needsUpdate = true;
+  }
   // Position continue du fantôme à l'instant t (distance interpolée, pas de saut d'un point à l'autre)
   const ghostAt = (t) => { let lo = 0, hi = FIN; while (lo < hi) { const m = (lo + hi) >> 1; if (gT[m] < t) lo = m + 1; else hi = m; } const i = Math.max(0, Math.min(FIN - 1, lo - 1)), f = Math.max(0, Math.min(1, (t - gT[i]) / ((gT[i + 1] - gT[i]) || 1))); return (i + f) * LEN / N; };
 
@@ -5220,7 +5261,7 @@ async function arcOpen(cfg) {
       // surfaces : il effaçait le relief du sol dessous, d'où un rectangle clair sous la voiture sur l'herbe et le gravier. On les cache pendant son calcul.
       if (typeof ao.renderOverride === "function") { const ro = ao.renderOverride.bind(ao);
         ao.renderOverride = (r, mat, ...rest) => { if (mat !== ao.normalMaterial) return ro(r, mat, ...rest);
-          const list = [player.userData.cs, ghost, rain, ...(fx ? fx.meshes : [])].filter(Boolean), vis = list.map((o) => o.visible);
+          const list = [player.userData.cs, ghost, rain, rlMesh, ...(fx ? fx.meshes : [])].filter(Boolean), vis = list.map((o) => o.visible);
           list.forEach((o) => (o.visible = false)); ro(r, mat, ...rest); list.forEach((o, k) => (o.visible = vis[k])); }; } }
     else composer.addPass(new THREE.RenderPass(scene, camera));
     composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(16, 16), .18, .4, .93));
@@ -5376,7 +5417,7 @@ async function arcOpen(cfg) {
   function renderSet() {
     q("acts").innerHTML = ARC_ACTIONS.map(([a, label]) => `<div class="a-act"><span>${label}</span><div class="a-chips">${keys[a].map((k, i) => `<button class="a-chip" data-rm="${a}:${i}" aria-label="Retirer ${esc2(arcKeyName(k))}">${esc2(arcKeyName(k))} <i>×</i></button>`).join("")}<button class="a-chip add ${capture === a ? "wait" : ""}" data-add="${a}">${capture === a ? "Appuie sur une touche…" : "+"}</button></div></div>`).join("");
     const r = root.querySelector("#arc-sens"); r.value = set.sens; q("sensv").textContent = `×${(+set.sens).toFixed(2).replace(".", ",")}`;
-    root.querySelector(set.mode === "inclinaison" ? "#arc-m-i" : "#arc-m-b").checked = true; root.querySelector("#arc-inv").checked = set.inv; root.querySelector(GFXS() === "ultra" ? "#arc-g-u" : "#arc-g-s").checked = true;
+    root.querySelector(set.mode === "inclinaison" ? "#arc-m-i" : "#arc-m-b").checked = true; root.querySelector("#arc-inv").checked = set.inv; root.querySelector(GFXS() === "ultra" ? "#arc-g-u" : "#arc-g-s").checked = true; root.querySelector(`#arc-l${set.line}`).checked = true;
   }
   function renderLvls() {
     q("lvls").innerHTML = ARC_LVLS.map(([n], l) => `<button class="a-lvl ${set.lvl === l ? "on" : ""}" role="radio" aria-checked="${set.lvl === l}" data-lvl="${l}"><b>${n.toUpperCase()}</b><span>fantôme en ${fmt(lvlLap(l))}</span></button>`).join("");
@@ -5392,6 +5433,8 @@ async function arcOpen(cfg) {
   root.querySelector("#arc-inv").addEventListener("change", (e) => { set.inv = e.target.checked; saveSet(); });
   const GFXS = () => set.gfx || GFX;
   root.querySelectorAll('input[name="arc-gfx"]').forEach((r) => r.addEventListener("change", () => { set.gfx = r.value; saveSet(); }));
+  root.querySelectorAll('input[name="arc-line"]').forEach((r) => r.addEventListener("change", () => { set.line = +r.value; saveSet(); rlPaintAll(); }));
+  rlPaintAll();
   root.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.add) { capture = b.dataset.add; renderSet(); return; }
@@ -5570,7 +5613,9 @@ async function arcOpen(cfg) {
     // Fantôme : sur la case voisine de la grille, il rejoint la trajectoire en douceur
     const tg = state === "race" ? (now - t0) / 1000 : state === "end" ? Infinity : 0;
     const sG = Math.min(FIN * DS, ghostS = tg === Infinity ? ghostS : ghostAt(tg)), sAbs = START * DS + sG, uG = (sAbs % LEN) / LEN;
-    const gp = curve.getPointAt(uG), gtan = curve.getTangentAt(uG), side = 2 * Math.max(0, 1 - sG / 150);
+    // Le fantôme suit la trajectoire idéale (il la rejoint en douceur depuis sa case de grille)
+    const gf = ((sAbs / DS) % N + N) % N, gi = Math.floor(gf) % N, rlo = RL[gi] + (RL[(gi + 1) % N] - RL[gi]) * (gf - Math.floor(gf));
+    const gp = curve.getPointAt(uG), gtan = curve.getTangentAt(uG), side = 2 * Math.max(0, 1 - sG / 150) + rlo * Math.min(1, sG / 150);
     ghost.position.set(gp.x - gtan.z * side, hS(sAbs), gp.z + gtan.x * side); ghost.rotation.set(-Math.atan(grade(Math.floor(sAbs / DS) % N)), Math.atan2(gtan.x, gtan.z), 0);
     ghost.visible = state !== "menu";
     // Voiture du joueur, inclinée dans les montées et descentes
@@ -5597,6 +5642,7 @@ async function arcOpen(cfg) {
     const sx = rx + fwd.x * SH_AHEAD, sz = rz + fwd.z * SH_AHEAD; sun.position.set(sx - 60, car.y + 120, sz + 40); sun.target.position.set(sx, car.y, sz);
     const kmh = Math.round(Math.abs(car.v) * 3.6); setT("spd", String(kmh)); gbUpdate(dt, inp.thr); setT("gear", car.v < -0.3 ? "R" : car.v < 0.5 ? "N" : String(gb.g));
     drawMap(player.position, ghost.position);
+    if (set.line) rlUpdate();
     // Lignes de vitesse au-delà de 250 km/h, très discrètes
     const o = state === "race" ? Math.round(Math.max(0, Math.min(1, (car.v - 69) / 20)) * 20) / 20 : 0; if (o !== fxO) { fxO = o; speedFx.style.opacity = o; }
     // Fumée et traces au freinage fort, étincelles et vibration contre un rail
