@@ -38,6 +38,7 @@ with sync_playwright() as p:
         page.on("pageerror", lambda e: errors.append(str(e)))
         # Chromium n'indique pas l'adresse dans « Failed to load resource » : on suit les requêtes échouées, seules les polices Google (bloquées exprès) sont permises
         page.on("console", lambda m: m.type == "error" and "fonts" not in m.text and "Failed to load resource" not in m.text and errors.append(m.text))
+        page.on("response", lambda r: r.status >= 400 and print("  HTTP", r.status, r.url))
         page.on("requestfailed", lambda r: "fonts.googleapis.com" in r.url or "fonts.gstatic.com" in r.url or errors.append("requête échouée : " + r.url))
         page.add_init_script(INIT)
         page.route("https://fonts.googleapis.com/**", lambda r: r.abort())
@@ -70,13 +71,17 @@ with sync_playwright() as p:
         if scheme == "light":
             print("GP proposés :", page.locator("#gp option").all_inner_texts())
             print("Titre :", page.locator("#headline").inner_text())
-            print("En bref :", " | ".join(page.locator("#kpis li").all_inner_texts()).replace("\n", " "))
+            assert page.locator("#kpis").count() == 0, "#kpis (La course en bref) devrait avoir disparu"
             print("Duels :", page.locator("#read-duels").inner_text())
             page.screenshot(path=f"{SHOTS}/site_top.png")
             page.locator("#mchaps").scroll_into_view_if_needed(); page.wait_for_timeout(600)
             page.screenshot(path=f"{SHOTS}/site_chapitres.png")
             chap = lambda c: (page.evaluate(f"navGo(`#${{parseHash().g}}/{c}`)"), page.wait_for_timeout(1500))
-            print("Frise :", " | ".join(page.locator("#log .fr-row").all_inner_texts()).replace("\n", " "), "| lignes en bref :", page.locator("#kpis li").count())
+            print("Frise :", " | ".join(page.locator("#log .fr-row").all_inner_texts()).replace("\n", " "))
+            boxes = [b for b in (page.locator("#log .fr-pin").nth(i).bounding_box() for i in range(page.locator("#log .fr-pin").count())) if b]
+            over = [(i, j) for i in range(len(boxes)) for j in range(i + 1, len(boxes)) if boxes[i]["x"] < boxes[j]["x"] + boxes[j]["width"] - 0.5 and boxes[j]["x"] < boxes[i]["x"] + boxes[i]["width"] - 0.5 and boxes[i]["y"] < boxes[j]["y"] + boxes[j]["height"] - 0.5 and boxes[j]["y"] < boxes[i]["y"] + boxes[i]["height"] - 0.5]
+            print("Marqueurs de la frise :", len(boxes), "| chevauchements :", over or "aucun")
+            assert boxes and not over, f"marqueurs de la frise qui se chevauchent : {over}"
             page.locator("#log").scroll_into_view_if_needed(); page.screenshot(path=f"{SHOTS}/site_frise.png")
             chap("moments"); page.wait_for_timeout(6000)
             print("Moments :", " | ".join(page.locator("#moments .mom-t").all_inner_texts()))
