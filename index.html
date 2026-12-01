@@ -1388,6 +1388,8 @@ html.arc-lock, html.arc-lock body { overflow: hidden !important; overscroll-beha
 #arc .a-send input:focus-visible { outline: 3px solid var(--arc-ink); outline-offset: 1px; }
 #arc .a-send .a-btn { padding: 10px 14px; font-size: 10px; }
 @media (max-height: 460px) { #arc .a-top li { padding: 4px 8px; font-size: 13px; } }
+/* Les touches ne s'affichent que dans « Commandes », plus pendant le jeu ni sur l'écran de départ */
+#arc .a-keys, #arc.touch .a-keys, #arc [data-k="help"] { display: none !important; }
 
 </style>
 </head>
@@ -4892,7 +4894,7 @@ async function arcOpen(cfg) {
     <div class="a-lvls" data-k="lvls" role="radiogroup" aria-label="Niveau"></div>
     <p class="a-sub" data-k="help"></p>
     <p class="a-tip" data-k="tip" hidden>Astuce : les panneaux 3, 2, 1 au bord de la piste annoncent les gros freinages. Freine avant le virage, réaccélère à la sortie.</p>
-    <div class="a-row"><button class="a-btn" data-a="go">DÉPART</button><button class="a-btn ghost" data-a="board">Classement</button><button class="a-btn ghost" data-a="set">Commandes</button><button class="a-btn ghost" data-a="snd" data-k="snd1">Son coupé</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
+    <div class="a-row"><button class="a-btn" data-a="go">DÉPART</button><button class="a-btn ghost" data-a="board">Classement</button><button class="a-btn ghost" data-a="set">Commandes</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
   </div></div>
   <div class="a-screen" data-s="set" hidden><div class="a-set">
     <h3>COMMANDES</h3>
@@ -4912,11 +4914,12 @@ async function arcOpen(cfg) {
       <label class="a-opt"><input type="radio" name="arc-line" value="2" id="arc-l2"><span><b>Complète</b> Verte pour accélérer, jaune pour lever le pied, rouge pour freiner. Elle rougit plus tôt si tu arrives trop vite.</span></label>
       <label class="a-opt"><input type="radio" name="arc-line" value="1" id="arc-l1"><span><b>Freinages seulement</b> Seules les zones où il faut freiner sont tracées.</span></label>
       <label class="a-opt"><input type="radio" name="arc-line" value="0" id="arc-l0"><span><b>Aucune</b> Tu trouves ta ligne tout seul.</span></label></div>
-    <p class="a-note">Clavier : clique sur « + » puis appuie sur la touche voulue. Clique sur une touche pour la retirer.</p>
+    <p class="a-note">Clavier : clique sur « + » puis appuie sur la touche voulue. Clique sur une touche pour la retirer. Autres touches : R pour rejouer, Échap pour la pause. Manette acceptée.</p>
+    <p class="a-hint">Frein maintenu à l'arrêt : marche arrière.</p>
     <div class="a-row"><button class="a-btn" data-a="setok">OK</button><button class="a-btn ghost" data-a="setreset">Touches par défaut</button></div>
   </div></div>
   <div class="a-screen" data-s="board" hidden><div class="a-card"><div class="a-board" data-k="board2"></div><div class="a-row"><button class="a-btn" data-a="boardback">RETOUR</button></div></div></div>
-  <div class="a-screen" data-s="pause" hidden><div class="a-card"><h2 class="a-logo">PAUSE</h2><div class="a-row"><button class="a-btn" data-a="resume">REPRENDRE</button><button class="a-btn ghost" data-a="restart">Recommencer</button><button class="a-btn ghost" data-a="set">Commandes</button><button class="a-btn ghost" data-a="snd" data-k="snd2">Son coupé</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div></div></div>
+  <div class="a-screen" data-s="pause" hidden><div class="a-card"><h2 class="a-logo">PAUSE</h2><div class="a-row"><button class="a-btn" data-a="resume">REPRENDRE</button><button class="a-btn ghost" data-a="restart">Recommencer</button><button class="a-btn ghost" data-a="set">Commandes</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div></div></div>
   <div class="a-screen" data-s="end" hidden><div class="a-card">
     <h2 class="a-big" data-k="etitle"></h2>
     <div class="a-tiles"><div class="a-tile"><small>TON TOUR</small><b data-k="eyou"></b></div><div class="a-tile"><small data-k="eglab">${esc2(cfg.ghostName.toUpperCase())} (FANTÔME)</small><b data-k="eghost"></b></div></div>
@@ -4931,7 +4934,7 @@ async function arcOpen(cfg) {
   const q = (k) => root.querySelector(`[data-k="${k}"]`), scr = (s) => root.querySelector(`[data-s="${s}"]`);
   const show = (s) => root.querySelectorAll(".a-screen").forEach((e) => (e.hidden = e.dataset.s !== s));
   let keys = arcLoadKeys(), set = arcLoadSet();
-  const keyHelp = () => { q("keys").innerHTML = `<span>${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER</span><span>${keys.left.map(arcKeyName).join(" ")} / ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE</span><span>FREIN MAINTENU À L'ARRÊT = MARCHE ARRIÈRE · R REJOUER · M SON</span>`;
+  const keyHelp = () => { q("keys").innerHTML = `<span>${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER</span><span>${keys.left.map(arcKeyName).join(" ")} / ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE</span><span>FREIN MAINTENU À L'ARRÊT = MARCHE ARRIÈRE · R REJOUER</span>`;
     q("help").textContent = touch ? (set.mode === "inclinaison" ? "TOURNE LE TÉLÉPHONE POUR TOURNER · FREIN À GAUCHE, GAZ À DROITE · FREIN MAINTENU = MARCHE ARRIÈRE" : "FLÈCHES À GAUCHE POUR TOURNER · GAZ ET FREIN À DROITE · FREIN MAINTENU = MARCHE ARRIÈRE") : `${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER · ${keys.left.map(arcKeyName).join(" ")} ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE`; };
   keyHelp();
 
@@ -5195,26 +5198,33 @@ async function arcOpen(cfg) {
   // Trace de gomme : l'asphalte est plus sombre là où passent les voitures, c'est-à-dire sur la trajectoire idéale
   strip((i) => RL[i] - 1.1, (i) => RL[i] + 1.1, 0.025, new THREE.MeshLambertMaterial({ color: 0x1c1d21, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), null, 8);
   // Ligne au sol : verte = accélère, jaune = lève le pied, rouge = freine. Elle rougit plus tôt si tu arrives trop vite (freinage nécessaire > 22 m/s²).
-  const RLB = new Uint8Array(N), rlPos = new Float32Array(N * 6), rlCol = new Float32Array(N * 8), rlIdx = [], rlG = new THREE.BufferGeometry();
-  const RL_C = [[0.16, 0.85, 0.36], [1.0, 0.78, 0.1], [1.0, 0.15, 0.1]];
-  for (let i = 0; i < N; i++) { const n = (i + 1) % N, cx = P[i].x + L[i].x * RL[i], cz = P[i].z + L[i].z * RL[i], y = H[i] + 0.045;
-    rlPos.set([cx + L[i].x * 0.55, y, cz + L[i].z * 0.55, cx - L[i].x * 0.55, y, cz - L[i].z * 0.55], i * 6);
-    const dv = (vRec[n] ** 2 - vRec[i] ** 2) / (2 * DS); RLB[i] = dv < -6 ? 2 : dv < 0.5 && vRec[i] < 86 ? 1 : 0;
-    rlIdx.push(i * 2, i * 2 + 1, n * 2, i * 2 + 1, n * 2 + 1, n * 2); }
+  // Affichage comme dans les jeux F1 récents : des flèches posées sur la trajectoire tous les 9 m, seulement sur les ~170 m devant la voiture,
+  // qui apparaissent en fondu devant elle et s'estompent au loin. Elles avancent avec la voiture.
+  const RLB = new Uint8Array(N), RL_C = [[0.16, 0.85, 0.36], [1.0, 0.78, 0.1], [1.0, 0.15, 0.1]];
+  for (let i = 0; i < N; i++) { const dv = (vRec[(i + 1) % N] ** 2 - vRec[i] ** 2) / (2 * DS); RLB[i] = dv < -6 ? 2 : dv < 0.5 && vRec[i] < 86 ? 1 : 0; }
+  const CH = 3, M = Math.floor(N / CH), rlPos = new Float32Array(M * 18), rlCol = new Float32Array(M * 24), rlIdx = [], rlG = new THREE.BufferGeometry();
+  // Une flèche « ^ » longue : 2,2 m de large, 4,4 m dans le sens de la marche, bras de 1,6 m. Vue en rasant depuis la caméra,
+  // une flèche courte s'écrasait à quelques pixels ; la hauteur de chaque sommet suit le relief de la piste.
+  const SHAPE = [[-1.1, -1.6], [-1.1, -3.2], [0, 1.2], [0, -0.4], [1.1, -1.6], [1.1, -3.2]];
+  for (let c = 0; c < M; c++) { const i = c * CH, cx = P[i].x + L[i].x * RL[i], cz = P[i].z + L[i].z * RL[i];
+    SHAPE.forEach(([x, z], v) => rlPos.set([cx + L[i].x * x + T[i].x * z, hS(S[i] + z) + 0.05, cz + L[i].z * x + T[i].z * z], c * 18 + v * 3));
+    const o = c * 6; rlIdx.push(o, o + 1, o + 3, o, o + 3, o + 2, o + 2, o + 3, o + 5, o + 2, o + 5, o + 4); }
   rlG.setAttribute("position", new THREE.BufferAttribute(rlPos, 3)); rlG.setAttribute("aC", new THREE.BufferAttribute(rlCol, 4)); rlG.setIndex(rlIdx); rlG.attributes.aC.setUsage(THREE.DynamicDrawUsage);
   const rlMesh = new THREE.Mesh(rlG, new THREE.ShaderMaterial({ vertexShader: "attribute vec4 aC; varying vec4 vC; void main(){ vC = aC; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: "varying vec4 vC; void main(){ if (vC.a < 0.01) discard; gl_FragColor = vC; }", transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
   rlMesh.frustumCulled = false; rlMesh.renderOrder = 1; scene.add(rlMesh);
-  const rlSet = (i, kind) => { const mode = set.line, c = RL_C[kind], a = mode === 0 ? 0 : kind === 2 ? 0.68 : mode === 1 ? 0 : kind === 1 ? 0.55 : 0.45;
-    for (let v = 0; v < 2; v++) rlCol.set([c[0], c[1], c[2], a], i * 8 + v * 4); };
-  let rlFrom = 0, rlTo = 0;
-  function rlPaintAll() { for (let i = 0; i < N; i++) rlSet(i, RLB[i]); rlFrom = rlTo = 0; rlG.attributes.aC.needsUpdate = true; rlMesh.visible = set.line !== 0; }
+  const rlSet = (c, kind, a) => { const col = RL_C[kind]; for (let v = 0; v < 6; v++) rlCol.set([col[0], col[1], col[2], a], c * 24 + v * 4); };
+  let rlLit = [];
+  function rlPaintAll() { rlCol.fill(0); rlLit = []; rlG.attributes.aC.needsUpdate = true; rlMesh.visible = set.line !== 0; }
   function rlUpdate() {
+    // Freinage nécessaire avant le prochain virage : si plus de 22 m/s², les flèches jusqu'à ce virage passent au rouge
     let jr = 0; if (state === "race" && car.v > 5) { const v2 = car.v * car.v; for (let j = 2; j < 100; j++) { const vr = vRec[(car.i + j) % N]; if (car.v > vr + 1 && (v2 - vr * vr) / (2 * j * DS) > 22) jr = j; } }
-    const from = car.i, to = jr ? car.i + jr : car.i; if (from === rlFrom && to === rlTo) return;
-    for (let k = rlFrom; k <= rlTo; k++) rlSet(k % N, RLB[k % N]);
-    if (jr) for (let k = from; k <= to; k++) rlSet(k % N, 2);
-    rlFrom = from; rlTo = to; rlG.attributes.aC.needsUpdate = true;
+    rlLit.forEach((c) => rlSet(c, 0, 0)); rlLit = [];
+    for (let d = 4; d <= 60; d++) { const i = (car.i + d) % N; if (i % CH) continue; const c = i / CH; if (c >= M) continue;
+      const kind = d <= jr ? 2 : RLB[i]; if (set.line === 1 && kind !== 2) continue;
+      const a = (kind === 2 ? 0.95 : kind === 1 ? 0.9 : 0.85) * Math.min(1, (d - 3) / 5) * Math.min(1, (61 - d) / 16);
+      rlSet(c, kind, a); rlLit.push(c); }
+    rlG.attributes.aC.needsUpdate = true;
   }
   // Position continue du fantôme à l'instant t (distance interpolée, pas de saut d'un point à l'autre)
   const ghostAt = (t) => { let lo = 0, hi = FIN; while (lo < hi) { const m = (lo + hi) >> 1; if (gT[m] < t) lo = m + 1; else hi = m; } const i = Math.max(0, Math.min(FIN - 1, lo - 1)), f = Math.max(0, Math.min(1, (t - gT[i]) / ((gT[i + 1] - gT[i]) || 1))); return (i + f) * LEN / N; };
@@ -5333,38 +5343,6 @@ async function arcOpen(cfg) {
     const tg = Math.max(RPM_IDLE + thr * 1200, Math.min(12400, at(gb.g)));
     gb.rpm = gb.shift ? tg : gb.rpm + (tg - gb.rpm) * Math.min(1, dt * 22);
   }
-  // Son de moteur façon F1 actuelle (V6 turbo hybride), fabriqué en direct : aucun fichier son.
-  // Fréquence d'allumage d'un V6 = régime / 20 (600 Hz à 12 000 tr/min) ; trois harmoniques, un grain rauque (bruit filtré + saturation),
-  // sifflement du turbo qui monte avec le régime, coupure sèche à chaque passage de rapport. Coupé par défaut ; le choix est gardé.
-  const snd = { ctx: null, on: !!set.snd };
-  function sndInit() { if (snd.ctx) return; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    try {
-      const c = new AC(), osc = (type, det) => { const o = c.createOscillator(); o.type = type; o.detune.value = det || 0; o.start(); return o; };
-      const gain = (v) => { const g = c.createGain(); g.gain.value = v; return g; }, filt = (type, f, qv) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = qv; return b; };
-      const o1 = osc("sawtooth"), o2 = osc("sawtooth", 8), o3 = osc("square"), tur = osc("sine");
-      const nb = c.createBuffer(1, c.sampleRate, c.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-      const ns = c.createBufferSource(); ns.buffer = nb; ns.loop = true; ns.start();
-      const mix = gain(1), bp = filt("bandpass", 1500, 1.4), gN = gain(0.06);
-      o1.connect(gain(0.5)).connect(mix); o2.connect(gain(0.26)).connect(mix); o3.connect(gain(0.2)).connect(mix); ns.connect(bp).connect(gN).connect(mix);
-      const sh = c.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(2.4 * x); } sh.curve = cv; sh.oversample = "2x";
-      const lp = filt("lowpass", 2000, 0.8), hp = filt("highpass", 110, 0.7), dip = gain(1), master = gain(0), tG = gain(0), comp = c.createDynamicsCompressor();
-      mix.connect(sh).connect(lp).connect(hp).connect(dip).connect(master); tur.connect(tG).connect(master); master.connect(comp).connect(c.destination);
-      Object.assign(snd, { ctx: c, o1, o2, o3, tur, bp, gN, lp, dip, master, tG });
-    } catch {} }
-  function sndLabel() { const t = snd.on ? "Son activé" : "Son coupé"; ["snd1", "snd2"].forEach((k) => (q(k).textContent = t)); }
-  function toggleSnd() { snd.on = !snd.on; set.snd = snd.on; saveSet(); if (snd.on) { sndInit(); try { snd.ctx?.resume(); } catch {} } sndLabel(); }
-  function sndUpdate(thr) {
-    const sft = gb.shift; gb.shift = 0;
-    if (!snd.ctx) return; const t = snd.ctx.currentTime, live = snd.on && (state === "race" || state === "lights"), rpm = gb.rpm, f = rpm / 20;
-    const setF = (p, v) => { if (sft) { p.cancelScheduledValues(t); p.setValueAtTime(v, t); } else p.setTargetAtTime(v, t, 0.015); };
-    setF(snd.o1.frequency, f); setF(snd.o2.frequency, f * 2); setF(snd.o3.frequency, f / 2);
-    snd.bp.frequency.setTargetAtTime(f * 3.2, t, 0.02); snd.gN.gain.setTargetAtTime(0.04 + thr * 0.09, t, 0.03);
-    snd.lp.frequency.setTargetAtTime(1100 + thr * 4200 + (rpm - RPM_IDLE) * 0.25, t, 0.04);
-    snd.tur.frequency.setTargetAtTime(2600 + rpm * 0.32, t, 0.05); snd.tG.gain.setTargetAtTime(thr * (rpm / RPM_MAX) ** 3 * 0.018, t, 0.08);
-    if (sft) { snd.dip.gain.cancelScheduledValues(t); snd.dip.gain.setValueAtTime(sft > 0 ? 0.2 : 0.45, t); snd.dip.gain.linearRampToValueAtTime(1, t + (sft > 0 ? 0.07 : 0.05)); }
-    snd.master.gain.setTargetAtTime(live ? 0.05 + thr * 0.07 : 0, t, live ? 0.05 : 0.15);
-  }
-  sndLabel();
 
   /* Mini-carte */
   const map = root.querySelector(".a-map"), mctx = map.getContext("2d"), bb = new THREE.Box3().setFromPoints(P);
@@ -5384,7 +5362,7 @@ async function arcOpen(cfg) {
     if (capture) { e.preventDefault(); e.stopPropagation(); if (e.key !== "Escape") { ARC_ACTIONS.forEach(([a]) => (keys[a] = keys[a].filter((x) => x.toLowerCase() !== e.key.toLowerCase()))); keys[capture].push(e.key.length === 1 ? e.key.toLowerCase() : e.key); saveKeys(); } capture = null; renderSet(); return; }
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (state === "race" || state === "lights") pause(); else if (!scr("set").hidden) closeSet(); else if (state !== "pause") quit(); return; }
     const acts = actOf(e.key), kl = e.key.toLowerCase();
-    if (!acts.length && !e.repeat && (kl === "r" || kl === "m")) { e.preventDefault(); e.stopPropagation(); if (kl === "m") toggleSnd(); else if (scr("set").hidden && state !== "menu") { tiltOn(); start(); } return; }
+    if (!acts.length && !e.repeat && kl === "r") { e.preventDefault(); e.stopPropagation(); if (scr("set").hidden && state !== "menu") { tiltOn(); start(); } return; }
     if (!acts.length && e.key !== " ") return;
     e.preventDefault(); e.stopPropagation();
     acts.forEach((a) => down.add(a)); if (acts.includes("view")) view = (view + 1) % 2;
@@ -5484,7 +5462,7 @@ async function arcOpen(cfg) {
     if (b.dataset.lvl) { set.lvl = +b.dataset.lvl; saveSet(); renderLvls(); return; }
     if (b.dataset.rm) { const [a, i] = b.dataset.rm.split(":"); if (keys[a].length > 1) { keys[a].splice(+i, 1); saveKeys(); } renderSet(); return; }
     if (b.dataset.a === "go" || b.dataset.a === "restart") tiltOn();
-    ({ menu: () => { timers.forEach(clearTimeout); reset(); state = "menu"; dEl.hidden = true; show("start"); }, go: start, restart: start, set: openSet, setok: closeSet, setreset: () => { keys = JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); saveKeys(); renderSet(); }, pause, resume, quit, snd: toggleSnd, pick: () => { quit(); cfg.onPick?.(); },
+    ({ menu: () => { timers.forEach(clearTimeout); reset(); state = "menu"; dEl.hidden = true; show("start"); }, go: start, restart: start, set: openSet, setok: closeSet, setreset: () => { keys = JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); saveKeys(); renderSet(); }, pause, resume, quit, pick: () => { quit(); cfg.onPick?.(); },
       board: () => { show("board"); renderBoard(q("board2")); }, boardback: () => show("start"), boardsend: sendScore })[b.dataset.a]?.();
   });
 
@@ -5496,7 +5474,7 @@ async function arcOpen(cfg) {
   const lights = root.querySelector(".a-lights"), dEl = root.querySelector(".a-delta");
   function start() {
     timers.forEach(clearTimeout); timers = []; reset(); resetSecs(); fx.clear(); state = "lights"; show(null);
-    if (snd.on) { sndInit(); try { snd.ctx?.resume(); } catch {} } lights.hidden = false; dEl.hidden = true; setT("lap", fmt(0));
+    lights.hidden = false; dEl.hidden = true; setT("lap", fmt(0));
     // Nouveau départ : l'écart de la course précédente ne doit pas rester affiché
     setT("delta", fmtD(0)); dCls = "a-hud a-delta"; dEl.className = dCls; revT = 0; acc = 0; thrS = 0; crash = 0; crashFx = false;
     const ls = [...lights.children]; ls.forEach((l) => l.classList.remove("on"));
@@ -5571,7 +5549,7 @@ async function arcOpen(cfg) {
     removeEventListener("deviceorientation", onTilt); removeEventListener("keydown", onKey, true); removeEventListener("keyup", onKeyUp, true); removeEventListener("resize", resize);
     removeEventListener("blur", release); document.removeEventListener("visibilitychange", onHide); removeEventListener("pagehide", onHide);
     ["gesturestart", "gesturechange", "gestureend"].forEach((ev) => document.removeEventListener(ev, noGesture)); document.documentElement.classList.remove("arc-lock");
-    if (snd.ctx) try { snd.ctx.close(); } catch {}
+
     renderer.dispose(); scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((m) => { m.map?.dispose(); m.dispose(); }); });
     root.remove(); ARC.open = false; window.ARC_ON = false; cfg.onClose?.();
   }
@@ -5727,7 +5705,7 @@ async function arcOpen(cfg) {
       hitV = 0;
       fx.update(dt, renderer.domElement.height * camera.projectionMatrix.elements[5] / 2);
     }
-    sndUpdate(inp.thr);
+    gb.shift = 0;
     if (grassF) { grassF.t.value = now / 1000; grassF.update(car.i); }
     if (WET && player.userData.lamp) player.userData.lamp.material.color.setHex(Math.floor(now / 240) % 2 ? 0xff2a2a : 0x4a0b0b);
     if (rain) { const pa = rain.geometry.attributes.position.array, d = rain.userData.drop, n = d.length / 3, fall = 26 * dt;

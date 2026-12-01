@@ -193,3 +193,5 @@ html.arc-lock, html.arc-lock body { overflow: hidden !important; overscroll-beha
 #arc .a-send input:focus-visible { outline: 3px solid var(--arc-ink); outline-offset: 1px; }
 #arc .a-send .a-btn { padding: 10px 14px; font-size: 10px; }
 @media (max-height: 460px) { #arc .a-top li { padding: 4px 8px; font-size: 13px; } }
+/* Les touches ne s'affichent que dans « Commandes », plus pendant le jeu ni sur l'écran de départ */
+#arc .a-keys, #arc.touch .a-keys, #arc [data-k="help"] { display: none !important; }
