@@ -242,6 +242,7 @@ async function arcOpen(cfg) {
       <div class="a-tile"><small>TON RECORD</small><b data-k="rec">${best ? fmt(best) : "—"}</b><span>gardé dans ce navigateur</span></div></div>
     <div class="a-lvls" data-k="lvls" role="radiogroup" aria-label="Niveau"></div>
     <p class="a-sub" data-k="help"></p>
+    ${cfg.osm ? '<p class="a-hint">Bâtiments, port et tunnel : © les contributeurs d\'OpenStreetMap</p>' : ""}
     <p class="a-tip" data-k="tip" hidden>Astuce : les panneaux 3, 2, 1 au bord de la piste annoncent les gros freinages. Freine avant le virage, réaccélère à la sortie.</p>
     <div class="a-row"><button class="a-btn" data-a="go">DÉPART</button><button class="a-btn ghost" data-a="board">Classement</button><button class="a-btn ghost" data-a="set">Commandes</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
   </div></div>
@@ -454,8 +455,94 @@ async function arcOpen(cfg) {
     for (let k = 0; k < 16; k++) { const cg = new THREE.Group(), a = Math.random() * Math.PI * 2, r = 500 + Math.random() * 1700;
       for (let b = 0; b < 4; b++) { const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(40 + Math.random() * 40, 1), cloudMat); sp.position.set((b - 1.5) * 50 + Math.random() * 20, Math.random() * 15, Math.random() * 30); cg.add(sp); }
       cg.scale.set(1, 0.38, 0.7); cg.position.set(Math.cos(a) * r, H0 + 320 + Math.random() * 220, Math.sin(a) * r); cg.rotation.y = Math.random() * 3; cloudsGrp.add(cg); } }
-  // Monaco : immeubles aux façades colorées des deux côtés, juste derrière les murs (jamais sur une autre portion de piste)
-  if (MON) {
+  /* Monaco réel : décor d'OpenStreetMap (© contributeurs OpenStreetMap, licence ODbL) calé sur le tracé du jeu.
+     Le circuit OSM est aligné sur le tracé OpenF1 par recherche de l'angle (au degré, puis affinée), du sens et du décalage
+     qui collent le mieux ; si le calage est mauvais (> 12 m en moyenne), on garde le décor généré. */
+  const OSM = MON && cfg.osm ? osmAlign(cfg.osm) : null;
+  function osmAlign(osm) {
+    const u = osm.unit || 0.1, R = []; (osm.race || []).forEach((w) => { for (let k = 0; k + 1 < w.length; k += 2) R.push([w[k] * u, w[k + 1] * u]); });
+    if (R.length < 30) return null;
+    const cell = 10, G2 = new Map(), key = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+    P.forEach((p) => { const k = key(p.x, p.z); if (!G2.has(k)) G2.set(k, []); G2.get(k).push(p); });
+    const near = (x, z) => { let best = 900; const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+      for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const p of G2.get(`${gx + a},${gz + b}`) || []) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) best = d; } return Math.sqrt(best); };
+    const step = Math.max(1, Math.floor(R.length / 250)), sub = R.filter((_, k) => k % step === 0);
+    const pc = [0, 0]; P.forEach((p) => { pc[0] += p.x / N; pc[1] += p.z / N; });
+    const rc = [0, 0]; sub.forEach((p) => { rc[0] += p[0] / sub.length; rc[1] += p[1] / sub.length; });
+    const err = (f, th, tx, tz, k = 1) => { const c = Math.cos(th) * k, s = Math.sin(th) * k;
+      const ds = sub.map(([e, n]) => { const ex = e - rc[0], ny = (n - rc[1]) * f; return near(c * ex - s * ny + tx, s * ex + c * ny + tz); }).sort((a, b) => a - b);
+      const m = Math.floor(ds.length * 0.8); let t = 0; for (let k = 0; k < m; k++) t += ds[k]; return t / m; };
+    // 1) Recherche grossière de l'angle (tous les 2°) pour chaque sens, on garde les 3 meilleurs départs de chaque sens
+    const starts = [];
+    for (const f of [1, -1]) { const c2 = []; for (let d = 0; d < 360; d += 2) { const th = (d * Math.PI) / 180; c2.push({ e: err(f, th, pc[0], pc[1]), f, th, tx: pc[0], tz: pc[1] }); } c2.sort((a, b) => a.e - b.e); starts.push(...c2.slice(0, 3)); }
+    // 2) Affinage par appariement au plus proche (ICP) : rotation et décalage optimaux recalculés 40 fois sur les 75 % de paires les plus proches
+    const nearP = (x, z) => { let best = Infinity, bp = null; const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+      for (let r = 2; r <= 8 && !bp; r += 3) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (const p of G2.get(`${gx + a},${gz + b}`) || []) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; bp = p; } } return bp; };
+    let best = { e: 1e9 };
+    for (const s0 of starts) { let { f, th, tx, tz } = s0, k = 1;
+      for (let it = 0; it < 40; it++) { const c = Math.cos(th) * k, s = Math.sin(th) * k, pr = [];
+        for (const [e, n] of sub) { const ex = e - rc[0], ny = (n - rc[1]) * f, x = c * ex - s * ny + tx, z = s * ex + c * ny + tz, p = nearP(x, z); if (p) pr.push([ex, ny, p.x, p.z, (p.x - x) ** 2 + (p.z - z) ** 2]); }
+        pr.sort((a, b) => a[4] - b[4]); const kp = pr.slice(0, Math.max(10, Math.floor(pr.length * 0.75)));
+        let sx = 0, sy = 0, dx = 0, dz = 0; kp.forEach((q) => { sx += q[0] / kp.length; sy += q[1] / kp.length; dx += q[2] / kp.length; dz += q[3] / kp.length; });
+        let num = 0, den = 0, aa = 0; kp.forEach((q) => { const ax = q[0] - sx, ay = q[1] - sy, bx = q[2] - dx, bz = q[3] - dz; num += ax * bz - ay * bx; den += ax * bx + ay * bz; aa += ax * ax + ay * ay; });
+        th = Math.atan2(num, den); k = Math.min(1.05, Math.max(0.95, Math.hypot(num, den) / (aa || 1))); const c3 = Math.cos(th) * k, s3 = Math.sin(th) * k; tx = dx - (c3 * sx - s3 * sy); tz = dz - (s3 * sx + c3 * sy); }
+      const e = err(f, th, tx, tz, k); if (e < best.e) best = { e, f, th, tx, tz, k }; }
+    console.info(`Monaco : carte OpenStreetMap calée à ${best.e.toFixed(1).replace(".", ",")} m en moyenne du tracé (échelle ${best.k.toFixed(3)})`);
+    if (best.e > 12) return null;
+    const c = Math.cos(best.th) * best.k, s = Math.sin(best.th) * best.k;
+    return { err: best.e, near, pc, tf: (e, n) => { const ex = e * u - rc[0], ny = (n * u - rc[1]) * best.f; return [c * ex - s * ny + best.tx, s * ex + c * ny + best.tz]; } };
+  }
+  if (OSM) {
+    const o = cfg.osm, lc = (h) => new THREE.Color(h).convertSRGBToLinear(), poly = (a) => { const pts = []; for (let k = 0; k + 1 < a.length; k += 2) pts.push(OSM.tf(a[k], a[k + 1])); if (pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.5) pts.pop(); return pts; };
+    // Bâtiments : murs extrudés à leur vraie hauteur, façades à fenêtres (un étage = 3,2 m), teintes de Monaco, toits plats
+    const win = canvasTex(64, 64, (c, w, h) => { c.fillStyle = "#ffffff"; c.fillRect(0, 0, w, h); c.fillStyle = "#3a414c"; c.fillRect(14, 16, 36, 30); c.fillStyle = "rgba(255,255,255,.8)"; c.fillRect(10, 46, 44, 4); c.fillStyle = "rgba(0,0,0,.08)"; c.fillRect(0, 58, w, 6); });
+    const pal = ["#e8c99a", "#e3a989", "#f1e2c6", "#d9b26f", "#c97f63", "#efd9a8", "#e6e1d6", "#f0b9a0", "#cfc6b4", "#f4efe6"].map(lc), roofs = ["#9b6a52", "#8f9399", "#b07a5a", "#c9c4ba"].map(lc);
+    const wp = [], wu = [], wc = [], rp = [], rcol = []; let nb = 0, seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (const bd of o.b || []) {
+      const h = bd[0], pts = poly(bd.slice(1)); if (pts.length < 3) continue;
+      let cx = 0, cz = 0; pts.forEach((p) => { cx += p[0] / pts.length; cz += p[1] / pts.length; });
+      if (Math.hypot(cx - OSM.pc[0], cz - OSM.pc[1]) > 1100) continue;
+      let dmin = 1e9; for (const p of pts) dmin = Math.min(dmin, OSM.near(p[0], p[1])); if (dmin < W / 2 + 1.4) continue;   // empiète sur la piste (petit décalage de carte) : écarté
+      const base = groundH(cx, cz) - 1.5, top = base + 1.5 + h, col = pal[Math.floor(rnd() * pal.length)], rf = roofs[Math.floor(rnd() * roofs.length)];
+      for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.3) continue;
+        wp.push(a[0], base, a[1], b[0], base, b[1], b[0], top, b[1], a[0], base, a[1], b[0], top, b[1], a[0], top, a[1]);
+        const uu = len / 3.6, vv = (top - base) / 3.2; wu.push(0, 0, uu, 0, uu, vv, 0, 0, uu, vv, 0, vv); for (let r = 0; r < 6; r++) wc.push(col.r, col.g, col.b); }
+      THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []).forEach((t) => t.forEach((ix) => { rp.push(pts[ix][0], top, pts[ix][1]); rcol.push(rf.r, rf.g, rf.b); }));
+      nb++; }
+    const mk = (pos, colr, uvs, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(colr, 3)); if (uvs) g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+    if (nb) { mk(wp, wc, wu, new THREE.MeshStandardMaterial({ map: win, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); mk(rp, rcol, null, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })); }
+    // Eau (port Hercule, bassins) et parcs, posés à plat juste au-dessus du sol
+    const flat = (pts, y, mat) => { const tri = THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []), pos = []; tri.forEach((t) => t.forEach((ix) => pos.push(pts[ix][0], y, pts[ix][1])));
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); };
+    const waterM = new THREE.MeshStandardMaterial({ color: lc("#1f5f7c"), roughness: 0.12, metalness: 0.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
+    (o.water || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3) flat(pts, Math.min(...pts.map((p) => groundH(p[0], p[1]))) + 0.15, waterM); });
+    const parkM = new THREE.MeshStandardMaterial({ color: lc("#5e8f45"), roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }), parkPolys = [];
+    (o.park || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3) { let y = 0; pts.forEach((p) => (y += groundH(p[0], p[1]) / pts.length)); flat(pts, y + 0.08, parkM); parkPolys.push(pts); } });
+    // Arbres dans les parcs (pins parasols et feuillus en boule)
+    { const inside = (pts, x, z) => { let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } return ins; };
+      const nT = touch ? 260 : 520, tr2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.8, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), nT);
+      const tk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.35, 3, 6), new THREE.MeshStandardMaterial({ color: lc("#6a5040"), roughness: 1 }), nT), m4 = new THREE.Matrix4(), cl = new THREE.Color(); let n = 0;
+      for (let tries = 0; n < nT && tries < nT * 30 && parkPolys.length; tries++) { const pp = parkPolys[Math.floor(rnd() * parkPolys.length)], xs = pp.map((p) => p[0]), zs = pp.map((p) => p[1]);
+        const x = Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), z = Math.min(...zs) + rnd() * (Math.max(...zs) - Math.min(...zs)); if (!inside(pp, x, z) || OSM.near(x, z) < W / 2 + 4) continue;
+        const gy = groundH(x, z), k = 0.7 + rnd() * 0.6; m4.makeScale(k, k * 0.8, k).setPosition(x, gy + 4 * k, z); tr2.setMatrixAt(n, m4); m4.makeScale(k, k, k).setPosition(x, gy + 1.5 * k, z); tk.setMatrixAt(n, m4);
+        cl.setHSL(0.24 + rnd() * 0.08, 0.45, 0.22 + rnd() * 0.1); tr2.setColorAt(n, cl); n++; }
+      tr2.count = tk.count = n; tr2.castShadow = true; scene.add(tr2, tk); }
+    // Tunnel : sur la portion du tracé marquée « tunnel » dans OSM, plafond à 6 m, murs pleins et rampe lumineuse
+    // Un point de piste est « en tunnel » s'il est à moins de 7 m d'un tronçon de rue en tunnel ; on ne garde que les suites d'au moins 60 m
+    // (les tunnels routiers qui passent sous le circuit en le croisant ne doivent pas mettre un plafond sur la piste)
+    const segs = []; (o.tunnel || []).forEach((a) => { const pts = poly(a); for (let k = 1; k < pts.length; k++) segs.push([pts[k - 1], pts[k]]); });
+    const dSeg = (x, z, [a, b]) => { const vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / l2)); return Math.hypot(a[0] + vx * t - x, a[1] + vz * t - z); };
+    const inTun = P.map((p) => segs.some((sg) => dSeg(p.x, p.z, sg) < 7)), TUN = new Set();
+    for (let i = 0; i < N; i++) { if (!inTun[i] || inTun[(i - 1 + N) % N]) continue; let j = i; while (inTun[j % N] && j - i < N) j++; if (j - i >= 20) for (let k = i; k < j; k++) TUN.add(k % N); }
+    if (TUN.size > 10) { const inT = (i) => TUN.has(i), conc = new THREE.MeshLambertMaterial({ color: 0x8d8a84 });
+      const roof = strip(-W / 2 - 2.2, W / 2 + 2.2, 6.2, conc, inT); roof.castShadow = true;
+      wall(P.map(() => W / 2 + 2.2), 6.3, conc, { filter: inT, y0: -0.4 }); wall(P.map(() => -W / 2 - 2.2), 6.3, conc, { filter: inT, y0: -0.4 });
+      strip(-0.5, 0.5, 6.15, new THREE.MeshBasicMaterial({ color: 0xfff1cf }), inT); }
+    console.info(`Monaco : ${nb} bâtiments OpenStreetMap, tunnel sur ${Math.round(TUN.size * DS)} m`);
+  }
+  // Monaco sans données OSM : immeubles aux façades colorées des deux côtés, juste derrière les murs (jamais sur une autre portion de piste)
+  if (MON && !OSM) {
     const facade = (base) => canvasTex(128, 256, (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h);
       for (let y = 12; y < h - 10; y += 24) for (let x = 8; x < w - 10; x += 20) { c.fillStyle = "rgba(38,46,58,.78)"; c.fillRect(x, y, 11, 15); c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(x - 2, y + 15, 15, 2); }
       c.fillStyle = "rgba(0,0,0,.12)"; c.fillRect(0, h - 22, w, 22); });
@@ -1154,9 +1241,11 @@ function arcPick() {
   });
   setTimeout(() => (el.querySelector(".ap-c.pre") || el.querySelector(".ap-c"))?.focus(), 50);
 }
-function arcStart(d) {
+async function arcStart(d) {
   const meta = ARC_CIRCUITS.find((c) => c.id === d.id) || { name: d.name };
-  arcOpen({ trace: d.trace, wet: false, ghostLap: d.ghostLap, ghostName: d.ghostName, ghostColor: d.ghostColor, circuit: meta.name, circuitId: d.id, len: arcLen(d.trace), recKey: `f1duel:arcade:c:${d.id}`,
+  // Décor réel tiré d'OpenStreetMap (bâtiments, port, parcs, tunnel) quand il existe pour ce circuit ; sinon décor généré
+  const osm = d.id === "monaco" ? await fetch(`assets/circuits/${d.id}-osm.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
+  arcOpen({ trace: d.trace, wet: false, osm, ghostLap: d.ghostLap, ghostName: d.ghostName, ghostColor: d.ghostColor, circuit: meta.name, circuitId: d.id, len: arcLen(d.trace), recKey: `f1duel:arcade:c:${d.id}`,
     onPick: () => arcPick(),
     onWin: (t, o) => typeof pkArcadeWin === "function" ? pkArcadeWin(meta.name, { sk: "c:" + d.id, lvl: o.lvl, t, trace: d.trace }) : "" });
 }
