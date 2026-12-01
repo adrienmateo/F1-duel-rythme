@@ -242,7 +242,7 @@ async function arcOpen(cfg) {
       <div class="a-tile"><small>TON RECORD</small><b data-k="rec">${best ? fmt(best) : "—"}</b><span>gardé dans ce navigateur</span></div></div>
     <div class="a-lvls" data-k="lvls" role="radiogroup" aria-label="Niveau"></div>
     <p class="a-sub" data-k="help"></p>
-    ${cfg.osm ? '<p class="a-hint">Bâtiments, port et tunnel : © les contributeurs d\'OpenStreetMap</p>' : ""}
+    ${cfg.osm ? '<p class="a-hint">Bâtiments, port et tunnel : © les contributeurs d\'OpenStreetMap</p>' : cfg.osmTrack ? '<p class="a-hint">Tracé de la piste : © les contributeurs d\'OpenStreetMap · trajectoire et télémétrie : OpenF1</p>' : ""}
     <p class="a-tip" data-k="tip" hidden>Astuce : les panneaux 3, 2, 1 au bord de la piste annoncent les gros freinages. Freine avant le virage, réaccélère à la sortie.</p>
     <div class="a-row"><button class="a-btn" data-a="go">DÉPART</button><button class="a-btn ghost" data-a="board">Classement</button><button class="a-btn ghost" data-a="set">Commandes</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
   </div></div>
@@ -297,7 +297,24 @@ async function arcOpen(cfg) {
   const TH = { monza: { trees: 1300, pine: 0.15, cell: 30 }, spa: { trees: 1700, pine: 0.85, cell: 25 }, monaco: { trees: 0, pine: 0, cell: 40 } }[CID] || { trees: 700, pine: 0.55, cell: 40 };
   const W = MON ? 10.5 : 12.5, raw = tr.map(([x, y]) => [x / 10, -y / 10]);
   const cx = raw.reduce((s, p) => s + p[0], 0) / raw.length, cz = raw.reduce((s, p) => s + p[1], 0) / raw.length;
-  const curve = new THREE.CatmullRomCurve3(raw.map(([x, z]) => new THREE.Vector3(x - cx, 0, z - cz)), true, "centripetal");
+  // Piste recollée sur l'axe réel du circuit (OpenStreetMap) quand il est fourni : le tracé GPS d'OpenF1, trop peu dense (un point tous
+  // les 12 à 18 m), arrondissait les virages serrés. On densifie le GPS, on cale la carte dessus, puis chaque point est ramené sur la vraie voie.
+  // Le chemin GPS d'origine est gardé : c'est la vraie trajectoire du vainqueur (écart à l'axe calculé plus bas).
+  let ctl = raw.map(([x, z]) => new THREE.Vector3(x - cx, 0, z - cz)), GPS = null;
+  if (cfg.osmTrack) {
+    const c0 = new THREE.CatmullRomCurve3(ctl, true, "centripetal"); c0.arcLengthDivisions = 8000; c0.updateArcLengths();
+    const dense = c0.getSpacedPoints(Math.round(c0.getLength() / 3)).slice(0, -1), fit = arcOsmFit(cfg.osmTrack, dense.map((p) => [p.x, p.z]));
+    if (fit && fit.err < 6) {
+      const segs = []; cfg.osmTrack.race.forEach((w) => { for (let k = 2; k + 1 < w.length; k += 2) segs.push([fit.tf(w[k - 2], w[k - 1]), fit.tf(w[k], w[k + 1])]); });
+      const snap = (x, z) => { let best = 225, bx = x, bz = z; for (const [a, b] of segs) { const vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / l2)), qx = a[0] + vx * t, qz = a[1] + vz * t, d = (qx - x) ** 2 + (qz - z) ** 2; if (d < best) { best = d; bx = qx; bz = qz; } } return [bx, bz]; };
+      let sn = dense.map((p) => snap(p.x, p.z));
+      // Petit lissage (raccords entre tronçons OSM), sans arrondir les virages
+      for (let pass = 0; pass < 2; pass++) { const c = sn.map((p) => p.slice()), n = c.length; sn = c.map((p, i) => [(c[(i - 1 + n) % n][0] + 2 * p[0] + c[(i + 1) % n][0]) / 4, (c[(i - 1 + n) % n][1] + 2 * p[1] + c[(i + 1) % n][1]) / 4]); }
+      GPS = dense.map((p) => [p.x, p.z]); ctl = sn.filter((_, i) => i % 2 === 0).map(([x, z]) => new THREE.Vector3(x, 0, z));
+      console.info(`${cfg.circuit} : piste recollée sur l'axe OpenStreetMap (calage à ${fit.err.toFixed(1).replace(".", ",")} m)`);
+    }
+  }
+  const curve = new THREE.CatmullRomCurve3(ctl, true, "centripetal");
   // Abscisse curviligne fine : sinon la conversion distance → point est grossière et le fantôme avance par à-coups
   curve.arcLengthDivisions = 8000; curve.updateArcLengths();
   const LEN = curve.getLength(), N = Math.round(LEN / 3);
@@ -602,7 +619,15 @@ async function arcOpen(cfg) {
   /* Trajectoire idéale : ligne de courbure minimale dans la largeur de la piste (extérieur, corde, extérieur),
      puis vitesse conseillée : adhérence prudente en virage, moteur du joueur en accélération, freinage à 26 m/s² (marge sur les 34 réels) */
   const RL = new Float32Array(N), RLW = W / 2 - 1.3, vRec = new Float32Array(N), RLC = new Float32Array(N);
-  { for (let it = 0; it < 420; it++) { const kk = it < 220 ? 6 : 3;
+  // Vraie trajectoire : si la piste suit l'axe OSM, la ligne est l'écart réel entre le chemin GPS du vainqueur et cet axe (lissé sur ±12 m
+  // pour gommer le bruit du GPS). Sinon (pas d'axe OSM), ligne de courbure minimale calculée.
+  if (GPS) { const cellG = 15, GG = new Map(); GPS.forEach((p, k) => { const kk = `${Math.floor(p[0] / cellG)},${Math.floor(p[1] / cellG)}`; if (!GG.has(kk)) GG.set(kk, []); GG.get(kk).push(p); });
+    const raw2 = new Float32Array(N);
+    for (let i = 0; i < N; i++) { let best = Infinity, bp = null; const gx = Math.floor(P[i].x / cellG), gz = Math.floor(P[i].z / cellG);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const p of GG.get(`${gx + a},${gz + b}`) || []) { const d = (p[0] - P[i].x) ** 2 + (p[1] - P[i].z) ** 2; if (d < best) { best = d; bp = p; } }
+      raw2[i] = bp ? (bp[0] - P[i].x) * L[i].x + (bp[1] - P[i].z) * L[i].z : 0; }
+    for (let i = 0; i < N; i++) { let s = 0; for (let k = -4; k <= 4; k++) s += raw2[(i + k + N) % N]; RL[i] = Math.max(-RLW, Math.min(RLW, s / 9)); } }
+  { for (let it = 0; it < (GPS ? 0 : 420); it++) { const kk = it < 220 ? 6 : 3;
       for (let i = 0; i < N; i++) { const a = (i - kk + N) % N, b = (i + kk) % N;
         const tx = (P[a].x + L[a].x * RL[a] + P[b].x + L[b].x * RL[b]) / 2 - P[i].x, tz = (P[a].z + L[a].z * RL[a] + P[b].z + L[b].z * RL[b]) / 2 - P[i].z;
         RL[i] += (Math.max(-RLW, Math.min(RLW, tx * L[i].x + tz * L[i].z)) - RL[i]) * 0.5; } }
@@ -638,6 +663,13 @@ async function arcOpen(cfg) {
   // qui apparaissent en fondu devant elle et s'estompent au loin. Elles avancent avec la voiture.
   const RLB = new Uint8Array(N), RL_C = [[0.16, 0.85, 0.36], [1.0, 0.78, 0.1], [1.0, 0.15, 0.1]];
   for (let i = 0; i < N; i++) { const dv = (vRec[(i + 1) % N] ** 2 - vRec[i] ** 2) / (2 * DS); RLB[i] = dv < -6 ? 2 : dv < 0.5 && vRec[i] < 86 ? 1 : 0; }
+  // Couleurs réelles : télémétrie du meilleur tour du vainqueur (rouge = il freinait, jaune = gaz partiel, vert = pied au plancher).
+  // Chaque relevé est placé à sa fraction du tour ; chaque point de piste prend le relevé le plus proche.
+  if (Array.isArray(cfg.tel) && cfg.tel.length > 50) {
+    const tl = cfg.tel.slice().sort((a, b) => a[0] - b[0]); let k = 0;
+    for (let i = 0; i < N; i++) { const f = i / N; while (k < tl.length - 1 && Math.abs(tl[k + 1][0] - f) <= Math.abs(tl[k][0] - f)) k++; const s = tl[k]; RLB[i] = s[2] ? 2 : s[1] < 95 ? 1 : 0; }
+    console.info(`${cfg.circuit} : couleurs de la trajectoire tirées de la télémétrie réelle (${tl.length} relevés)`);
+  }
   const CH = 3, M = Math.floor(N / CH), rlPos = new Float32Array(M * 18), rlCol = new Float32Array(M * 24), rlIdx = [], rlG = new THREE.BufferGeometry();
   // Une flèche « ^ » longue : 2,2 m de large, 4,4 m dans le sens de la marche, bras de 1,6 m. Vue en rasant depuis la caméra,
   // une flèche courte s'écrasait à quelques pixels ; la hauteur de chaque sommet suit le relief de la piste.
@@ -656,11 +688,15 @@ async function arcOpen(cfg) {
     // Freinage nécessaire avant le prochain virage : si plus de 22 m/s², les flèches jusqu'à ce virage passent au rouge
     let jr = 0; if (state === "race" && car.v > 5) { const v2 = car.v * car.v; for (let j = 2; j < 100; j++) { const vr = vRec[(car.i + j) % N]; if (car.v > vr + 1 && (v2 - vr * vr) / (2 * j * DS) > 22) jr = j; } }
     rlLit.forEach((c) => rlSet(c, 0, 0)); rlLit = [];
-    for (let d = 4; d <= 60; d++) { const i = (car.i + d) % N; if (i % CH) continue; const c = i / CH; if (c >= M) continue;
+    // Flèches dynamiques : elles partent de l'écart actuel de la voiture par rapport à l'axe et rejoignent la vraie ligne entre 12 et 60 m devant
+    const ci = car.i, off = (car.x - P[ci].x) * L[ci].x + (car.z - P[ci].z) * L[ci].z;
+    for (let d = 4; d <= 60; d++) { const i = (ci + d) % N; if (i % CH) continue; const c = i / CH; if (c >= M) continue;
       const kind = d <= jr ? 2 : RLB[i]; if (set.line === 1 && kind !== 2) continue;
       const a = (kind === 2 ? 0.95 : kind === 1 ? 0.9 : 0.85) * Math.min(1, (d - 3) / 5) * Math.min(1, (61 - d) / 16);
+      const w = Math.min(1, Math.max(0, (d - 4) / 16)), ww = w * w * (3 - 2 * w), lat = off * (1 - ww) + RL[i] * ww, px = P[i].x + L[i].x * lat, pz = P[i].z + L[i].z * lat;
+      SHAPE.forEach(([x, z], v) => rlPos.set([px + L[i].x * x + T[i].x * z, hS(S[i] + z) + 0.05, pz + L[i].z * x + T[i].z * z], c * 18 + v * 3));
       rlSet(c, kind, a); rlLit.push(c); }
-    rlG.attributes.aC.needsUpdate = true;
+    rlG.attributes.aC.needsUpdate = true; rlG.attributes.position.needsUpdate = true;
   }
   // Position continue du fantôme à l'instant t (distance interpolée, pas de saut d'un point à l'autre)
   const ghostAt = (t) => { let lo = 0, hi = FIN; while (lo < hi) { const m = (lo + hi) >> 1; if (gT[m] < t) lo = m + 1; else hi = m; } const i = Math.max(0, Math.min(FIN - 1, lo - 1)), f = Math.max(0, Math.min(1, (t - gT[i]) / ((gT[i + 1] - gT[i]) || 1))); return (i + f) * LEN / N; };
@@ -1191,6 +1227,39 @@ async function arcBoardSend(c, l, name, ms) {
 // Pseudo : 2 à 16 caractères, lettres, chiffres, espace, tiret, point
 const arcCleanName = (s) => String(s || "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 16);
 
+/* --- Calage d'une carte OpenStreetMap sur un tracé : angle (tous les 2°, pour les deux sens), puis appariement au plus proche (ICP)
+   avec rotation, échelle (0,95 à 1,05) et décalage recalculés 40 fois sur les 75 % de paires les plus proches.
+   Renvoie la transformation carte → jeu et l'écart moyen (m), ou null si la carte ne contient pas de tracé. --- */
+function arcOsmFit(osm, target) {
+  const u = osm.unit || 0.1, R = []; (osm.race || []).forEach((w) => { for (let k = 0; k + 1 < w.length; k += 2) R.push([w[k] * u, w[k + 1] * u]); });
+  if (R.length < 30 || target.length < 30) return null;
+  const cell = 10, G = new Map(), key = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+  target.forEach((p) => { const k = key(p[0], p[1]); if (!G.has(k)) G.set(k, []); G.get(k).push(p); });
+  const near = (x, z) => { let best = 900; const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const p of G.get(`${gx + a},${gz + b}`) || []) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < best) best = d; } return Math.sqrt(best); };
+  const nearP = (x, z) => { let best = Infinity, bp = null; const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+    for (let r = 2; r <= 8 && !bp; r += 3) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (const p of G.get(`${gx + a},${gz + b}`) || []) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < best) { best = d; bp = p; } } return bp; };
+  const step = Math.max(1, Math.floor(R.length / 250)), sub = R.filter((_, k) => k % step === 0);
+  const pc = [0, 0]; target.forEach((p) => { pc[0] += p[0] / target.length; pc[1] += p[1] / target.length; });
+  const rc = [0, 0]; sub.forEach((p) => { rc[0] += p[0] / sub.length; rc[1] += p[1] / sub.length; });
+  const err = (f, th, tx, tz, k = 1) => { const c = Math.cos(th) * k, s = Math.sin(th) * k;
+    const ds = sub.map(([e, n]) => { const ex = e - rc[0], ny = (n - rc[1]) * f; return near(c * ex - s * ny + tx, s * ex + c * ny + tz); }).sort((a, b) => a - b);
+    const m = Math.floor(ds.length * 0.8); let t = 0; for (let i = 0; i < m; i++) t += ds[i]; return t / m; };
+  const starts = [];
+  for (const f of [1, -1]) { const c2 = []; for (let d = 0; d < 360; d += 2) { const th = (d * Math.PI) / 180; c2.push({ e: err(f, th, pc[0], pc[1]), f, th, tx: pc[0], tz: pc[1] }); } c2.sort((a, b) => a.e - b.e); starts.push(...c2.slice(0, 3)); }
+  let best = { e: 1e9 };
+  for (const s0 of starts) { let { f, th, tx, tz } = s0, k = 1;
+    for (let it = 0; it < 40; it++) { const c = Math.cos(th) * k, s = Math.sin(th) * k, pr = [];
+      for (const [e, n] of sub) { const ex = e - rc[0], ny = (n - rc[1]) * f, x = c * ex - s * ny + tx, z = s * ex + c * ny + tz, p = nearP(x, z); if (p) pr.push([ex, ny, p[0], p[1], (p[0] - x) ** 2 + (p[1] - z) ** 2]); }
+      pr.sort((a, b) => a[4] - b[4]); const kp = pr.slice(0, Math.max(10, Math.floor(pr.length * 0.75)));
+      let sx = 0, sy = 0, dx = 0, dz = 0; kp.forEach((q) => { sx += q[0] / kp.length; sy += q[1] / kp.length; dx += q[2] / kp.length; dz += q[3] / kp.length; });
+      let num = 0, den = 0, aa = 0; kp.forEach((q) => { const ax = q[0] - sx, ay = q[1] - sy, bx = q[2] - dx, bz = q[3] - dz; num += ax * bz - ay * bx; den += ax * bx + ay * bz; aa += ax * ax + ay * ay; });
+      th = Math.atan2(num, den); k = Math.min(1.05, Math.max(0.95, Math.hypot(num, den) / (aa || 1))); const c3 = Math.cos(th) * k, s3 = Math.sin(th) * k; tx = dx - (c3 * sx - s3 * sy); tz = dz - (s3 * sx + c3 * sy); }
+    const e = err(f, th, tx, tz, k); if (e < best.e) best = { e, f, th, tx, tz, k }; }
+  const c = Math.cos(best.th) * best.k, s = Math.sin(best.th) * best.k;
+  return { err: best.e, tf: (e, n) => { const ex = e * u - rc[0], ny = (n * u - rc[1]) * best.f; return [c * ex - s * ny + best.tx, s * ex + c * ny + best.tz]; } };
+}
+
 /* --- Circuits vitrine : on ne génère plus un circuit par GP. Trois tracés figés (assets/circuits/*.json, relief compris),
    fantôme = meilleur tour en course 2026 du vainqueur. Ouverture inchangée (5 clics ou Konami), puis choix libre du tracé. --- */
 const ARC_CIRCUITS = [
@@ -1244,8 +1313,10 @@ function arcPick() {
 async function arcStart(d) {
   const meta = ARC_CIRCUITS.find((c) => c.id === d.id) || { name: d.name };
   // Décor réel tiré d'OpenStreetMap (bâtiments, port, parcs, tunnel) quand il existe pour ce circuit ; sinon décor généré
-  const osm = d.id === "monaco" ? await fetch(`assets/circuits/${d.id}-osm.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
-  arcOpen({ trace: d.trace, wet: false, osm, ghostLap: d.ghostLap, ghostName: d.ghostName, ghostColor: d.ghostColor, circuit: meta.name, circuitId: d.id, len: arcLen(d.trace), recKey: `f1duel:arcade:c:${d.id}`,
+  // Monaco : décor (bâtiments, port, tunnel) ; Monza : axe réel du circuit pour recoller la piste. Télémétrie réelle pour les couleurs de la trajectoire.
+  const osmData = ["monaco", "monza"].includes(d.id) ? await fetch(`assets/circuits/${d.id}-osm.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
+  const osm = d.id === "monaco" ? osmData : null, osmTrack = d.id === "monza" ? osmData : null;
+  arcOpen({ trace: d.trace, wet: false, osm, osmTrack, tel: d.tel || null, ghostLap: d.ghostLap, ghostName: d.ghostName, ghostColor: d.ghostColor, circuit: meta.name, circuitId: d.id, len: arcLen(d.trace), recKey: `f1duel:arcade:c:${d.id}`,
     onPick: () => arcPick(),
     onWin: (t, o) => typeof pkArcadeWin === "function" ? pkArcadeWin(meta.name, { sk: "c:" + d.id, lvl: o.lvl, t, trace: d.trace }) : "" });
 }
