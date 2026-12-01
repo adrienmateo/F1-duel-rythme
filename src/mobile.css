@@ -123,9 +123,6 @@
   .read.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; }
   .more-btn { display: inline-flex; border: 0; background: none; padding: 0; margin-top: -8px; color: var(--accent); font: 600 13px var(--body); cursor: pointer; justify-self: start; }
   .legend-inline { font-size: 12px; gap: 4px 12px; }
-  /* La course en bref : une ligne par fait, empilées */
-  .bref { padding: 14px 16px; }
-  .bref ul { grid-template-columns: 1fr; gap: 12px; }
   .hero-grid { gap: 12px; }
   .tower-row { padding: 10px 12px; }
   .log-row { padding: 7px 8px; }

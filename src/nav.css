@@ -209,14 +209,13 @@ body.at-home .ch-row.open .ch-body, body.gp-wait .ch-row.open .ch-body { visibil
 /* « La course en un coup d'œil » : frise (ordinateur), liste verticale (mobile) */
 .fr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .fr-laps { font: 600 13px var(--mono); color: var(--muted); }
-.frise { position: relative; margin: 34px 14px 0; }
+.frise { position: relative; margin: 14px 14px 0; }
 .fr-road { position: relative; height: 22px; border-radius: 11px; background: #2a2d33; }
 .fr-road::before { content: ""; position: absolute; left: 14px; right: 14px; top: 10px; height: 2px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.5) 0 10px, transparent 10px 22px); }
 .fr-zone { position: absolute; top: 0; height: 22px; background: repeating-linear-gradient(135deg, #f5c518 0 6px, #e0b000 6px 12px); }
 .fr-zone.red { background: repeating-linear-gradient(135deg, #e10600 0 6px, #b30500 6px 12px); }
 .fr-flag { position: absolute; right: -6px; top: -6px; width: 34px; height: 34px; border-radius: 8px; border: 3px solid var(--surface); box-sizing: border-box; background: repeating-conic-gradient(#14161a 0 25%, #fff 0 50%) 0 0 / 10px 10px; }
 .fr-pin { position: absolute; top: -5px; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; border: 3px solid var(--surface); box-sizing: border-box; font: 700 13px var(--body); display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.25); padding: 0; transition: transform .15s; z-index: 2; }
-.fr-pin.up { top: -34px; }
 .fr-pin:hover { transform: scale(1.12); }
 .fr-ticks { position: relative; height: 18px; margin-top: 10px; }
 .fr-ticks span { position: absolute; transform: translateX(-50%); font: 500 11px var(--mono); color: var(--muted); }
@@ -232,10 +231,9 @@ body.at-home .ch-row.open .ch-body, body.gp-wait .ch-row.open .ch-body { visibil
 .fr-card b { font: 800 18px/1.15 var(--display); font-stretch: 112%; color: var(--ink); }
 .fr-t { font-size: 15px; color: var(--ink-2); line-height: 1.4; }
 @media (max-width: 640px) {
-  .frise { margin: 30px 6px 0; }
+  .frise { margin: 12px 6px 0; }
   .fr-road { height: 16px; border-radius: 8px; } .fr-road::before { top: 7px; } .fr-zone { height: 16px; }
     .fr-pin { width: 24px; height: 24px; margin-left: -12px; top: -4px; font-size: 11px; border-width: 2.5px; }
-  .fr-pin.up { top: -28px; }
   .fr-flag { width: 26px; height: 26px; top: -5px; border-radius: 6px; }
   .fr-ticks { margin-top: 8px; }
   .fr-cards { grid-template-columns: 1fr; gap: 8px; margin-top: 16px; }
