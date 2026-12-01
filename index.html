@@ -1352,6 +1352,26 @@ html.arc-lock, html.arc-lock body { overflow: hidden !important; overscroll-beha
 #arc .a-crash[hidden] { display: none; }
 #arc .a-crash b { font: 20px var(--arc-pix); font-weight: 400; color: var(--arc-bad); }
 #arc .a-crash span { font-size: 13px; color: var(--arc-mute); }
+/* Choix du circuit (avant le jeu) */
+#arc-pick { --arc-panel: rgba(10,12,16,.8); --arc-line: #343944; --arc-mute: #a7adb8; --arc-gold: #f2c200; --arc-red: #e10600; --arc-ink: #f4f5f7; --arc-pix: "Press Start 2P", ui-monospace, Menlo, monospace;
+  position: fixed; inset: 0; z-index: 121; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: radial-gradient(circle at 50% 30%, #1a1e27, #07080b 75%); color: var(--arc-ink); font-family: "IBM Plex Sans", system-ui, sans-serif; overscroll-behavior: contain; animation: arcFade .25s ease-out both; }
+#arc-pick .ap-card { width: min(980px, 100%); display: grid; gap: 18px; justify-items: center; text-align: center; }
+#arc-pick .ap-sub { margin: 0; font: 10px var(--arc-pix); color: var(--arc-mute); letter-spacing: .08em; }
+#arc-pick .ap-logo { margin: 0; font: clamp(18px, 4vw, 30px)/1.25 var(--arc-pix); color: var(--arc-gold); text-shadow: 3px 3px 0 var(--arc-red); }
+#arc-pick .ap-list { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+#arc-pick .ap-c { appearance: none; display: grid; gap: 8px; justify-items: start; text-align: left; padding: 14px; border-radius: 10px; border: 2px solid var(--arc-line); background: var(--arc-panel); color: var(--arc-ink); cursor: pointer; font: inherit; touch-action: manipulation; transition: border-color .15s ease-out, transform .15s ease-out; }
+#arc-pick .ap-c:hover, #arc-pick .ap-c:focus-visible { border-color: var(--arc-gold); transform: translateY(-2px); outline: none; }
+#arc-pick .ap-c.pre { border-color: rgba(242,194,0,.55); }
+#arc-pick .ap-c.wait { opacity: .6; }
+#arc-pick .ap-c:disabled { opacity: .45; cursor: default; transform: none; }
+#arc-pick .ap-tr { width: 100%; height: 110px; }
+#arc-pick .ap-tr path { fill: none; stroke: var(--arc-ink); stroke-width: 2.2; stroke-linejoin: round; }
+#arc-pick .ap-c b { font: 12px var(--arc-pix); font-weight: 400; color: var(--arc-gold); }
+#arc-pick .ap-where { font-size: 12px; color: var(--arc-mute); }
+#arc-pick .ap-tag { font-size: 13px; line-height: 1.45; }
+#arc-pick .ap-meta { font-size: 12px; color: var(--arc-mute); font-variant-numeric: tabular-nums; }
+#arc-pick .ap-back { appearance: none; border: 2px solid var(--arc-line); background: transparent; color: var(--arc-ink); border-radius: 6px; padding: 12px 20px; font: 600 14px "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; }
+@media (max-height: 460px) { #arc-pick .ap-tr { height: 64px; } #arc-pick .ap-tag { display: none; } #arc-pick .ap-card { gap: 10px; } }
 
 </style>
 </head>
@@ -4856,7 +4876,7 @@ async function arcOpen(cfg) {
     <div class="a-lvls" data-k="lvls" role="radiogroup" aria-label="Niveau"></div>
     <p class="a-sub" data-k="help"></p>
     <p class="a-tip" data-k="tip" hidden>Astuce : les panneaux 3, 2, 1 au bord de la piste annoncent les gros freinages. Freine avant le virage, réaccélère à la sortie.</p>
-    <div class="a-row"><button class="a-btn" data-a="go">DÉPART</button><button class="a-btn ghost" data-a="set">Commandes</button><button class="a-btn ghost" data-a="snd" data-k="snd1">Son coupé</button><button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
+    <div class="a-row"><button class="a-btn" data-a="go">DÉPART</button><button class="a-btn ghost" data-a="set">Commandes</button><button class="a-btn ghost" data-a="snd" data-k="snd1">Son coupé</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
   </div></div>
   <div class="a-screen" data-s="set" hidden><div class="a-set">
     <h3>COMMANDES</h3>
@@ -4875,14 +4895,14 @@ async function arcOpen(cfg) {
     <p class="a-note">Clavier : clique sur « + » puis appuie sur la touche voulue. Clique sur une touche pour la retirer.</p>
     <div class="a-row"><button class="a-btn" data-a="setok">OK</button><button class="a-btn ghost" data-a="setreset">Touches par défaut</button></div>
   </div></div>
-  <div class="a-screen" data-s="pause" hidden><div class="a-card"><h2 class="a-logo">PAUSE</h2><div class="a-row"><button class="a-btn" data-a="resume">REPRENDRE</button><button class="a-btn ghost" data-a="restart">Recommencer</button><button class="a-btn ghost" data-a="set">Commandes</button><button class="a-btn ghost" data-a="snd" data-k="snd2">Son coupé</button><button class="a-btn ghost" data-a="quit">Retour au GP</button></div></div></div>
+  <div class="a-screen" data-s="pause" hidden><div class="a-card"><h2 class="a-logo">PAUSE</h2><div class="a-row"><button class="a-btn" data-a="resume">REPRENDRE</button><button class="a-btn ghost" data-a="restart">Recommencer</button><button class="a-btn ghost" data-a="set">Commandes</button><button class="a-btn ghost" data-a="snd" data-k="snd2">Son coupé</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div></div></div>
   <div class="a-screen" data-s="end" hidden><div class="a-card">
     <h2 class="a-big" data-k="etitle"></h2>
     <div class="a-tiles"><div class="a-tile"><small>TON TOUR</small><b data-k="eyou"></b></div><div class="a-tile"><small data-k="eglab">${esc2(cfg.ghostName.toUpperCase())} (FANTÔME)</small><b data-k="eghost"></b></div></div>
     <div class="a-diff" data-k="ediff"></div>
     <div class="a-esecs" data-k="esecs" hidden></div>
     <div class="a-unlock" data-k="unlock" hidden></div>
-    <div class="a-row"><button class="a-btn" data-a="restart">REJOUER</button><button class="a-btn ghost" data-a="menu">Changer de niveau</button><button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
+    <div class="a-row"><button class="a-btn" data-a="restart">REJOUER</button><button class="a-btn ghost" data-a="menu">Changer de niveau</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
   </div></div>
   <div class="a-rotate"><div><p>TOURNE TON<br>TÉLÉPHONE</p><span>Le jeu se joue à l'horizontale.</span></div></div>`;
   document.body.appendChild(root);
@@ -5378,7 +5398,7 @@ async function arcOpen(cfg) {
     if (b.dataset.lvl) { set.lvl = +b.dataset.lvl; saveSet(); renderLvls(); return; }
     if (b.dataset.rm) { const [a, i] = b.dataset.rm.split(":"); if (keys[a].length > 1) { keys[a].splice(+i, 1); saveKeys(); } renderSet(); return; }
     if (b.dataset.a === "go" || b.dataset.a === "restart") tiltOn();
-    ({ menu: () => { timers.forEach(clearTimeout); reset(); state = "menu"; dEl.hidden = true; show("start"); }, go: start, restart: start, set: openSet, setok: closeSet, setreset: () => { keys = JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); saveKeys(); renderSet(); }, pause, resume, quit, snd: toggleSnd })[b.dataset.a]?.();
+    ({ menu: () => { timers.forEach(clearTimeout); reset(); state = "menu"; dEl.hidden = true; show("start"); }, go: start, restart: start, set: openSet, setok: closeSet, setreset: () => { keys = JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); saveKeys(); renderSet(); }, pause, resume, quit, snd: toggleSnd, pick: () => { quit(); cfg.onPick?.(); } })[b.dataset.a]?.();
   });
 
   /* Partie */
@@ -5618,22 +5638,61 @@ function arcTap() {
   if (ARC_TAP.n >= 5) { ARC_TAP.n = 0; ARC_TAP.timer = setTimeout(() => { lights.querySelectorAll("i").forEach((l) => l.classList.remove("lit")); setTimeout(() => lights.classList.remove("on"), 200); arcFromGP(); }, 450); }
   else ARC_TAP.timer = setTimeout(() => { ARC_TAP.n = 0; lights.querySelectorAll("i").forEach((l) => l.classList.remove("lit")); lights.classList.remove("on"); }, 1600);
 }
-async function arcFromGP() {
-  if (typeof RACE === "undefined" || !RACE || !finishers?.[0]) return;
-  const w = finishers[0];
-  let trace = null; try { trace = await hcTrace(w); } catch {}
-  // Tracé sans altitude (ancien cache ou archive) : on tente de le reprendre avec le relief, sinon on joue à plat
-  if (trace && !(trace[0]?.length >= 3)) try {
-    const bl = bestLapOf(w), fr = bl && (await Promise.race([fetchTrace(w, bl), new Promise((ok) => setTimeout(() => ok(null), 4000))]));
-    if (fr && fr.length >= 40 && fr.every((p) => p.z != null)) { trace = fr.map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.z)]); try { localStorage.setItem(`f1duel:v4:trace:${RACE.session_key}`, JSON.stringify(trace)); } catch {} }
-  } catch {}
-  let lap = null; w.laps.forEach((l) => { if (l && l.t && l.lap > 1 && (!lap || l.t < lap)) lap = l.t; });
-  if (!trace || trace.length < 40 || !lap) { toast("Ce circuit n'est pas encore prêt pour le jeu."); return; }
-  let len = 0; for (let i = 1; i < trace.length; i++) len += Math.hypot(trace[i][0] - trace[i - 1][0], trace[i][1] - trace[i - 1][1]) / 10;
-  // Météo du vrai GP : piste mouillée si la pluie a été relevée sur une part notable de la course
-  const wx = typeof PACK !== "undefined" && PACK?.data?.wx, wet = !!(wx && wx.n && wx.rain / wx.n >= .1);
-  arcOpen({ trace, wet, ghostLap: lap, ghostName: w.last, ghostColor: w.color, circuit: RACE.circuit_short_name || gpName(RACE), len, recKey: `f1duel:arcade:${RACE.session_key}`,
-    onWin: (t, o) => typeof pkArcadeWin === "function" ? pkArcadeWin(gpName(RACE) + " " + RACE.year, { sk: RACE.session_key, lvl: o.lvl, t, trace }) : "" });
+/* --- Circuits vitrine : on ne génère plus un circuit par GP. Trois tracés figés (assets/circuits/*.json, relief compris),
+   fantôme = meilleur tour en course 2026 du vainqueur. Ouverture inchangée (5 clics ou Konami), puis choix libre du tracé. --- */
+const ARC_CIRCUITS = [
+  { id: "monza", name: "Monza", where: "Italie", tag: "Le temple de la vitesse : longues lignes droites et chicanes à freinage violent.", gp: ["Monza"] },
+  { id: "spa", name: "Spa-Francorchamps", where: "Belgique", tag: "La forêt des Ardennes, l'Eau Rouge et un gros dénivelé.", gp: ["Spa-Francorchamps"] },
+  { id: "monaco", name: "Monaco", where: "Monaco", tag: "Des rues étroites, des murs partout : aucune erreur permise.", gp: ["Monte Carlo", "Monaco"] },
+];
+const ARC_CACHE = {};
+function arcCircuit(id) {
+  if (!ARC_CACHE[id]) ARC_CACHE[id] = fetch(`assets/circuits/${id}.json`).then((r) => { if (!r.ok) throw new Error("circuit"); return r.json(); }).catch((e) => { delete ARC_CACHE[id]; throw e; });
+  return ARC_CACHE[id];
+}
+function arcFont() { if (!document.querySelector("link[data-arc-font]")) { const f = document.createElement("link"); f.rel = "stylesheet"; f.href = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"; f.dataset.arcFont = "1"; document.head.appendChild(f); } }
+const arcLen = (tr) => { let l = 0; for (let i = 1; i < tr.length; i++) l += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]) / 10; return l; };
+const arcTime = (s) => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(3).padStart(6, "0").replace(".", ",")}`; };
+function arcOutline(tr) {
+  const xs = tr.map((p) => p[0]), ys = tr.map((p) => -p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1, k = Math.min(92 / w, 62 / h);
+  const ox = (100 - w * k) / 2, oy = (70 - h * k) / 2;
+  return "M" + tr.map((p, i) => `${(ox + (xs[i] - x0) * k).toFixed(1)} ${(oy + (ys[i] - y0) * k).toFixed(1)}`).join("L") + "Z";
+}
+async function arcFromGP() { if (ARC.open || document.getElementById("arc-pick")) return; arcPick(); }
+function arcPick() {
+  if (ARC.open || document.getElementById("arc-pick")) return;
+  arcFont();
+  const cur = typeof RACE !== "undefined" && RACE ? RACE.circuit_short_name : "", pre = (ARC_CIRCUITS.find((c) => c.gp.includes(cur)) || {}).id;
+  const el = document.createElement("div"); el.id = "arc-pick"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Choisis ton circuit");
+  el.innerHTML = `<div class="ap-card"><p class="ap-sub">DUEL DE RYTHME · ARCADE</p><h2 class="ap-logo">CHOISIS TON CIRCUIT</h2>
+    <div class="ap-list">${ARC_CIRCUITS.map((c) => `<button class="ap-c${c.id === pre ? " pre" : ""}" data-c="${c.id}"><svg class="ap-tr" viewBox="0 0 100 70" aria-hidden="true"><path d=""/></svg>
+      <b>${c.name.toUpperCase()}</b><span class="ap-where">${c.where}${c.id === pre ? " · circuit du GP affiché" : ""}</span><span class="ap-tag">${c.tag}</span><span class="ap-meta">Chargement…</span></button>`).join("")}</div>
+    <button class="ap-back" data-x>Retour au GP</button></div>`;
+  document.body.appendChild(el); window.ARC_ON = true;
+  ARC_CIRCUITS.forEach(async (c) => {
+    const b = el.querySelector(`[data-c="${c.id}"]`);
+    try { const d = await arcCircuit(c.id); let rec = null; try { rec = +localStorage.getItem(`f1duel:arcade:c:${c.id}`) || null; } catch {}
+      b.querySelector("path").setAttribute("d", arcOutline(d.trace));
+      b.querySelector(".ap-meta").textContent = `${(arcLen(d.trace) / 1000).toFixed(1).replace(".", ",")} km · fantôme ${d.ghostCode} en ${arcTime(d.ghostLap)} · ton record ${rec ? arcTime(rec) : "—"}`;
+    } catch { b.disabled = true; b.querySelector(".ap-meta").textContent = "Indisponible pour le moment"; }
+  });
+  const close = () => { el.remove(); window.ARC_ON = false; removeEventListener("keydown", onK, true); };
+  const onK = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
+  addEventListener("keydown", onK, true);
+  el.addEventListener("click", async (e) => {
+    if (e.target === el || e.target.closest("[data-x]")) { close(); return; }
+    const b = e.target.closest("[data-c]"); if (!b || b.disabled || el.classList.contains("busy")) return;
+    el.classList.add("busy"); b.classList.add("wait");
+    try { const d = await arcCircuit(b.dataset.c); close(); arcStart(d); }
+    catch { el.classList.remove("busy"); b.classList.remove("wait"); (window.toast || console.warn)("Ce circuit n'a pas pu se charger. Vérifie ta connexion."); }
+  });
+  setTimeout(() => (el.querySelector(".ap-c.pre") || el.querySelector(".ap-c"))?.focus(), 50);
+}
+function arcStart(d) {
+  const meta = ARC_CIRCUITS.find((c) => c.id === d.id) || { name: d.name };
+  arcOpen({ trace: d.trace, wet: false, ghostLap: d.ghostLap, ghostName: d.ghostName, ghostColor: d.ghostColor, circuit: meta.name, circuitId: d.id, len: arcLen(d.trace), recKey: `f1duel:arcade:c:${d.id}`,
+    onPick: () => arcPick(),
+    onWin: (t, o) => typeof pkArcadeWin === "function" ? pkArcadeWin(meta.name, { sk: "c:" + d.id, lvl: o.lvl, t, trace: d.trace }) : "" });
 }
 if (typeof hcSvg === "function" && hcSvg()) hcSvg().addEventListener("click", arcTap);
 // Code Konami (ordinateur), seulement sur une page de GP

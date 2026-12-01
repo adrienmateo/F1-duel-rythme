@@ -157,3 +157,23 @@ html.arc-lock, html.arc-lock body { overflow: hidden !important; overscroll-beha
 #arc .a-crash[hidden] { display: none; }
 #arc .a-crash b { font: 20px var(--arc-pix); font-weight: 400; color: var(--arc-bad); }
 #arc .a-crash span { font-size: 13px; color: var(--arc-mute); }
+/* Choix du circuit (avant le jeu) */
+#arc-pick { --arc-panel: rgba(10,12,16,.8); --arc-line: #343944; --arc-mute: #a7adb8; --arc-gold: #f2c200; --arc-red: #e10600; --arc-ink: #f4f5f7; --arc-pix: "Press Start 2P", ui-monospace, Menlo, monospace;
+  position: fixed; inset: 0; z-index: 121; display: grid; place-items: center; padding: 16px; overflow-y: auto; background: radial-gradient(circle at 50% 30%, #1a1e27, #07080b 75%); color: var(--arc-ink); font-family: "IBM Plex Sans", system-ui, sans-serif; overscroll-behavior: contain; animation: arcFade .25s ease-out both; }
+#arc-pick .ap-card { width: min(980px, 100%); display: grid; gap: 18px; justify-items: center; text-align: center; }
+#arc-pick .ap-sub { margin: 0; font: 10px var(--arc-pix); color: var(--arc-mute); letter-spacing: .08em; }
+#arc-pick .ap-logo { margin: 0; font: clamp(18px, 4vw, 30px)/1.25 var(--arc-pix); color: var(--arc-gold); text-shadow: 3px 3px 0 var(--arc-red); }
+#arc-pick .ap-list { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+#arc-pick .ap-c { appearance: none; display: grid; gap: 8px; justify-items: start; text-align: left; padding: 14px; border-radius: 10px; border: 2px solid var(--arc-line); background: var(--arc-panel); color: var(--arc-ink); cursor: pointer; font: inherit; touch-action: manipulation; transition: border-color .15s ease-out, transform .15s ease-out; }
+#arc-pick .ap-c:hover, #arc-pick .ap-c:focus-visible { border-color: var(--arc-gold); transform: translateY(-2px); outline: none; }
+#arc-pick .ap-c.pre { border-color: rgba(242,194,0,.55); }
+#arc-pick .ap-c.wait { opacity: .6; }
+#arc-pick .ap-c:disabled { opacity: .45; cursor: default; transform: none; }
+#arc-pick .ap-tr { width: 100%; height: 110px; }
+#arc-pick .ap-tr path { fill: none; stroke: var(--arc-ink); stroke-width: 2.2; stroke-linejoin: round; }
+#arc-pick .ap-c b { font: 12px var(--arc-pix); font-weight: 400; color: var(--arc-gold); }
+#arc-pick .ap-where { font-size: 12px; color: var(--arc-mute); }
+#arc-pick .ap-tag { font-size: 13px; line-height: 1.45; }
+#arc-pick .ap-meta { font-size: 12px; color: var(--arc-mute); font-variant-numeric: tabular-nums; }
+#arc-pick .ap-back { appearance: none; border: 2px solid var(--arc-line); background: transparent; color: var(--arc-ink); border-radius: 6px; padding: 12px 20px; font: 600 14px "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; }
+@media (max-height: 460px) { #arc-pick .ap-tr { height: 64px; } #arc-pick .ap-tag { display: none; } #arc-pick .ap-card { gap: 10px; } }
