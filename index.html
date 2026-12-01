@@ -1372,6 +1372,22 @@ html.arc-lock, html.arc-lock body { overflow: hidden !important; overscroll-beha
 #arc-pick .ap-meta { font-size: 12px; color: var(--arc-mute); font-variant-numeric: tabular-nums; }
 #arc-pick .ap-back { appearance: none; border: 2px solid var(--arc-line); background: transparent; color: var(--arc-ink); border-radius: 6px; padding: 12px 20px; font: 600 14px "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; }
 @media (max-height: 460px) { #arc-pick .ap-tr { height: 64px; } #arc-pick .ap-tag { display: none; } #arc-pick .ap-card { gap: 10px; } }
+/* Classement */
+#arc .a-board { width: min(520px, 100%); display: grid; gap: 8px; text-align: left; }
+#arc .a-board:empty { display: none; }
+#arc .a-board h3 { margin: 0; font: 10px var(--arc-pix); color: var(--arc-gold); }
+#arc .a-top { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+#arc .a-top li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 6px; background: var(--arc-panel); border: 1px solid var(--arc-line); font-size: 14px; }
+#arc .a-top li span { font: 9px var(--arc-pix); color: var(--arc-mute); }
+#arc .a-top li b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#arc .a-top li em { font-style: normal; font-variant-numeric: tabular-nums; }
+#arc .a-top li.me { border-color: var(--arc-gold); background: rgba(242,194,0,.12); }
+#arc .a-top li.a-load { display: block; color: var(--arc-mute); }
+#arc .a-send { display: flex; gap: 8px; flex-wrap: wrap; }
+#arc .a-send input { flex: 1; min-width: 140px; padding: 10px 12px; border-radius: 6px; border: 2px solid var(--arc-line); background: #12151b; color: var(--arc-ink); font: 16px "IBM Plex Sans", system-ui, sans-serif; user-select: text; -webkit-user-select: text; }
+#arc .a-send input:focus-visible { outline: 3px solid var(--arc-ink); outline-offset: 1px; }
+#arc .a-send .a-btn { padding: 10px 14px; font-size: 10px; }
+@media (max-height: 460px) { #arc .a-top li { padding: 4px 8px; font-size: 13px; } }
 
 </style>
 </head>
@@ -4876,7 +4892,7 @@ async function arcOpen(cfg) {
     <div class="a-lvls" data-k="lvls" role="radiogroup" aria-label="Niveau"></div>
     <p class="a-sub" data-k="help"></p>
     <p class="a-tip" data-k="tip" hidden>Astuce : les panneaux 3, 2, 1 au bord de la piste annoncent les gros freinages. Freine avant le virage, réaccélère à la sortie.</p>
-    <div class="a-row"><button class="a-btn" data-a="go">DÉPART</button><button class="a-btn ghost" data-a="set">Commandes</button><button class="a-btn ghost" data-a="snd" data-k="snd1">Son coupé</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
+    <div class="a-row"><button class="a-btn" data-a="go">DÉPART</button><button class="a-btn ghost" data-a="board">Classement</button><button class="a-btn ghost" data-a="set">Commandes</button><button class="a-btn ghost" data-a="snd" data-k="snd1">Son coupé</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
   </div></div>
   <div class="a-screen" data-s="set" hidden><div class="a-set">
     <h3>COMMANDES</h3>
@@ -4899,12 +4915,14 @@ async function arcOpen(cfg) {
     <p class="a-note">Clavier : clique sur « + » puis appuie sur la touche voulue. Clique sur une touche pour la retirer.</p>
     <div class="a-row"><button class="a-btn" data-a="setok">OK</button><button class="a-btn ghost" data-a="setreset">Touches par défaut</button></div>
   </div></div>
+  <div class="a-screen" data-s="board" hidden><div class="a-card"><div class="a-board" data-k="board2"></div><div class="a-row"><button class="a-btn" data-a="boardback">RETOUR</button></div></div></div>
   <div class="a-screen" data-s="pause" hidden><div class="a-card"><h2 class="a-logo">PAUSE</h2><div class="a-row"><button class="a-btn" data-a="resume">REPRENDRE</button><button class="a-btn ghost" data-a="restart">Recommencer</button><button class="a-btn ghost" data-a="set">Commandes</button><button class="a-btn ghost" data-a="snd" data-k="snd2">Son coupé</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div></div></div>
   <div class="a-screen" data-s="end" hidden><div class="a-card">
     <h2 class="a-big" data-k="etitle"></h2>
     <div class="a-tiles"><div class="a-tile"><small>TON TOUR</small><b data-k="eyou"></b></div><div class="a-tile"><small data-k="eglab">${esc2(cfg.ghostName.toUpperCase())} (FANTÔME)</small><b data-k="eghost"></b></div></div>
     <div class="a-diff" data-k="ediff"></div>
     <div class="a-esecs" data-k="esecs" hidden></div>
+    <div class="a-board" data-k="board"></div>
     <div class="a-unlock" data-k="unlock" hidden></div>
     <div class="a-row"><button class="a-btn" data-a="restart">REJOUER</button><button class="a-btn ghost" data-a="menu">Changer de niveau</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
   </div></div>
@@ -5362,6 +5380,7 @@ async function arcOpen(cfg) {
   const down = new Set(); let capture = null;
   const actOf = (k) => ARC_ACTIONS.map(([a]) => a).filter((a) => keys[a].some((x) => x.toLowerCase() === k.toLowerCase()));
   const onKey = (e) => {
+    if (e.target && e.target.tagName === "INPUT" && e.target.type === "text") { if (e.key === "Enter") { e.preventDefault(); sendScore(); } return; }   // saisie du pseudo : les touches ne pilotent pas
     if (capture) { e.preventDefault(); e.stopPropagation(); if (e.key !== "Escape") { ARC_ACTIONS.forEach(([a]) => (keys[a] = keys[a].filter((x) => x.toLowerCase() !== e.key.toLowerCase()))); keys[capture].push(e.key.length === 1 ? e.key.toLowerCase() : e.key); saveKeys(); } capture = null; renderSet(); return; }
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (state === "race" || state === "lights") pause(); else if (!scr("set").hidden) closeSet(); else if (state !== "pause") quit(); return; }
     const acts = actOf(e.key), kl = e.key.toLowerCase();
@@ -5465,7 +5484,8 @@ async function arcOpen(cfg) {
     if (b.dataset.lvl) { set.lvl = +b.dataset.lvl; saveSet(); renderLvls(); return; }
     if (b.dataset.rm) { const [a, i] = b.dataset.rm.split(":"); if (keys[a].length > 1) { keys[a].splice(+i, 1); saveKeys(); } renderSet(); return; }
     if (b.dataset.a === "go" || b.dataset.a === "restart") tiltOn();
-    ({ menu: () => { timers.forEach(clearTimeout); reset(); state = "menu"; dEl.hidden = true; show("start"); }, go: start, restart: start, set: openSet, setok: closeSet, setreset: () => { keys = JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); saveKeys(); renderSet(); }, pause, resume, quit, snd: toggleSnd, pick: () => { quit(); cfg.onPick?.(); } })[b.dataset.a]?.();
+    ({ menu: () => { timers.forEach(clearTimeout); reset(); state = "menu"; dEl.hidden = true; show("start"); }, go: start, restart: start, set: openSet, setok: closeSet, setreset: () => { keys = JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); saveKeys(); renderSet(); }, pause, resume, quit, snd: toggleSnd, pick: () => { quit(); cfg.onPick?.(); },
+      board: () => { show("board"); renderBoard(q("board2")); }, boardback: () => show("start"), boardsend: sendScore })[b.dataset.a]?.();
   });
 
   /* Partie */
@@ -5492,7 +5512,7 @@ async function arcOpen(cfg) {
     const es = q("esecs"), loss = secT.map((s) => s.you - s.gh), wk = loss.indexOf(Math.max(...loss));
     es.innerHTML = secT.map((s, k) => `<div class="a-es ${secEls[k].className}"><small>SECTEUR ${k + 1}</small><b>${fmtS(s.you)}</b><span>${fmtD(s.you - s.gh)}</span></div>`).join("")
       + `<p class="a-tip">${loss[wk] > 0 ? `C'est dans le secteur ${wk + 1} que tu perds le plus : ${fmtD(loss[wk])}.` : `Devant ${esc2(cfg.ghostName)} dans les trois secteurs.`}</p>`;
-    es.hidden = false;
+    es.hidden = false; renderBoard(q("board"), t);
     const lvlN = ARC_LVLS[set.lvl][0];
     q("etitle").textContent = win ? `TU BATS ${cfg.ghostName.toUpperCase()} !` : "PRESQUE !";
     q("eyou").textContent = fmt(t); q("eghost").textContent = fmt(GHOST_TOTAL); q("eglab").textContent = `${cfg.ghostName.toUpperCase()} · ${lvlN.toUpperCase()}`;
@@ -5503,6 +5523,31 @@ async function arcOpen(cfg) {
     if (win && cfg.onWin) { const r = cfg.onWin(t, { lvl: set.lvl }); const html = typeof r === "string" ? r : r?.html; if (html) { u.innerHTML = html; u.hidden = false; } items = r?.reveal || []; }
     show("end"); root.querySelector('[data-s="end"] [data-a="restart"]').focus();
     if (items.length) reveal(items);
+  }
+  // Classement : top 10 du circuit et du niveau choisis ; à l'arrivée, on peut envoyer son temps avec un pseudo
+  let boardT = null, boardSent = false;
+  function fillTop(el, rows, hi) {
+    el.querySelector(".a-top").innerHTML = rows.length ? rows.map((r, k) => `<li class="${hi != null && r.ms === hi ? "me" : ""}"><span>${k + 1}</span><b>${esc2(r.name)}</b><em>${fmt(r.ms / 1000)}</em></li>`).join("")
+      : `<li class="a-load">Aucun temps pour l'instant : sois le premier.</li>`;
+  }
+  async function renderBoard(el, mine) {
+    const c = cfg.circuitId || "x", l = set.lvl;
+    if (mine != null) { boardT = mine; boardSent = false; }
+    el.innerHTML = `<h3>CLASSEMENT · ${esc2(cfg.circuit.toUpperCase())} · ${ARC_LVLS[l][0].toUpperCase()}</h3><ol class="a-top"><li class="a-load">Chargement…</li></ol>`
+      + (mine != null ? `<div class="a-send"><input type="text" maxlength="16" placeholder="Ton pseudo" aria-label="Ton pseudo" autocomplete="nickname"><button class="a-btn" data-a="boardsend">Envoyer mon temps</button></div>` : "") + `<p class="a-hint" data-k="bnote"></p>`;
+    const inp = el.querySelector("input"); if (inp) { try { inp.value = localStorage.getItem(ARC_PSEUDO) || ""; } catch {} }
+    try { const r = await arcBoardTop(c, l); fillTop(el, r.rows); el.querySelector('[data-k="bnote"]').textContent = r.online ? "Classement en ligne, tous joueurs confondus." : "Classement de ce navigateur : le classement en ligne n'est pas encore activé."; }
+    catch { el.querySelector(".a-top").innerHTML = `<li class="a-load">Classement indisponible pour le moment.</li>`; }
+  }
+  async function sendScore() {
+    const el = q("board"), inp = el.querySelector("input"); if (!inp || boardT == null || boardSent) return;
+    const name = arcCleanName(inp.value), note = el.querySelector('[data-k="bnote"]');
+    if (name.length < 2) { note.textContent = "Choisis un pseudo de 2 à 16 caractères."; inp.focus(); return; }
+    try { localStorage.setItem(ARC_PSEUDO, name); } catch {}
+    const btn = el.querySelector('[data-a="boardsend"]'), ms = Math.round(boardT * 1000); btn.disabled = true; boardSent = true;
+    try { const r = await arcBoardSend(cfg.circuitId || "x", set.lvl, name, ms), top = await arcBoardTop(cfg.circuitId || "x", set.lvl); fillTop(el, top.rows, ms);
+      note.textContent = r.rank ? `Temps enregistré : tu es ${r.rank === 1 ? "1er" : r.rank + "e"}${r.online ? " au classement en ligne" : " dans ce navigateur"}.` : "Temps enregistré."; el.querySelector(".a-send")?.remove(); }
+    catch { boardSent = false; btn.disabled = false; note.textContent = "Envoi impossible pour le moment. Réessaie dans un instant."; }
   }
   // Récompense : écran de révélation animé (rayons, confetti, objet qui jaillit), une étape par récompense
   function reveal(items) {
@@ -5708,6 +5753,30 @@ function arcTap() {
   if (ARC_TAP.n >= 5) { ARC_TAP.n = 0; ARC_TAP.timer = setTimeout(() => { lights.querySelectorAll("i").forEach((l) => l.classList.remove("lit")); setTimeout(() => lights.classList.remove("on"), 200); arcFromGP(); }, 450); }
   else ARC_TAP.timer = setTimeout(() => { ARC_TAP.n = 0; lights.querySelectorAll("i").forEach((l) => l.classList.remove("lit")); lights.classList.remove("on"); }, 1600);
 }
+/* --- Classement des joueurs ---
+   En ligne : une table Supabase (voir supabase/GUIDE-CLASSEMENT.md). L'adresse et la clé « anon » ci-dessous sont publiques par nature
+   (elles ne permettent que lire et ajouter un temps, la base refuse le reste) ; tant qu'elles sont vides, classement local de ce navigateur. */
+const ARC_BOARD = { url: "", key: "" };
+const ARC_PSEUDO = "f1duel:arcade:pseudo";
+const arcOnline = () => !!(ARC_BOARD.url && ARC_BOARD.key);
+function arcLocal(c, l) { try { return JSON.parse(localStorage.getItem(`f1duel:arcade:scores:${c}:${l}`)) || []; } catch { return []; } }
+function arcLocalAdd(c, l, name, ms) { const a = arcLocal(c, l); a.push({ name, ms, at: Date.now() }); a.sort((x, y) => x.ms - y.ms); try { localStorage.setItem(`f1duel:arcade:scores:${c}:${l}`, JSON.stringify(a.slice(0, 20))); } catch {} }
+async function arcBoardTop(c, l) {
+  if (!arcOnline()) return { online: false, rows: arcLocal(c, l).slice(0, 10) };
+  const r = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=name,ms&circuit=eq.${c}&lvl=eq.${l}&order=ms.asc&limit=10`, { headers: { apikey: ARC_BOARD.key, Authorization: `Bearer ${ARC_BOARD.key}` } });
+  if (!r.ok) throw new Error("board"); return { online: true, rows: await r.json() };
+}
+async function arcBoardSend(c, l, name, ms) {
+  if (!arcOnline()) { arcLocalAdd(c, l, name, ms); return { online: false, rank: arcLocal(c, l).findIndex((e) => e.ms === ms) + 1 }; }
+  const h = { apikey: ARC_BOARD.key, Authorization: `Bearer ${ARC_BOARD.key}`, "Content-Type": "application/json" };
+  const r = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores`, { method: "POST", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify({ circuit: c, lvl: l, name, ms }) });
+  if (!r.ok) throw new Error("send");
+  const q2 = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=id&circuit=eq.${c}&lvl=eq.${l}&ms=lt.${ms}`, { headers: { ...h, Prefer: "count=exact", Range: "0-0" } });
+  const tot = +(q2.headers.get("content-range") || "").split("/")[1]; return { online: true, rank: Number.isFinite(tot) ? tot + 1 : null };
+}
+// Pseudo : 2 à 16 caractères, lettres, chiffres, espace, tiret, point
+const arcCleanName = (s) => String(s || "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 16);
+
 /* --- Circuits vitrine : on ne génère plus un circuit par GP. Trois tracés figés (assets/circuits/*.json, relief compris),
    fantôme = meilleur tour en course 2026 du vainqueur. Ouverture inchangée (5 clics ou Konami), puis choix libre du tracé. --- */
 const ARC_CIRCUITS = [

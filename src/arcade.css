@@ -177,3 +177,19 @@ html.arc-lock, html.arc-lock body { overflow: hidden !important; overscroll-beha
 #arc-pick .ap-meta { font-size: 12px; color: var(--arc-mute); font-variant-numeric: tabular-nums; }
 #arc-pick .ap-back { appearance: none; border: 2px solid var(--arc-line); background: transparent; color: var(--arc-ink); border-radius: 6px; padding: 12px 20px; font: 600 14px "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; }
 @media (max-height: 460px) { #arc-pick .ap-tr { height: 64px; } #arc-pick .ap-tag { display: none; } #arc-pick .ap-card { gap: 10px; } }
+/* Classement */
+#arc .a-board { width: min(520px, 100%); display: grid; gap: 8px; text-align: left; }
+#arc .a-board:empty { display: none; }
+#arc .a-board h3 { margin: 0; font: 10px var(--arc-pix); color: var(--arc-gold); }
+#arc .a-top { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+#arc .a-top li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 6px; background: var(--arc-panel); border: 1px solid var(--arc-line); font-size: 14px; }
+#arc .a-top li span { font: 9px var(--arc-pix); color: var(--arc-mute); }
+#arc .a-top li b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#arc .a-top li em { font-style: normal; font-variant-numeric: tabular-nums; }
+#arc .a-top li.me { border-color: var(--arc-gold); background: rgba(242,194,0,.12); }
+#arc .a-top li.a-load { display: block; color: var(--arc-mute); }
+#arc .a-send { display: flex; gap: 8px; flex-wrap: wrap; }
+#arc .a-send input { flex: 1; min-width: 140px; padding: 10px 12px; border-radius: 6px; border: 2px solid var(--arc-line); background: #12151b; color: var(--arc-ink); font: 16px "IBM Plex Sans", system-ui, sans-serif; user-select: text; -webkit-user-select: text; }
+#arc .a-send input:focus-visible { outline: 3px solid var(--arc-ink); outline-offset: 1px; }
+#arc .a-send .a-btn { padding: 10px 14px; font-size: 10px; }
+@media (max-height: 460px) { #arc .a-top li { padding: 4px 8px; font-size: 13px; } }
