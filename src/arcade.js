@@ -288,7 +288,10 @@ async function arcOpen(cfg) {
   // Le tour enregistré dépasse souvent un peu la ligne : on coupe ce qui revient sur le début du tracé,
   // sinon la courbe refermée fait un aller-retour au départ (voiture et fantôme dans le mauvais sens)
   const tr = arcTrimLoop(cfg.trace);
-  const W = 12.5, raw = tr.map(([x, y]) => [x / 10, -y / 10]);
+  // Identité de chaque circuit vitrine : Monza = parc de feuillus, Spa = forêt de sapins dense, Monaco = rues étroites entre murs et immeubles
+  const CID = cfg.circuitId || "", MON = CID === "monaco";
+  const TH = { monza: { trees: 1300, pine: 0.15, cell: 30 }, spa: { trees: 1700, pine: 0.85, cell: 25 }, monaco: { trees: 0, pine: 0, cell: 40 } }[CID] || { trees: 700, pine: 0.55, cell: 40 };
+  const W = MON ? 10.5 : 12.5, raw = tr.map(([x, y]) => [x / 10, -y / 10]);
   const cx = raw.reduce((s, p) => s + p[0], 0) / raw.length, cz = raw.reduce((s, p) => s + p[1], 0) / raw.length;
   const curve = new THREE.CatmullRomCurve3(raw.map(([x, z]) => new THREE.Vector3(x - cx, 0, z - cz)), true, "centripetal");
   // Abscisse curviligne fine : sinon la conversion distance → point est grossière et le fantôme avance par à-coups
@@ -334,6 +337,8 @@ async function arcOpen(cfg) {
   const asphalt = canvasTex(256, 256, (c, w, h) => { noise(c, w, h, "#45484e", .22, 9000); c.fillStyle = "rgba(20,20,22,.25)"; c.fillRect(w * .42, 0, w * .16, h); });
   const grass = canvasTex(256, 256, (c, w, h) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? "#4f8f3a" : "#5a9c42"; c.fillRect(0, i * h / 8, w, h / 8); } for (let i = 0; i < 7000; i++) { c.fillStyle = `rgba(${Math.random() > .5 ? "30,70,20" : "140,190,90"},${Math.random() * .25})`; c.fillRect(Math.random() * w, Math.random() * h, 1, 2); } }, [120, 120]);
   const gravel = canvasTex(128, 128, (c, w, h) => noise(c, w, h, "#cdb98f", .35, 5000));
+  // Sol de ville (Monaco) : dalles claires, joints et grain
+  const pavement = canvasTex(256, 256, (c, w, h) => { noise(c, w, h, "#9a958c", .18, 7000); c.strokeStyle = "rgba(60,58,54,.35)"; c.lineWidth = 2; for (let k = 0; k <= w; k += 32) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k, h); c.stroke(); c.beginPath(); c.moveTo(0, k); c.lineTo(w, k); c.stroke(); } }, [160, 160]);
   const crowd = canvasTex(128, 64, (c, w, h) => { c.fillStyle = "#3a3f4a"; c.fillRect(0, 0, w, h); const cols = ["#8a3b3b", "#c9ccd2", "#3d5f94", "#a8902e", "#2f8a7c", "#9a5a2a"]; for (let i = 0; i < 500; i++) { c.fillStyle = cols[i % cols.length]; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
   // Terrain : collé sous la piste (un peu plus bas), puis il rejoint en douceur une moyenne des hauteurs, avec de légères ondulations au loin
   const SMP = []; for (let i = 0; i < N; i += 6) SMP.push([P[i].x, P[i].z, H[i]]);
@@ -355,7 +360,7 @@ async function arcOpen(cfg) {
     const pa = g.attributes.position, ua = g.attributes.uv;
     for (let k = 0; k < pa.count; k++) { const x = pa.getX(k), z = pa.getZ(k), e = Math.min(x - (bx.min.x - M0), (bx.max.x + M0) - x, z - (bx.min.z - M0), (bx.max.z + M0) - z), te = Math.max(0, Math.min(1, e / 150));
       pa.setY(k, groundH(x, z) * te + (H0 - 1) * (1 - te)); ua.setXY(k, x / 50, z / 50); }
-    g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: grass })); m.receiveShadow = true; scene.add(m);
+    g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: MON ? pavement : grass })); m.receiveShadow = true; scene.add(m);
     grass.repeat.set(1, 1);
     // (plus de grand plan plat à la hauteur moyenne : il recouvrait les parties basses de la piste, comme le fond de l'Eau Rouge à Spa)
   }
@@ -377,14 +382,16 @@ async function arcOpen(cfg) {
   const kerbMat = new THREE.MeshLambertMaterial({ map: canvasTex(4, 64, (c, w, h) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? "#f4f4f4" : "#d81f1f"; c.fillRect(0, i * h / 8, w, h / 8); } }) });
   strip((i) => sideOf(i) * (W / 2), (i) => sideOf(i) * (W / 2 + 1.4), 0.06, kerbMat, hard, 12);
   strip((i) => -sideOf(i) * (W / 2), (i) => -sideOf(i) * (W / 2 + 1.4), 0.06, kerbMat.clone(), (i) => Math.abs(K[i]) > 0.02, 12);
-  strip((i) => -sideOf(i) * (W / 2 + 3.5), (i) => -sideOf(i) * (W / 2 + 26), 0.01, new THREE.MeshLambertMaterial({ map: gravel }), (i) => Math.abs(K[i]) > 0.008, 6);
+  strip((i) => -sideOf(i) * (W / 2 + 3.5), (i) => -sideOf(i) * (W / 2 + 26), 0.01, new THREE.MeshLambertMaterial({ map: gravel }), (i) => !MON && Math.abs(K[i]) > 0.008, 6);
   // Rails : décalage lissé, jamais sur la piste (épingles, croisements)
   const G = new Map(), gk = (x, z) => `${Math.floor(x / 25)},${Math.floor(z / 25)}`;
   P.forEach((p, i) => { const k = gk(p.x, p.z); if (!G.has(k)) G.set(k, []); G.get(k).push(i); });
   const clear = (i, off) => { const qv = P[i].clone().addScaledVector(L[i], off), x0 = Math.floor(qv.x / 25), z0 = Math.floor(qv.z / 25);
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of G.get(`${x0 + a},${z0 + b}`) || []) if (P[j].distanceTo(qv) < W / 2 + 4) return false; return true; };
+    // Seuil réduit pour les murs posés tout près de la piste (Monaco), sinon chaque mur se jugerait « sur la piste »
+    const lim = Math.min(W / 2 + 4, Math.abs(off) - 0.3);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of G.get(`${x0 + a},${z0 + b}`) || []) if (P[j].distanceTo(qv) < lim) return false; return true; };
   const smooth = (f) => { const a = P.map((_, i) => f(i)), r = 10; return a.map((_, i) => { let s = 0; for (let k = -r; k <= r; k++) s += a[(i + k + N) % N]; return s / (2 * r + 1); }); };
-  const RO = smooth((i) => W / 2 + (Math.abs(K[i]) > 0.008 && sideOf(i) < 0 ? 28 : 9)), LO = smooth((i) => -W / 2 - (Math.abs(K[i]) > 0.008 && sideOf(i) > 0 ? 28 : 9));
+  const RO = MON ? P.map(() => W / 2 + 1.6) : smooth((i) => W / 2 + (Math.abs(K[i]) > 0.008 && sideOf(i) < 0 ? 28 : 9)), LO = MON ? P.map(() => -W / 2 - 1.6) : smooth((i) => -W / 2 - (Math.abs(K[i]) > 0.008 && sideOf(i) > 0 ? 28 : 9));
   function wall(off, h, mat, o = {}) {
     const y0 = o.y0 ?? -0.4, rep = o.rep || 4, pos = [], uv = [], idx = []; let open = false;
     for (let k = 0; k <= N; k++) { const i = k % N, ok = (!o.filter || o.filter(i)) && clear(i, off[i]), a = P[i].clone().addScaledVector(L[i], off[i]);
@@ -417,19 +424,21 @@ async function arcOpen(cfg) {
       gs.position.copy(base).y = H[i] - 0.3; gs.lookAt(P[i].x, H[i] - 0.3, P[i].z); gs.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(gs);
     } }
   let cloudsGrp = null;
-  { const cell = 40, grid = new Set(); P.forEach((p) => grid.add(`${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`));
+  { const cell = TH.cell, grid = new Set(); P.forEach((p) => grid.add(`${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`));
     const near = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid.has(`${Math.floor(x / cell) + a},${Math.floor(z / cell) + b}`)) return true; return false; };
-    const box = new THREE.Box3().setFromPoints(P), n = 700;
+    const box = new THREE.Box3().setFromPoints(P), n = Math.max(1, Math.round(TH.trees * (touch ? 0.6 : 1)));
     // Arbres : sapins (deux étages) et feuillus (boule irrégulière), teintes variées
     const pine1 = new THREE.InstancedMesh(new THREE.ConeGeometry(3.6, 7, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), n), pine2 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.5, 6, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
     const leafy = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.3, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), n);
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 3.4, 6), new THREE.MeshLambertMaterial({ color: 0x5b4330 }), n);
     const m = new THREE.Matrix4(), qq = new THREE.Quaternion(), s = new THREE.Vector3(), cc = new THREE.Color(); let c = 0, np = 0, nl = 0, tries = 0;
-    while (c < n && tries < 20000) { tries++;
-      const x = box.min.x - 250 + Math.random() * (box.max.x - box.min.x + 500), z = box.min.z - 250 + Math.random() * (box.max.z - box.min.z + 500);
+    while (c < n && TH.trees && tries < 30000) { tries++;
+      // Trois arbres sur quatre en bande le long de la piste (entre 20 et 110 m du bord) : une vraie forêt qui borde le circuit, pas des arbres éparpillés
+      let x, z; if (Math.random() < 0.75) { const i = Math.floor(Math.random() * N), off = (Math.random() < 0.5 ? -1 : 1) * (W / 2 + 20 + Math.random() * 90); x = P[i].x + L[i].x * off; z = P[i].z + L[i].z * off; }
+      else { x = box.min.x - 250 + Math.random() * (box.max.x - box.min.x + 500); z = box.min.z - 250 + Math.random() * (box.max.z - box.min.z + 500); }
       if (near(x, z)) continue; const k = 0.7 + Math.random() * 0.8, gy = groundH(x, z); qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6);
       m.compose(new THREE.Vector3(x, gy + 1.6, z), qq, new THREE.Vector3(k, k, k)); trunks.setMatrixAt(c, m);
-      if (Math.random() < .55) { s.set(k, k * (0.9 + Math.random() * .4), k); m.compose(new THREE.Vector3(x, gy + 3 + 3.5 * s.y, z), qq, s); pine1.setMatrixAt(np, m); m.compose(new THREE.Vector3(x, gy + 3 + 7.6 * s.y, z), qq, s); pine2.setMatrixAt(np, m);
+      if (Math.random() < TH.pine) { s.set(k, k * (0.9 + Math.random() * .4), k); m.compose(new THREE.Vector3(x, gy + 3 + 3.5 * s.y, z), qq, s); pine1.setMatrixAt(np, m); m.compose(new THREE.Vector3(x, gy + 3 + 7.6 * s.y, z), qq, s); pine2.setMatrixAt(np, m);
         cc.setHSL(.33 + Math.random() * .05, .45, .16 + Math.random() * .08); pine1.setColorAt(np, cc); pine2.setColorAt(np, cc); np++; }
       else { s.set(k * (0.9 + Math.random() * .4), k * (0.8 + Math.random() * .4), k * (0.9 + Math.random() * .4)); m.compose(new THREE.Vector3(x, gy + 3.4 + 3 * s.y, z), qq, s); leafy.setMatrixAt(nl, m); cc.setHSL(.22 + Math.random() * .1, .45 + Math.random() * .15, .2 + Math.random() * .1); leafy.setColorAt(nl, cc); nl++; }
       c++; }
@@ -442,6 +451,19 @@ async function arcOpen(cfg) {
     for (let k = 0; k < 16; k++) { const cg = new THREE.Group(), a = Math.random() * Math.PI * 2, r = 500 + Math.random() * 1700;
       for (let b = 0; b < 4; b++) { const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(40 + Math.random() * 40, 1), cloudMat); sp.position.set((b - 1.5) * 50 + Math.random() * 20, Math.random() * 15, Math.random() * 30); cg.add(sp); }
       cg.scale.set(1, 0.38, 0.7); cg.position.set(Math.cos(a) * r, H0 + 320 + Math.random() * 220, Math.sin(a) * r); cg.rotation.y = Math.random() * 3; cloudsGrp.add(cg); } }
+  // Monaco : immeubles aux façades colorées des deux côtés, juste derrière les murs (jamais sur une autre portion de piste)
+  if (MON) {
+    const facade = (base) => canvasTex(128, 256, (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h);
+      for (let y = 12; y < h - 10; y += 24) for (let x = 8; x < w - 10; x += 20) { c.fillStyle = "rgba(38,46,58,.78)"; c.fillRect(x, y, 11, 15); c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(x - 2, y + 15, 15, 2); }
+      c.fillStyle = "rgba(0,0,0,.12)"; c.fillRect(0, h - 22, w, 22); });
+    const mats = ["#e8c99a", "#e3a989", "#f1e2c6", "#d9b26f", "#c97f63", "#efd9a8", "#d8d2c4", "#f0b9a0"].map((cl) => new THREE.MeshLambertMaterial({ map: facade(cl) })), roofM = new THREE.MeshLambertMaterial({ color: 0x9b6a52 }), geo = new THREE.BoxGeometry(1, 1, 1);
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < N; i += 7) for (const s of [-1, 1]) {
+      const wd = 16 + rnd() * 12, dp = 12 + rnd() * 8, ht = 12 + rnd() * (rnd() < 0.2 ? 45 : 18), off = s * (W / 2 + 1.6 + 2.5 + dp / 2);
+      if (!clear(i, off) || !clear(i, off + s * dp / 2) || !clear(i, s * (W / 2 + 4.6))) continue;
+      const mf = mats[Math.floor(rnd() * mats.length)], b = new THREE.Mesh(geo, [mf, mf, roofM, roofM, mf, mf]), p = P[i].clone().addScaledVector(L[i], off);
+      b.scale.set(dp, ht, wd); b.position.set(p.x, H[i] + ht / 2 - 0.3, p.z); b.rotation.y = Math.atan2(T[i].x, T[i].z); b.castShadow = b.receiveShadow = true; scene.add(b); }
+  }
   // Stands : voie, muret et garages
   if (inPit.size) {
     const pf = PIT.filter((i) => inPit.has(i)), pitSet = (i) => inPit.has(i);
@@ -461,9 +483,9 @@ async function arcOpen(cfg) {
   { const straight = smooth((i) => (Math.abs(K[i]) < 0.003 ? 1 : 0)), offH = P.map((_, i) => (Math.floor(i / 70) % 2 ? 1 : -1) * (W / 2 + 7.2));
     const ads = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(512, 64, (c, w, h) => { const t = [["#c8102e", "DUEL DE RYTHME"], ["#14161b", "BATS LE VAINQUEUR"], ["#1f4fa3", "ARCADE GP"]];
       t.forEach(([bg, tx], k) => { c.fillStyle = bg; c.fillRect(k * w / 3, 0, w / 3, h); c.fillStyle = "#fff"; c.font = "bold 22px Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(tx, k * w / 3 + w / 6, h / 2 + 1); }); }) });
-    wall(offH, 1.1, ads, { y0: 0, rep: 24, filter: (i) => straight[i] > 0.97 && i % 70 < 45 && notPit(i) && i > 8 && i < N - 14 }); }
+    wall(offH, 1.1, ads, { y0: 0, rep: 24, filter: (i) => !MON && straight[i] > 0.97 && i % 70 < 45 && notPit(i) && i > 8 && i < N - 14 }); }
   // Murs de pneus à l'extérieur des gros virages, devant le rail
-  { const pos = []; for (let i = 0; i < N; i++) { if (Math.abs(K[i]) <= 0.008) continue; const s = -sideOf(i), off = s > 0 ? RO[i] - 1 : LO[i] + 1; if (!clear(i, off)) continue;
+  { const pos = []; for (let i = 0; i < N; i++) { if (MON || Math.abs(K[i]) <= 0.008) continue; const s = -sideOf(i), off = s > 0 ? RO[i] - 1 : LO[i] + 1; if (!clear(i, off)) continue;
       for (let a = 0; a < 2; a++) for (let r = 0; r < 2; r++) { const p = P[i].clone().lerp(P[(i + 1) % N], a / 2).addScaledVector(L[i], off - s * r * 0.7); pos.push([p.x, H[i] + 0.45, p.z]); } }
     const tyres = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.36, 0.9, 10), new THREE.MeshLambertMaterial({ color: 0x1b1c20 }), Math.max(1, pos.length)), mm = new THREE.Matrix4();
     pos.forEach((p, k) => { mm.makeTranslation(p[0], p[1], p[2]); tyres.setMatrixAt(k, mm); }); tyres.count = pos.length; tyres.castShadow = true; scene.add(tyres); }
@@ -519,6 +541,8 @@ async function arcOpen(cfg) {
         const pan = new THREE.Mesh(panelG, mats[n]); pan.position.y = 1.9; g.add(pan);
         g.position.set(p.x, H[j] - 0.1, p.z); g.rotation.y = Math.atan2(T[j].x, T[j].z) + Math.PI; g.traverse((o) => (o.castShadow = !!o.isMesh)); scene.add(g); nb++; }); }
     q("tip").hidden = !nb; }
+  // Trace de gomme : l'asphalte est plus sombre là où passent les voitures, c'est-à-dire sur la trajectoire idéale
+  strip((i) => RL[i] - 1.1, (i) => RL[i] + 1.1, 0.025, new THREE.MeshLambertMaterial({ color: 0x1c1d21, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), null, 8);
   // Ligne au sol : verte = accélère, jaune = lève le pied, rouge = freine. Elle rougit plus tôt si tu arrives trop vite (freinage nécessaire > 22 m/s²).
   const RLB = new Uint8Array(N), rlPos = new Float32Array(N * 6), rlCol = new Float32Array(N * 8), rlIdx = [], rlG = new THREE.BufferGeometry();
   const RL_C = [[0.16, 0.85, 0.36], [1.0, 0.78, 0.1], [1.0, 0.15, 0.1]];
@@ -552,7 +576,7 @@ async function arcOpen(cfg) {
     player.traverse((o) => o.isMesh && keep.add(o)); ghost.traverse((o) => o.isMesh && keep.add(o));
     const special = new Map([[armco, { metalness: .55, roughness: .42 }], [fence, { metalness: .6, roughness: .4 }], [kerbMat, { roughness: WET ? .25 : .55 }]]);
     const toStd = (m) => { if (!m || !(m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return m; if (conv.has(m)) return conv.get(m);
-      const n = new THREE.MeshStandardMaterial({ map: m.map, color: m.map ? m.color.clone() : lin(m.color), transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, flatShading: m.flatShading, vertexColors: m.vertexColors, fog: m.fog, emissive: lin(m.emissive || 0), roughness: .9, metalness: 0, depthWrite: m.depthWrite, envMapIntensity: .3 });
+      const n = new THREE.MeshStandardMaterial({ map: m.map, color: m.map ? m.color.clone() : lin(m.color), transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, flatShading: m.flatShading, vertexColors: m.vertexColors, fog: m.fog, emissive: lin(m.emissive || 0), roughness: .9, metalness: 0, depthWrite: m.depthWrite, envMapIntensity: .3, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits });
       Object.assign(n, special.get(m) || {}); if (WET && !m.map && m.color.getHex() === 0x5d6168) n.roughness = .3; conv.set(m, n); m.dispose(); return n; };
     scene.traverse((o) => { if (!o.isMesh || keep.has(o)) return; o.material = Array.isArray(o.material) ? o.material.map(toStd) : toStd(o.material); });
     // Asphalte : grain en relief, trace de gomme plus lisse ; sous la pluie, sombre et brillant
@@ -609,7 +633,7 @@ async function arcOpen(cfg) {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), cl = new THREE.Color(), v = new THREE.Vector3(), sc = new THREE.Vector3(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
     const fill = (slot, ch) => { let s = ch * 9973 + 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
       for (let j = 0; j < PER; j++) { const k = slot * PER + j, i = (ch * CH + Math.floor(r() * CH)) % N, side = j % 2 ? 1 : -1, off = side * (W / 2 + 3.6 + r() * 5.2);
-        const bad = (Math.abs(K[i]) > .008 && side === -sideOf(i)) || (side > 0 && inPit.has(i)) || !clear(i, off);
+        const bad = MON || (Math.abs(K[i]) > .008 && side === -sideOf(i)) || (side > 0 && inPit.has(i)) || !clear(i, off);
         if (bad) { im.setMatrixAt(k, zero); continue; }
         v.copy(P[i]).addScaledVector(L[i], off).addScaledVector(T[i], (r() - .5) * 3); v.y = H[i] - .25; const hk = .6 + r() * .9;
         e.set((r() - .5) * .5, r() * Math.PI, (r() - .5) * .5); q.setFromEuler(e); sc.set(1, hk, 1); m4.compose(v, q, sc); im.setMatrixAt(k, m4);
