@@ -694,11 +694,18 @@ async function arcOpen(cfg) {
     rlOff = rlOff == null ? off : rlOff + (off - rlOff) * Math.min(1, dt * 2.5);
     const ok = Math.abs(off) < W / 2 + 0.5 && Math.abs(off - RL[ci]) < 7 && car.v > -0.3 && !(crash > 0);
     rlShow += ((ok ? 1 : 0) - rlShow) * Math.min(1, dt * (ok ? 2 : 5)); if (rlShow < 0.02) { rlG.attributes.aC.needsUpdate = true; return; }
-    for (let d = 5; d <= 26; d++) { const i = (ci + d) % N; if (i % CH) continue; const c = i / CH; if (c >= M) continue;
+    // Distance à la voiture mesurée en continu (et plus par crans de 3 m) : sinon, dans les virages, chaque cran décalait les flèches d'un coup (effet accordéon)
+    const along = ((car.x - P[ci].x) * T[ci].x + (car.z - P[ci].z) * T[ci].z) / DS;
+    const latAt = (k, dd) => { const w = Math.min(1, Math.max(0, (dd - 5) / 14)), ww = w * w * (3 - 2 * w); return rlOff * (1 - ww) + RL[(k + N) % N] * ww; };
+    for (let d = 5; d <= 27; d++) { const i = (ci + d) % N; if (i % CH) continue; const c = i / CH; if (c >= M) continue;
       const kind = RLB[i]; if (set.line === 1 && kind !== 2) continue;
-      const a = rlShow * (kind === 2 ? 0.8 : kind === 1 ? 0.7 : 0.6) * Math.min(1, (d - 4) / 3) * Math.min(1, (27 - d) / 6);
-      const w = Math.min(1, Math.max(0, (d - 5) / 14)), ww = w * w * (3 - 2 * w), lat = rlOff * (1 - ww) + RL[i] * ww, px = P[i].x + L[i].x * lat, pz = P[i].z + L[i].z * lat;
-      SHAPE.forEach(([x, z], v) => rlPos.set([px + L[i].x * x + T[i].x * z, hS(S[i] + z) + 0.05, pz + L[i].z * x + T[i].z * z], c * 18 + v * 3));
+      const dd = d - along, a = rlShow * (kind === 2 ? 0.8 : kind === 1 ? 0.7 : 0.6) * Math.max(0, Math.min(1, (dd - 4) / 3)) * Math.max(0, Math.min(1, (27 - dd) / 6));
+      if (a < 0.01) continue;
+      const lat = latAt(i, dd), px = P[i].x + L[i].x * lat, pz = P[i].z + L[i].z * lat;
+      // Chaque flèche suit la direction de la courbe qu'elle dessine (pente latérale), au lieu de rester dans l'axe de la piste
+      const slope = (latAt(i + 1, dd + 1) - latAt(i - 1, dd - 1)) / (2 * DS), fl = Math.hypot(1, slope);
+      const fx = (T[i].x + L[i].x * slope) / fl, fz = (T[i].z + L[i].z * slope) / fl, sx = (L[i].x - T[i].x * slope) / fl, sz = (L[i].z - T[i].z * slope) / fl;
+      SHAPE.forEach(([x, z], v) => rlPos.set([px + sx * x + fx * z, hS(S[i] + z) + 0.05, pz + sz * x + fz * z], c * 18 + v * 3));
       rlSet(c, kind, a); rlLit.push(c); }
     rlG.attributes.aC.needsUpdate = true; rlG.attributes.position.needsUpdate = true;
   }
