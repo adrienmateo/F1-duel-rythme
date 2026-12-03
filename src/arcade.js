@@ -1370,7 +1370,7 @@ async function arcStart(d) {
   // Décor réel tiré d'OpenStreetMap (bâtiments, port, parcs, tunnel) quand il existe pour ce circuit ; sinon décor généré
   // Monaco : décor (bâtiments, port, tunnel) ; Monza : axe réel du circuit pour recoller la piste. Télémétrie réelle pour les couleurs de la trajectoire.
   const osmData = ["monaco", "monza", "spa"].includes(d.id) ? await fetch(`assets/circuits/${d.id}-osm.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
-  const osm = d.id === "monaco" ? osmData : null, osmTrack = ["monza", "spa"].includes(d.id) ? osmData : null;
+  const osm = d.id === "monaco" ? osmData : null, osmTrack = ["monza", "spa", "monaco"].includes(d.id) ? osmData : null;
   arcOpen({ trace: d.trace, wet: false, osm, osmTrack, tel: d.tel || null, ghostLap: d.ghostLap, ghostName: d.ghostName, ghostColor: d.ghostColor, circuit: meta.name, circuitId: d.id, len: arcLen(d.trace), recKey: `f1duel:arcade:c:${d.id}`,
     onPick: () => arcPick(),
     onWin: (t, o) => typeof pkArcadeWin === "function" ? pkArcadeWin(meta.name, { sk: "c:" + d.id, lvl: o.lvl, t, trace: d.trace }) : "" });
