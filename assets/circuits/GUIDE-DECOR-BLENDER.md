@@ -30,6 +30,27 @@ Faire deux imports, dans cet ordre :
 2. Faire de même sur les bâtiments s'ils sont très nombreux, ratio `0.5`.
 3. Supprimer ce qui gêne (par exemple un plan ou une forêt posés sur la piste) : sélectionner, touche **X**.
 
+## 4 bis. Soigner les abords du circuit (facultatif, mais c'est là que se joue le réalisme)
+
+Le jeu pose lui-même au bord exact de la piste les rails, vibreurs, murs de pneus et panneaux de freinage. Dans Blender, on s'occupe de ce qui est un peu plus loin :
+
+1. **Tribunes** : OpenStreetMap les importe souvent comme bâtiments (`building=grandstand`). Si l'une manque, ajouter un simple bloc (**Shift+A → Mesh → Cube**), l'étirer à la bonne taille et le poser à sa place en s'aidant d'une vue satellite.
+2. **Lisière de forêt** : vérifier que les forêts s'arrêtent à environ 15 m de la piste (supprimer les arbres trop proches avec **X**).
+3. **Relief au bord de la piste** : si le terrain passe au-dessus de la piste par endroits, le creuser avec l'outil **Sculpt** (pinceau *Flatten*), ou me le signaler : le jeu recolle aussi le sol sous la piste.
+
+## 4 ter. Cuire la lumière (le gros gain visuel, sans rien coûter au téléphone)
+
+« Cuire » la lumière, c'est calculer une fois pour toutes les ombres douces et l'éclairage du soleil dans les textures, au lieu de les calculer à chaque image dans le jeu.
+
+1. En haut à droite, moteur de rendu : **Cycles**.
+2. Ajouter un soleil : **Shift+A → Light → Sun**, force `3`, incliné comme en début d'après-midi.
+3. Pour chaque objet (terrain, bâtiments) : onglet *Object Data* → *UV Maps* → **+** (nouvelle carte UV), puis en mode édition **U → Smart UV Project**.
+4. Créer une image de **2048 × 2048** (éditeur d'images → *New*), la relier à l'objet dans l'éditeur de matériaux (nœud *Image Texture* sélectionné, non branché).
+5. Onglet *Render* → *Bake* : type **Combined**, cliquer **Bake**. Enregistrer l'image (*Image → Save As*).
+6. Brancher cette image comme couleur du matériau (*Base Color*), puis exporter (étape 5).
+
+C'est la partie la plus technique : si elle bloque, exporte sans cette étape, j'ajusterai l'éclairage côté jeu.
+
 ## 5. Exporter
 
 1. **File → Export → glTF 2.0 (.glb/.gltf)**.
