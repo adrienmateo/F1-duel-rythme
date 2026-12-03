@@ -12,10 +12,13 @@ function arcLoadSet() { const d = { sens: 1, mode: "boutons", inv: false, lvl: 1
 // Niveaux, calés sur un pilote automatique à trajectoire parfaite : Rookie = vainqueur un peu ralenti,
 // Pilote = son vrai meilleur tour, Champion = plus rapide que lui (le pilote automatique fait à peine jeu égal)
 const ARC_LVLS = [["Rookie", 1.02], ["Pilote", 0.985], ["Champion", 0.95]];
+// Three.js récent (0.170, nov. 2024), chargé en module à la demande ; ses modules d'effets viennent de la même adresse et partagent la bibliothèque.
+// La gestion automatique des couleurs est coupée : le code convertit lui-même les couleurs en linéaire là où il le faut (comme avec l'ancienne r128).
+const ARC_V = "0.170.0", ARC_CDN = `https://cdn.jsdelivr.net/npm/three@${ARC_V}`;
 function arcThree() {
-  if (window.THREE) return Promise.resolve(window.THREE);
+  if (ARC.T) return Promise.resolve(ARC.T);
   if (ARC.three) return ARC.three;
-  ARC.three = new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"; s.onload = () => ok(window.THREE); s.onerror = () => { ARC.three = null; ko(new Error("three")); }; document.head.appendChild(s); });
+  ARC.three = import(`${ARC_CDN}/+esm`).then((m) => { const T = Object.assign({}, m); T.ColorManagement.enabled = false; ARC.T = T; return T; }).catch((e) => { ARC.three = null; throw e; });
   return ARC.three;
 }
 
@@ -119,20 +122,16 @@ function arcTrimLoop(t) {
   return tr.filter((p, i) => i === 0 || d(p, tr[i - 1]) > 10);
 }
 
-/* --- Graphismes réalistes : modules Three.js chargés à la demande (même version r128) --- */
-const ARC_EX_BASE = "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/";
-const ARC_EX_STD = ["objects/Sky.js", "shaders/CopyShader.js", "shaders/LuminosityHighPassShader.js", "postprocessing/EffectComposer.js", "postprocessing/RenderPass.js", "postprocessing/ShaderPass.js", "postprocessing/UnrealBloomPass.js"];
-const ARC_EX_ULTRA = ["math/SimplexNoise.js", "shaders/SSAOShader.js", "postprocessing/SSAOPass.js", "libs/fflate.min.js", "loaders/EXRLoader.js", "objects/Lensflare.js"];
-ARC.ex = {};
-function arcScript(src) {
-  if (ARC.ex[src]) return ARC.ex[src];
-  return (ARC.ex[src] = new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => { delete ARC.ex[src]; ko(new Error(src)); }; document.head.appendChild(s); }));
-}
-// Dans l'ordre (les passes dépendent des shaders) ; un échec n'empêche pas de jouer, le rendu reste simple
+/* --- Graphismes réalistes : modules Three.js chargés à la demande (même version que la bibliothèque) --- */
+const ARC_EX_STD = [["objects/Sky.js", ["Sky"]], ["postprocessing/EffectComposer.js", ["EffectComposer"]], ["postprocessing/RenderPass.js", ["RenderPass"]], ["postprocessing/ShaderPass.js", ["ShaderPass"]], ["postprocessing/UnrealBloomPass.js", ["UnrealBloomPass"]], ["postprocessing/OutputPass.js", ["OutputPass"]]];
+const ARC_EX_ULTRA = [["postprocessing/GTAOPass.js", ["GTAOPass"]], ["loaders/EXRLoader.js", ["EXRLoader"]], ["objects/Lensflare.js", ["Lensflare", "LensflareElement"]]];
+// Un échec n'empêche pas de jouer : le rendu reste simple
 async function arcExtras(ultra) {
-  try { for (const f of ARC_EX_STD) await arcScript(ARC_EX_BASE + f); } catch { return 0; }
+  const T = await arcThree();
+  const load = async (list) => { const mods = await Promise.all(list.map(([f]) => import(`${ARC_CDN}/examples/jsm/${f}/+esm`))); mods.forEach((m, k) => list[k][1].forEach((n) => (T[n] = m[n]))); };
+  try { await load(ARC_EX_STD); } catch { return 0; }
   if (!ultra) return 1;
-  try { for (const f of ARC_EX_ULTRA) await arcScript(ARC_EX_BASE + f); return 2; } catch { return 1; }
+  try { await load(ARC_EX_ULTRA); return 2; } catch { return 1; }
 }
 // Bruit de gradient 2D (déterministe) pour le relief des montagnes
 function arcNoise(seed) {
@@ -342,7 +341,7 @@ async function arcOpen(cfg) {
   const canvas = root.querySelector(".arc-gl");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2));
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb9cde6, 350, 1700);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 4000);
   const hemi = new THREE.HemisphereLight(0xdbe8ff, 0x46603a, 0.8); scene.add(hemi);
@@ -353,7 +352,7 @@ async function arcOpen(cfg) {
   { const g = new THREE.SphereGeometry(3000, 24, 12), col = [], c1 = new THREE.Color(0x2f6fd1), c2 = new THREE.Color(0xcfe0f2);
     for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) / 3000; const c = c2.clone().lerp(c1, Math.max(0, Math.min(1, y * 2.2))); col.push(c.r, c.g, c.b); }
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); skyOld = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })); scene.add(skyOld); }
-  const canvasTex = (w, h, draw, rep) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep[0], rep[1]); t.anisotropy = 8; t.encoding = THREE.sRGBEncoding; return t; };
+  const canvasTex = (w, h, draw, rep) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep[0], rep[1]); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t; };
   const noise = (c, w, h, base, amp, n) => { c.fillStyle = base; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = (Math.random() - .5) * amp; c.fillStyle = `rgba(${v > 0 ? "255,255,255" : "0,0,0"},${Math.abs(v)})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } };
   const asphalt = canvasTex(256, 256, (c, w, h) => { noise(c, w, h, "#45484e", .22, 9000); c.fillStyle = "rgba(20,20,22,.25)"; c.fillRect(w * .42, 0, w * .16, h); });
   const grass = canvasTex(256, 256, (c, w, h) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? "#4f8f3a" : "#5a9c42"; c.fillRect(0, i * h / 8, w, h / 8); } for (let i = 0; i < 7000; i++) { c.fillStyle = `rgba(${Math.random() > .5 ? "30,70,20" : "140,190,90"},${Math.random() * .25})`; c.fillRect(Math.random() * w, Math.random() * h, 1, 2); } }, [120, 120]);
@@ -714,8 +713,8 @@ async function arcOpen(cfg) {
     scene.traverse((o) => { if (!o.isMesh || keep.has(o)) return; o.material = Array.isArray(o.material) ? o.material.map(toStd) : toStd(o.material); });
     // Asphalte : grain en relief, trace de gomme plus lisse ; sous la pluie, sombre et brillant
     const a2 = canvasTex(512, 512, (c, w, h) => { noise(c, w, h, "#3d4046", .32, 50000); const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(.3, "rgba(0,0,0,0)"); g.addColorStop(.42, "rgba(10,10,12,.35)"); g.addColorStop(.55, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(0, 0, w, h); });
-    const bump = canvasTex(256, 256, (c, w, h) => noise(c, w, h, "#808080", .9, 30000)); bump.encoding = THREE.LinearEncoding;
-    const rough = canvasTex(64, 64, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "#e6e6e6"); g.addColorStop(.42, "#8a8a8a"); g.addColorStop(.55, "#e6e6e6"); g.addColorStop(1, "#e6e6e6"); c.fillStyle = g; c.fillRect(0, 0, w, h); }); rough.encoding = THREE.LinearEncoding;
+    const bump = canvasTex(256, 256, (c, w, h) => noise(c, w, h, "#808080", .9, 30000)); bump.colorSpace = THREE.NoColorSpace;
+    const rough = canvasTex(64, 64, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "#e6e6e6"); g.addColorStop(.42, "#8a8a8a"); g.addColorStop(.55, "#e6e6e6"); g.addColorStop(1, "#e6e6e6"); c.fillStyle = g; c.fillRect(0, 0, w, h); }); rough.colorSpace = THREE.NoColorSpace;
     asphaltMat.material = new THREE.MeshStandardMaterial({ map: a2, bumpMap: bump, bumpScale: WET ? .01 : .03, roughnessMap: WET ? null : rough, roughness: WET ? .24 : 1, color: WET ? new THREE.Color(.42, .44, .47) : new THREE.Color(1, 1, 1), envMapIntensity: WET ? .38 : .3, side: THREE.DoubleSide });
     a2.repeat.set(1, 1); bump.repeat.set(2, 2);
     // La voiture du joueur : carrosserie vernie, carbone tissé, pneus mats, jantes métal
@@ -738,6 +737,8 @@ async function arcOpen(cfg) {
   // Ciel calculé (atmosphère) : il sert aussi de reflet à toutes les matières ; couvert et gris s'il a plu pendant le GP
   const SUN = new THREE.Vector3(-60, 120, 40).normalize();
   sun.intensity = WET ? .7 : 1.9; sun.color.copy(lin(WET ? 0xdfe5ec : 0xffe2b8)); hemi.intensity = WET ? .9 : .45; hemi.color.copy(lin(WET ? 0xb8c0ca : 0xbcd2ff));
+  // Versions récentes : lumières en unités physiques ; soleil réglé à l'œil (×1,5) pour retrouver le contraste de l'ancienne version
+  sun.intensity *= 1.5;
   scene.fog = new THREE.Fog(lin(WET ? 0x8e979f : 0xb4c6db), WET ? 220 : 600, WET ? 2400 : 5200); camera.far = 7000; camera.updateProjectionMatrix();
   if (EXL >= 1 && THREE.Sky) {
     const mk = (sc) => { const s = new THREE.Sky(); s.scale.setScalar(sc); const u = s.material.uniforms; u.turbidity.value = WET ? 14 : 3; u.rayleigh.value = WET ? 3.8 : 1.1; u.mieCoefficient.value = WET ? .02 : .005; u.mieDirectionalG.value = WET ? .6 : .8; u.sunPosition.value.copy(SUN).multiplyScalar(WET ? .25 : 1); return s; };
@@ -777,19 +778,23 @@ async function arcOpen(cfg) {
   }
   // Post-traitement sur ordinateur : (ombrage d'ambiance en Ultra), halo lumineux, puis conversion pour l'écran
   let composer = null;
-  if (EXL >= 1 && !touch && renderer.capabilities.isWebGL2 && THREE.EffectComposer) {
-    const rt = new THREE.WebGLMultisampleRenderTarget(16, 16, { format: THREE.RGBAFormat }); rt.samples = 4;
+  if (EXL >= 1 && !touch && renderer.capabilities.isWebGL2 !== false && THREE.EffectComposer) {
+    const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: 4 });
     composer = new THREE.EffectComposer(renderer, rt);
-    if (ULTRA && THREE.SSAOPass) { const ao = new THREE.SSAOPass(scene, camera, 16, 16); ao.kernelRadius = .5; ao.minDistance = .0000015; ao.maxDistance = .0002; composer.addPass(ao);
+    // Image de base, puis (Ultra) ombrage d'ambiance GTAO, successeur du SSAO : l'ancien module SSAO donnait une image toute noire avec Three.js récent
+    composer.addPass(new THREE.RenderPass(scene, camera));
+    if (ULTRA && THREE.GTAOPass) { const ao = new THREE.GTAOPass(scene, camera, 16, 16); ao.updateGtaoMaterial?.({ radius: 2, distanceExponent: 1, thickness: 1, scale: 1 }); ao.blendIntensity = 0.8; composer.addPass(ao);
       // L'ombrage d'ambiance prenait les surfaces transparentes (ombre douce sous la voiture, traces, fumée, pluie, fantôme) pour de vraies
       // surfaces : il effaçait le relief du sol dessous, d'où un rectangle clair sous la voiture sur l'herbe et le gravier. On les cache pendant son calcul.
-      if (typeof ao.renderOverride === "function") { const ro = ao.renderOverride.bind(ao);
-        ao.renderOverride = (r, mat, ...rest) => { if (mat !== ao.normalMaterial) return ro(r, mat, ...rest);
+      const rk = typeof ao._renderOverride === "function" ? "_renderOverride" : "renderOverride";   // renommée dans les versions récentes
+      if (typeof ao[rk] === "function") { const ro = ao[rk].bind(ao);
+        ao[rk] = (r, mat, ...rest) => { if (mat !== ao.normalMaterial) return ro(r, mat, ...rest);
           const list = [player.userData.cs, ghost, rain, rlMesh, ...(fx ? fx.meshes : [])].filter(Boolean), vis = list.map((o) => o.visible);
           list.forEach((o) => (o.visible = false)); ro(r, mat, ...rest); list.forEach((o, k) => (o.visible = vis[k])); }; } }
-    else composer.addPass(new THREE.RenderPass(scene, camera));
     composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(16, 16), .18, .4, .93));
-    composer.addPass(new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    // Passe finale : dans les versions récentes, tone mapping (ACES) et conversion pour l'écran se font ici, une seule fois
+    if (THREE.OutputPass) composer.addPass(new THREE.OutputPass());
+    else composer.addPass(new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: "uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ gl_FragColor = vec4(pow(texture2D(tDiffuse, vUv).rgb * 1.05, vec3(1.0 / 2.2)), 1.0); }" }));
   }
   const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
