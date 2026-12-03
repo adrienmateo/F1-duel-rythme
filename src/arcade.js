@@ -260,7 +260,7 @@ async function arcOpen(cfg) {
       <label class="a-opt"><input type="radio" name="arc-gfx" value="standard" id="arc-g-s"><span><b>Standard</b> Plus fluide, conseillé sur téléphone.</span></label>
       <p class="a-hint">S'applique au prochain lancement du jeu.</p></div>
     <div class="a-gfx"><h3>TRAJECTOIRE IDÉALE</h3>
-      <label class="a-opt"><input type="radio" name="arc-line" value="2" id="arc-l2"><span><b>Complète</b> Verte pour accélérer, jaune pour lever le pied, rouge pour freiner. Elle rougit plus tôt si tu arrives trop vite.</span></label>
+      <label class="a-opt"><input type="radio" name="arc-line" value="2" id="arc-l2"><span><b>Complète</b> Des flèches te guident vers la ligne du vainqueur : vertes à fond, jaunes quand il levait le pied, rouges où il freinait.</span></label>
       <label class="a-opt"><input type="radio" name="arc-line" value="1" id="arc-l1"><span><b>Freinages seulement</b> Seules les zones où il faut freiner sont tracées.</span></label>
       <label class="a-opt"><input type="radio" name="arc-line" value="0" id="arc-l0"><span><b>Aucune</b> Tu trouves ta ligne tout seul.</span></label></div>
     <p class="a-note">Clavier : clique sur « + » puis appuie sur la touche voulue. Clique sur une touche pour la retirer. Autres touches : R pour rejouer, Échap pour la pause. Manette acceptée.</p>
@@ -683,16 +683,21 @@ async function arcOpen(cfg) {
   const rlSet = (c, kind, a) => { const col = RL_C[kind]; for (let v = 0; v < 6; v++) rlCol.set([col[0], col[1], col[2], a], c * 24 + v * 4); };
   let rlLit = [];
   function rlPaintAll() { rlCol.fill(0); rlLit = []; rlG.attributes.aC.needsUpdate = true; rlMesh.visible = set.line !== 0; }
+  // Guidage adouci (choix validé) : 7 flèches au plus, de 15 à 80 m devant ; elles partent d'un écart LISSÉ dans le temps (pas de saut d'une image
+  // à l'autre) et rejoignent la vraie ligne ; une couleur fixe par zone (télémétrie), sans clignotement ; fondu de sortie si la voiture quitte la
+  // piste, s'écarte de plus de 7 m de la ligne, recule ou est accidentée.
+  let rlOff = null, rlShow = 1, rlLast = performance.now();
   function rlUpdate() {
-    // Freinage nécessaire avant le prochain virage : si plus de 22 m/s², les flèches jusqu'à ce virage passent au rouge
-    let jr = 0; if (state === "race" && car.v > 5) { const v2 = car.v * car.v; for (let j = 2; j < 100; j++) { const vr = vRec[(car.i + j) % N]; if (car.v > vr + 1 && (v2 - vr * vr) / (2 * j * DS) > 22) jr = j; } }
+    const now = performance.now(), dt = Math.min(0.1, (now - rlLast) / 1000); rlLast = now;
     rlLit.forEach((c) => rlSet(c, 0, 0)); rlLit = [];
-    // Flèches dynamiques : elles partent de l'écart actuel de la voiture par rapport à l'axe et rejoignent la vraie ligne entre 12 et 60 m devant
     const ci = car.i, off = (car.x - P[ci].x) * L[ci].x + (car.z - P[ci].z) * L[ci].z;
-    for (let d = 4; d <= 60; d++) { const i = (ci + d) % N; if (i % CH) continue; const c = i / CH; if (c >= M) continue;
-      const kind = d <= jr ? 2 : RLB[i]; if (set.line === 1 && kind !== 2) continue;
-      const a = (kind === 2 ? 0.95 : kind === 1 ? 0.9 : 0.85) * Math.min(1, (d - 3) / 5) * Math.min(1, (61 - d) / 16);
-      const w = Math.min(1, Math.max(0, (d - 4) / 16)), ww = w * w * (3 - 2 * w), lat = off * (1 - ww) + RL[i] * ww, px = P[i].x + L[i].x * lat, pz = P[i].z + L[i].z * lat;
+    rlOff = rlOff == null ? off : rlOff + (off - rlOff) * Math.min(1, dt * 2.5);
+    const ok = Math.abs(off) < W / 2 + 0.5 && Math.abs(off - RL[ci]) < 7 && car.v > -0.3 && !(crash > 0);
+    rlShow += ((ok ? 1 : 0) - rlShow) * Math.min(1, dt * (ok ? 2 : 5)); if (rlShow < 0.02) { rlG.attributes.aC.needsUpdate = true; return; }
+    for (let d = 5; d <= 26; d++) { const i = (ci + d) % N; if (i % CH) continue; const c = i / CH; if (c >= M) continue;
+      const kind = RLB[i]; if (set.line === 1 && kind !== 2) continue;
+      const a = rlShow * (kind === 2 ? 0.8 : kind === 1 ? 0.7 : 0.6) * Math.min(1, (d - 4) / 3) * Math.min(1, (27 - d) / 6);
+      const w = Math.min(1, Math.max(0, (d - 5) / 14)), ww = w * w * (3 - 2 * w), lat = rlOff * (1 - ww) + RL[i] * ww, px = P[i].x + L[i].x * lat, pz = P[i].z + L[i].z * lat;
       SHAPE.forEach(([x, z], v) => rlPos.set([px + L[i].x * x + T[i].x * z, hS(S[i] + z) + 0.05, pz + L[i].z * x + T[i].z * z], c * 18 + v * 3));
       rlSet(c, kind, a); rlLit.push(c); }
     rlG.attributes.aC.needsUpdate = true; rlG.attributes.position.needsUpdate = true;
