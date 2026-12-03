@@ -560,7 +560,7 @@ async function arcOpen(cfg) {
         cl.setHSL(0.24 + rnd() * 0.08, 0.45, 0.22 + rnd() * 0.1); tr2.setColorAt(n, cl); n++; }
       tr2.count = tk.count = n; tr2.castShadow = true; scene.add(tr2, tk); }
     // Vraie forêt (zones boisées OSM, parc de Monza) : arbres plantés dans ces zones, à moins de 250 m de la piste (là où on les voit),
-    // jamais à moins de 12 m du bord ; surtout des feuillus, quelques résineux
+    // jamais à moins de 12 m du bord ; surtout des feuillus à Monza, surtout des résineux à Spa (Ardennes)
     if ((o.forest || []).length) {
       const inside = (pts, x, z) => { let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } return ins; };
       const cellF = 50, GF = new Set(); P.forEach((p) => GF.add(`${Math.floor(p.x / cellF)},${Math.floor(p.z / cellF)}`));
@@ -577,7 +577,7 @@ async function arcOpen(cfg) {
         if (!inside(f.pts, x, z) || OSM.near(x, z) < W / 2 + 12 || !close(x, z)) continue;
         const gy = groundH(x, z), s = 0.75 + rnd() * 0.7;
         m4.makeScale(s, s, s).setPosition(x, gy + 2 * s, z); trunk.setMatrixAt(nt++, m4);
-        if (rnd() < 0.82) { m4.makeScale(s * (0.9 + rnd() * 0.3), s * (0.85 + rnd() * 0.3), s * (0.9 + rnd() * 0.3)).setPosition(x, gy + 6.2 * s, z); leaf.setMatrixAt(nl, m4); cl.setHSL(0.22 + rnd() * 0.08, 0.42 + rnd() * 0.15, 0.2 + rnd() * 0.09); leaf.setColorAt(nl++, cl); }
+        if (rnd() < (CID === "spa" ? 0.3 : 0.82)) { m4.makeScale(s * (0.9 + rnd() * 0.3), s * (0.85 + rnd() * 0.3), s * (0.9 + rnd() * 0.3)).setPosition(x, gy + 6.2 * s, z); leaf.setMatrixAt(nl, m4); cl.setHSL(0.22 + rnd() * 0.08, 0.42 + rnd() * 0.15, 0.2 + rnd() * 0.09); leaf.setColorAt(nl++, cl); }
         else { m4.makeScale(s, s, s).setPosition(x, gy + 7.5 * s, z); pine.setMatrixAt(np, m4); cl.setHSL(0.33 + rnd() * 0.04, 0.45, 0.15 + rnd() * 0.06); pine.setColorAt(np++, cl); } }
       leaf.count = nl; pine.count = np; trunk.count = nt; leaf.castShadow = pine.castShadow = true; scene.add(leaf, pine, trunk);
       console.info(`${cfg.circuit} : ${nt} arbres dans les vraies zones boisées OpenStreetMap`);
@@ -1369,8 +1369,8 @@ async function arcStart(d) {
   const meta = ARC_CIRCUITS.find((c) => c.id === d.id) || { name: d.name };
   // Décor réel tiré d'OpenStreetMap (bâtiments, port, parcs, tunnel) quand il existe pour ce circuit ; sinon décor généré
   // Monaco : décor (bâtiments, port, tunnel) ; Monza : axe réel du circuit pour recoller la piste. Télémétrie réelle pour les couleurs de la trajectoire.
-  const osmData = ["monaco", "monza"].includes(d.id) ? await fetch(`assets/circuits/${d.id}-osm.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
-  const osm = d.id === "monaco" ? osmData : null, osmTrack = d.id === "monza" ? osmData : null;
+  const osmData = ["monaco", "monza", "spa"].includes(d.id) ? await fetch(`assets/circuits/${d.id}-osm.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
+  const osm = d.id === "monaco" ? osmData : null, osmTrack = ["monza", "spa"].includes(d.id) ? osmData : null;
   arcOpen({ trace: d.trace, wet: false, osm, osmTrack, tel: d.tel || null, ghostLap: d.ghostLap, ghostName: d.ghostName, ghostColor: d.ghostColor, circuit: meta.name, circuitId: d.id, len: arcLen(d.trace), recKey: `f1duel:arcade:c:${d.id}`,
     onPick: () => arcPick(),
     onWin: (t, o) => typeof pkArcadeWin === "function" ? pkArcadeWin(meta.name, { sk: "c:" + d.id, lvl: o.lvl, t, trace: d.trace }) : "" });
