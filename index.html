@@ -4892,7 +4892,7 @@ async function arcOpen(cfg) {
       <div class="a-tile"><small>TON RECORD</small><b data-k="rec">${best ? fmt(best) : "—"}</b><span>gardé dans ce navigateur</span></div></div>
     <div class="a-lvls" data-k="lvls" role="radiogroup" aria-label="Niveau"></div>
     <p class="a-sub" data-k="help"></p>
-    ${cfg.osm ? '<p class="a-hint">Bâtiments, port et tunnel : © les contributeurs d\'OpenStreetMap</p>' : cfg.osmTrack ? '<p class="a-hint">Tracé de la piste : © les contributeurs d\'OpenStreetMap · trajectoire et télémétrie : OpenF1</p>' : ""}
+    ${cfg.osm ? '<p class="a-hint">Bâtiments, port et tunnel : © les contributeurs d\'OpenStreetMap</p>' : cfg.osmTrack ? '<p class="a-hint">Tracé et décor : © les contributeurs d\'OpenStreetMap · trajectoire et télémétrie : OpenF1</p>' : ""}
     <p class="a-tip" data-k="tip" hidden>Astuce : les panneaux 3, 2, 1 au bord de la piste annoncent les gros freinages. Freine avant le virage, réaccélère à la sortie.</p>
     <div class="a-row"><button class="a-btn" data-a="go">DÉPART</button><button class="a-btn ghost" data-a="board">Classement</button><button class="a-btn ghost" data-a="set">Commandes</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
   </div></div>
@@ -4945,6 +4945,10 @@ async function arcOpen(cfg) {
   // Identité de chaque circuit vitrine : Monza = parc de feuillus, Spa = forêt de sapins dense, Monaco = rues étroites entre murs et immeubles
   const CID = cfg.circuitId || "", MON = CID === "monaco";
   const TH = { monza: { trees: 1300, pine: 0.15, cell: 30 }, spa: { trees: 1700, pine: 0.85, cell: 25 }, monaco: { trees: 0, pine: 0, cell: 40 } }[CID] || { trees: 700, pine: 0.55, cell: 40 };
+  // Décor réel fourni (forêt OSM) : on ne sème plus d'arbres au hasard le long de la piste, la vraie forêt les remplace
+  const ODEC_DATA = !MON && cfg.osmTrack && Array.isArray(cfg.osmTrack.bs) ? cfg.osmTrack : null;
+  if (ODEC_DATA && (ODEC_DATA.forest || []).length) TH.trees = 0;
+  let OSMFIT = null;
   const W = MON ? 10.5 : 12.5, raw = tr.map(([x, y]) => [x / 10, -y / 10]);
   const cx = raw.reduce((s, p) => s + p[0], 0) / raw.length, cz = raw.reduce((s, p) => s + p[1], 0) / raw.length;
   // Piste recollée sur l'axe réel du circuit (OpenStreetMap) quand il est fourni : le tracé GPS d'OpenF1, trop peu dense (un point tous
@@ -4960,7 +4964,7 @@ async function arcOpen(cfg) {
       let sn = dense.map((p) => snap(p.x, p.z));
       // Petit lissage (raccords entre tronçons OSM), sans arrondir les virages
       for (let pass = 0; pass < 2; pass++) { const c = sn.map((p) => p.slice()), n = c.length; sn = c.map((p, i) => [(c[(i - 1 + n) % n][0] + 2 * p[0] + c[(i + 1) % n][0]) / 4, (c[(i - 1 + n) % n][1] + 2 * p[1] + c[(i + 1) % n][1]) / 4]); }
-      GPS = dense.map((p) => [p.x, p.z]); ctl = sn.filter((_, i) => i % 2 === 0).map(([x, z]) => new THREE.Vector3(x, 0, z));
+      GPS = dense.map((p) => [p.x, p.z]); ctl = sn.filter((_, i) => i % 2 === 0).map(([x, z]) => new THREE.Vector3(x, 0, z)); OSMFIT = fit;
       console.info(`${cfg.circuit} : piste recollée sur l'axe OpenStreetMap (calage à ${fit.err.toFixed(1).replace(".", ",")} m)`);
     }
   }
@@ -5085,7 +5089,7 @@ async function arcOpen(cfg) {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(W + 4.5, 1.2, 0.8), steel); beam.position.y = 6.8; gantry.add(beam);
     gantry.position.copy(P[3]).y = H[3]; gantry.rotation.y = Math.atan2(T[3].x, T[3].z); scene.add(gantry); }
   { const mat = new THREE.MeshLambertMaterial({ map: crowd }), roof = new THREE.MeshLambertMaterial({ color: 0xe9ecf1 }), struct = new THREE.MeshLambertMaterial({ color: 0x8a9099 });
-    for (let k = -60; k <= 60; k += 20) {
+    for (let k = -60; k <= 60 && !(ODEC_DATA && OSMFIT); k += 20) {   // tribunes génériques, sauf si les vraies tribunes OSM sont posées
       const i = (k + N) % N, base = P[i].clone().addScaledVector(L[i], -(W / 2 + 26));
       if (!clear(i, -(W / 2 + 26)) || !clear(i, -(W / 2 + 40))) continue;
       const gs = new THREE.Group();
@@ -5125,7 +5129,14 @@ async function arcOpen(cfg) {
   /* Monaco réel : décor d'OpenStreetMap (© contributeurs OpenStreetMap, licence ODbL) calé sur le tracé du jeu.
      Le circuit OSM est aligné sur le tracé OpenF1 par recherche de l'angle (au degré, puis affinée), du sens et du décalage
      qui collent le mieux ; si le calage est mauvais (> 12 m en moyenne), on garde le décor généré. */
-  const OSM = MON && cfg.osm ? osmAlign(cfg.osm) : null;
+  // Monaco : calage propre au décor ; Monza : même calage que la piste recollée sur l'axe OSM (décor fourni dans le même fichier)
+  const OSM = MON && cfg.osm ? osmAlign(cfg.osm) : ODEC_DATA && OSMFIT ? osmFromFit(OSMFIT) : null;
+  function osmFromFit(fit) {
+    const cell = 10, G3 = new Map(); P.forEach((p) => { const k = `${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`; if (!G3.has(k)) G3.set(k, []); G3.get(k).push(p); });
+    const near = (x, z) => { let best = 900; const gx = Math.floor(x / cell), gz = Math.floor(z / cell); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const p of G3.get(`${gx + a},${gz + b}`) || []) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) best = d; } return Math.sqrt(best); };
+    const pc = [0, 0]; P.forEach((p) => { pc[0] += p.x / N; pc[1] += p.z / N; });
+    return { tf: fit.tf, near, pc, err: fit.err };
+  }
   function osmAlign(osm) {
     const u = osm.unit || 0.1, R = []; (osm.race || []).forEach((w) => { for (let k = 0; k + 1 < w.length; k += 2) R.push([w[k] * u, w[k + 1] * u]); });
     if (R.length < 30) return null;
@@ -5160,17 +5171,19 @@ async function arcOpen(cfg) {
     return { err: best.e, near, pc, tf: (e, n) => { const ex = e * u - rc[0], ny = (n * u - rc[1]) * best.f; return [c * ex - s * ny + best.tx, s * ex + c * ny + best.tz]; } };
   }
   if (OSM) {
-    const o = cfg.osm, lc = (h) => new THREE.Color(h).convertSRGBToLinear(), poly = (a) => { const pts = []; for (let k = 0; k + 1 < a.length; k += 2) pts.push(OSM.tf(a[k], a[k + 1])); if (pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.5) pts.pop(); return pts; };
+    const o = cfg.osm || ODEC_DATA, lc = (h) => new THREE.Color(h).convertSRGBToLinear(), poly = (a) => { const pts = []; for (let k = 0; k + 1 < a.length; k += 2) pts.push(OSM.tf(a[k], a[k + 1])); if (pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.5) pts.pop(); return pts; };
     // Bâtiments : murs extrudés à leur vraie hauteur, façades à fenêtres (un étage = 3,2 m), teintes de Monaco, toits plats
     const win = canvasTex(64, 64, (c, w, h) => { c.fillStyle = "#ffffff"; c.fillRect(0, 0, w, h); c.fillStyle = "#3a414c"; c.fillRect(14, 16, 36, 30); c.fillStyle = "rgba(255,255,255,.8)"; c.fillRect(10, 46, 44, 4); c.fillStyle = "rgba(0,0,0,.08)"; c.fillRect(0, 58, w, 6); });
-    const pal = ["#e8c99a", "#e3a989", "#f1e2c6", "#d9b26f", "#c97f63", "#efd9a8", "#e6e1d6", "#f0b9a0", "#cfc6b4", "#f4efe6"].map(lc), roofs = ["#9b6a52", "#8f9399", "#b07a5a", "#c9c4ba"].map(lc);
+    // Teintes : façades pastel à Monaco ; béton, enduit clair et brique en Lombardie (Monza) ; tribunes en gris béton avec toit clair
+    const pal = (MON ? ["#e8c99a", "#e3a989", "#f1e2c6", "#d9b26f", "#c97f63", "#efd9a8", "#e6e1d6", "#f0b9a0", "#cfc6b4", "#f4efe6"] : ["#d9d6cf", "#c9c5bc", "#e6e2da", "#b8b4ab", "#d8c3a5", "#c99a7a", "#ece8df"]).map(lc), roofs = ["#9b6a52", "#8f9399", "#b07a5a", "#c9c4ba"].map(lc), standC = lc("#9aa0a8"), standR = lc("#e9ecf1");
     const wp = [], wu = [], wc = [], rp = [], rcol = []; let nb = 0, seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (const bd of o.b || []) {
-      const h = bd[0], pts = poly(bd.slice(1)); if (pts.length < 3) continue;
+    const blist = o.bs ? o.bs.map((a) => [a[0], a[1], a.slice(2)]) : (o.b || []).map((a) => [a[0], 0, a.slice(1)]);
+    for (const [h, isStand, ring] of blist) {
+      const pts = poly(ring); if (pts.length < 3) continue;
       let cx = 0, cz = 0; pts.forEach((p) => { cx += p[0] / pts.length; cz += p[1] / pts.length; });
       if (Math.hypot(cx - OSM.pc[0], cz - OSM.pc[1]) > 1100) continue;
       let dmin = 1e9; for (const p of pts) dmin = Math.min(dmin, OSM.near(p[0], p[1])); if (dmin < W / 2 + 1.4) continue;   // empiète sur la piste (petit décalage de carte) : écarté
-      const base = groundH(cx, cz) - 1.5, top = base + 1.5 + h, col = pal[Math.floor(rnd() * pal.length)], rf = roofs[Math.floor(rnd() * roofs.length)];
+      const base = groundH(cx, cz) - 1.5, top = base + 1.5 + h, col = isStand ? standC : pal[Math.floor(rnd() * pal.length)], rf = isStand ? standR : roofs[Math.floor(rnd() * roofs.length)];
       for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.3) continue;
         wp.push(a[0], base, a[1], b[0], base, b[1], b[0], top, b[1], a[0], base, a[1], b[0], top, b[1], a[0], top, a[1]);
         const uu = len / 3.6, vv = (top - base) / 3.2; wu.push(0, 0, uu, 0, uu, vv, 0, 0, uu, vv, 0, vv); for (let r = 0; r < 6; r++) wc.push(col.r, col.g, col.b); }
@@ -5183,9 +5196,11 @@ async function arcOpen(cfg) {
     const flat = (pts, y, mat) => { const tri = THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []), pos = []; tri.forEach((t) => t.forEach((ix) => pos.push(pts[ix][0], y, pts[ix][1])));
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); };
     const waterM = new THREE.MeshStandardMaterial({ color: lc("#1f5f7c"), roughness: 0.12, metalness: 0.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
-    (o.water || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3) flat(pts, Math.min(...pts.map((p) => groundH(p[0], p[1]))) + 0.15, waterM); });
+    // Une zone qui contient un morceau de piste (le parc de Monza englobe tout le circuit) n'est pas posée : elle recouvrirait l'asphalte
+    const hasTrack = (pts) => { for (let i = 0; i < N; i += 15) { const x = P[i].x, z = P[i].z; let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } if (ins) return true; } return false; };
+    (o.water || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3 && !hasTrack(pts)) flat(pts, Math.min(...pts.map((p) => groundH(p[0], p[1]))) + 0.15, waterM); });
     const parkM = new THREE.MeshStandardMaterial({ color: lc("#5e8f45"), roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }), parkPolys = [];
-    (o.park || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3) { let y = 0; pts.forEach((p) => (y += groundH(p[0], p[1]) / pts.length)); flat(pts, y + 0.08, parkM); parkPolys.push(pts); } });
+    (o.park || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3 && !hasTrack(pts)) { let y = 0; pts.forEach((p) => (y += groundH(p[0], p[1]) / pts.length)); flat(pts, y + 0.08, parkM); parkPolys.push(pts); } });
     // Arbres dans les parcs (pins parasols et feuillus en boule)
     { const inside = (pts, x, z) => { let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } return ins; };
       const nT = touch ? 260 : 520, tr2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.8, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), nT);
@@ -5195,6 +5210,29 @@ async function arcOpen(cfg) {
         const gy = groundH(x, z), k = 0.7 + rnd() * 0.6; m4.makeScale(k, k * 0.8, k).setPosition(x, gy + 4 * k, z); tr2.setMatrixAt(n, m4); m4.makeScale(k, k, k).setPosition(x, gy + 1.5 * k, z); tk.setMatrixAt(n, m4);
         cl.setHSL(0.24 + rnd() * 0.08, 0.45, 0.22 + rnd() * 0.1); tr2.setColorAt(n, cl); n++; }
       tr2.count = tk.count = n; tr2.castShadow = true; scene.add(tr2, tk); }
+    // Vraie forêt (zones boisées OSM, parc de Monza) : arbres plantés dans ces zones, à moins de 250 m de la piste (là où on les voit),
+    // jamais à moins de 12 m du bord ; surtout des feuillus, quelques résineux
+    if ((o.forest || []).length) {
+      const inside = (pts, x, z) => { let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } return ins; };
+      const cellF = 50, GF = new Set(); P.forEach((p) => GF.add(`${Math.floor(p.x / cellF)},${Math.floor(p.z / cellF)}`));
+      const close = (x, z) => { const gx = Math.floor(x / cellF), gz = Math.floor(z / cellF); for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) if (GF.has(`${gx + a},${gz + b}`)) return true; return false; };
+      const polys = o.forest.map(poly).filter((p) => p.length >= 3).map((pts) => { const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]); return { pts, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })
+        .filter((f) => close((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2) || close(f.x0, f.z0) || close(f.x1, f.z1));
+      const area = polys.map((f) => (f.x1 - f.x0) * (f.z1 - f.z0)), tot = area.reduce((a, b) => a + b, 0) || 1, nF = touch ? 1400 : 3200;
+      const leafG = new THREE.IcosahedronGeometry(3.4, 1), pineG = new THREE.ConeGeometry(3, 9, 7), trunkG = new THREE.CylinderGeometry(0.3, 0.45, 4, 6);
+      const leaf = new THREE.InstancedMesh(leafG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), nF), pine = new THREE.InstancedMesh(pineG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), nF);
+      const trunk = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: lc("#5b4330"), roughness: 1 }), nF), m4 = new THREE.Matrix4(), cl = new THREE.Color(); let nl = 0, np = 0, nt = 0;
+      for (let tries = 0; nt < nF && tries < nF * 12 && polys.length; tries++) {
+        let r = rnd() * tot, k = 0; while (k < polys.length - 1 && r > area[k]) { r -= area[k]; k++; }
+        const f = polys[k], x = f.x0 + rnd() * (f.x1 - f.x0), z = f.z0 + rnd() * (f.z1 - f.z0);
+        if (!inside(f.pts, x, z) || OSM.near(x, z) < W / 2 + 12 || !close(x, z)) continue;
+        const gy = groundH(x, z), s = 0.75 + rnd() * 0.7;
+        m4.makeScale(s, s, s).setPosition(x, gy + 2 * s, z); trunk.setMatrixAt(nt++, m4);
+        if (rnd() < 0.82) { m4.makeScale(s * (0.9 + rnd() * 0.3), s * (0.85 + rnd() * 0.3), s * (0.9 + rnd() * 0.3)).setPosition(x, gy + 6.2 * s, z); leaf.setMatrixAt(nl, m4); cl.setHSL(0.22 + rnd() * 0.08, 0.42 + rnd() * 0.15, 0.2 + rnd() * 0.09); leaf.setColorAt(nl++, cl); }
+        else { m4.makeScale(s, s, s).setPosition(x, gy + 7.5 * s, z); pine.setMatrixAt(np, m4); cl.setHSL(0.33 + rnd() * 0.04, 0.45, 0.15 + rnd() * 0.06); pine.setColorAt(np++, cl); } }
+      leaf.count = nl; pine.count = np; trunk.count = nt; leaf.castShadow = pine.castShadow = true; scene.add(leaf, pine, trunk);
+      console.info(`${cfg.circuit} : ${nt} arbres dans les vraies zones boisées OpenStreetMap`);
+    }
     // Tunnel : sur la portion du tracé marquée « tunnel » dans OSM, plafond à 6 m, murs pleins et rampe lumineuse
     // Un point de piste est « en tunnel » s'il est à moins de 7 m d'un tronçon de rue en tunnel ; on ne garde que les suites d'au moins 60 m
     // (les tunnels routiers qui passent sous le circuit en le croisant ne doivent pas mettre un plafond sur la piste)
@@ -5206,7 +5244,7 @@ async function arcOpen(cfg) {
       const roof = strip(-W / 2 - 2.2, W / 2 + 2.2, 6.2, conc, inT); roof.castShadow = true;
       wall(P.map(() => W / 2 + 2.2), 6.3, conc, { filter: inT, y0: -0.4 }); wall(P.map(() => -W / 2 - 2.2), 6.3, conc, { filter: inT, y0: -0.4 });
       strip(-0.5, 0.5, 6.15, new THREE.MeshBasicMaterial({ color: 0xfff1cf }), inT); }
-    console.info(`Monaco : ${nb} bâtiments OpenStreetMap, tunnel sur ${Math.round(TUN.size * DS)} m`);
+    console.info(`${cfg.circuit} : ${nb} bâtiments OpenStreetMap, tunnel sur ${Math.round(TUN.size * DS)} m`);
   }
   // Monaco sans données OSM : immeubles aux façades colorées des deux côtés, juste derrière les murs (jamais sur une autre portion de piste)
   if (MON && !OSM) {
