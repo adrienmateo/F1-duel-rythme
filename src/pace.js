@@ -41,7 +41,7 @@ async function hcTrace(d) {
   const lap = bestLapOf(d); if (!lap) return null;
   const tr = await fetchTrace(d, lap);
   if (tr.length < 40) return null;
-  const pts = tr.map((p) => [Math.round(p.x), Math.round(p.y)]);
+  const pts = tr.map((p) => (p.z != null ? [Math.round(p.x), Math.round(p.y), Math.round(p.z)] : [Math.round(p.x), Math.round(p.y)]));
   try { localStorage.setItem(key, JSON.stringify(pts)); } catch {}
   return pts;
 }

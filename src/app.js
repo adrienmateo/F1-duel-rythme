@@ -245,7 +245,19 @@ function buildModel(session, raw) {
   const isOut = (r) => !r || r.dnf || r.dns || r.dsq;
   const titleCase = (s) => String(s || "").toLowerCase().replace(/(^|[\s-])\p{L}/gu, (m) => m.toUpperCase());
 
-  drivers = raw.drivers.filter((x) => A.drivers.has(x.driver_number)).map((x) => {
+  // Remplaçant arrivé sans écurie (ex. Hirakawa chez Haas au Mexique 2026) : on garde son nom
+  // et on le rattache à la seule écurie qui n'a qu'une voiture en course. Si c'est ambigu, on ne devine pas.
+  const racing = raw.drivers.filter((x) => A.drivers.has(x.driver_number));
+  const orphans = racing.filter((x) => !x.team_name);
+  const perTeam = new Map();
+  for (const x of racing) if (x.team_name) perTeam.set(x.team_name, [...(perTeam.get(x.team_name) || []), x]);
+  const alone = [...perTeam.values()].filter((ds) => ds.length === 1);
+  if (orphans.length === 1 && alone.length === 1) {
+    const mate = alone[0][0];
+    Object.assign(orphans[0], { team_name: mate.team_name, team_colour: orphans[0].team_colour || mate.team_colour });
+  }
+
+  drivers = racing.map((x) => {
     const s = A.drivers.get(x.driver_number), r = results.get(x.driver_number);
     const first = x.first_name || "", lastN = x.last_name || "";
     const name = first && lastN ? `${first} ${titleCase(lastN)}` : titleCase(x.full_name || x.broadcast_name || x.name_acronym);
@@ -391,49 +403,7 @@ function renderHero() {
   if (prev <= LAPS) segs.push(`<span style="flex:${LAPS - prev + 1}"></span>`);
   renderFrise();
 
-  renderBref();
   $$("#tower .tower-row").forEach((b) => b.addEventListener("click", () => showDriver(b.dataset.driver)));
-}
-
-/* --- La course en bref : le contexte de la course (météo, neutralisations, incidents, abandons), sans récit --- */
-const BREF_ICO = {
-  rain: '<path d="M7 15a4 4 0 1 1 1-7.9A5 5 0 0 1 17.5 9 3.5 3.5 0 0 1 17 16H7z"/><path d="M8 19l-1 2M12 19l-1 2M16 19l-1 2"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
-  whistle: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',
-  out: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
-};
-function brefFacts() {
-  const out = []; if (!PACK) return out;
-  const d = PACK.data, wx = d.wx;
-  // Météo : pluie relevée par la station, ou pneus intermédiaires / pluie montés
-  const wet = (d.stints || []).some((s) => s[3] === "INTERMEDIATE" || s[3] === "WET");
-  const rain = wx && wx.rain > 0, temp = wx && typeof wx.track === "number" ? `piste à ${Math.round(wx.track)} °C` : "";
-  if (rain) out.push({ ico: "rain", v: "Pluie", l: wet ? "pneus pluie utilisés" : "pendant la course" });
-  else if (wet) out.push({ ico: "rain", v: "Piste humide", l: "pneus pluie utilisés" });
-  else if (temp) out.push({ ico: "sun", v: "Sec", l: temp });
-  // Neutralisations : un safety car qui relance la course après un drapeau rouge n'est pas compté à part
-  const n = { Rouge: 0, SC: 0, VSC: 0 }; let lastRed = -9;
-  NEUTRAL.forEach((r) => { if (r.kind === "Rouge") { n.Rouge++; lastRed = r.end; } else if (r.kind in n && !(r.kind === "SC" && r.start <= lastRed + 2)) n[r.kind]++; });
-  const parts = [n.Rouge && plural(n.Rouge, "drapeau rouge").replace("drapeau rouges", "drapeaux rouges"), n.SC && `${n.SC} SC`, n.VSC && `${n.VSC} VSC`].filter(Boolean);
-  if (parts.length) out.push({ ico: "flag", v: parts.join(" · "), l: n.Rouge + n.SC + n.VSC > 1 ? "neutralisations" : "neutralisation" });
-  // Incidents notés par la direction de course et pénalités infligées pendant la course
-  const inc = new Set(), pen = new Set();
-  (d.rc || []).forEach((m) => {
-    const t = String(m[3] || "").toUpperCase(), k = t.replace(/\s*\(\d+:\d+:\d+\)/g, "").trim();
-    if (!t.startsWith("FIA") && t.includes("INCIDENT") && t.includes("NOTED")) inc.add(k);
-    if (t.startsWith("FIA STEWARDS") && t.includes("PENALTY FOR CAR") && !t.includes("SERVED") && !t.includes("INVESTIGATION")) pen.add(k);
-  });
-  if (inc.size || pen.size) out.push({ ico: "whistle", v: inc.size ? plural(inc.size, "incident") : plural(pen.size, "pénalité"), l: inc.size ? (inc.size > 1 ? "examinés" : "examiné") + (pen.size ? ` · ${plural(pen.size, "pénalité")}` : "") : "" });
-  // Abandons (hors forfaits et disqualifications)
-  const ab = PACK.results.filter((r) => r.dnf && !r.dns).length;
-  if (ab) out.push({ ico: "out", v: plural(ab, "abandon"), l: "" });
-  return out;
-}
-function renderBref() {
-  const el = $("#kpis"), f = brefFacts();
-  el.hidden = !f.length;
-  el.innerHTML = `<div class="eyebrow">La course en bref</div><ul>` + f.map((x) => `<li><svg viewBox="0 0 24 24" aria-hidden="true">${BREF_ICO[x.ico]}</svg><span><b>${x.v}</b>${x.l ? ` <span>${x.l}</span>` : ""}</span></li>`).join("") + `</ul>`;
 }
 
 // Le classement remplit la hauteur de la carte « direction de course », puis le bouton déplie le reste
@@ -444,10 +414,10 @@ function fitTower() {
   more.style.transition = "none"; more.style.maxHeight = "0px"; void more.offsetHeight; // hauteur naturelle de la carte voisine
   t.style.setProperty("--tg", "0px");
   const side = t.parentElement.getBoundingClientRect().width > t.getBoundingClientRect().width * 1.5; // deux colonnes
-  const rowH = rows[0] ? rows[0].offsetHeight + 2 : 34;
+  const rowH = rows[0] ? rows[0].offsetHeight : 34;
   let n;
   if (side) {
-    const podium = [...t.querySelectorAll(":scope > .tower-row")].reduce((s, r) => s + r.offsetHeight + 2, 0);
+    const podium = [...t.querySelectorAll(":scope > .tower-row")].reduce((s, r) => s + r.offsetHeight, 0);
     const pad = parseFloat(getComputedStyle(t).paddingTop) + parseFloat(getComputedStyle(t).paddingBottom);
     const free = $("#log").offsetHeight - pad - podium - btn.offsetHeight - 8;
     n = Math.max(0, Math.floor(free / rowH));
@@ -456,7 +426,7 @@ function fitTower() {
   // L'espace restant (moins d'une ligne) est réparti entre les lignes : pas de trou en bas de la carte
   t.style.setProperty("--tg", "0px");
   if (side && n < rows.length) {
-    const podium = [...t.querySelectorAll(":scope > .tower-row")].reduce((s, r) => s + r.offsetHeight + 2, 0);
+    const podium = [...t.querySelectorAll(":scope > .tower-row")].reduce((s, r) => s + r.offsetHeight, 0);
     const pad = parseFloat(getComputedStyle(t).paddingTop) + parseFloat(getComputedStyle(t).paddingBottom);
     const left = $("#log").offsetHeight - pad - podium - btn.offsetHeight - 8 - n * rowH;
     t.style.setProperty("--tg", Math.max(0, Math.min(14, left / (n + 3))) + "px");
@@ -1113,7 +1083,7 @@ async function playCircuit() {
   }
   const done = [false, false, false], SCALE = 0.07; let t0 = null;
   const frame = (now) => {
-    if (token !== circ.token) return;
+    if (token !== circ.token || !$("#sr0") || !$("#stot")) return; // page redessinée (autre GP) : on arrête
     if (t0 == null) t0 = reduce || !ok ? now - 1e6 : now;
     const t = (now - t0) / 1000 / SCALE;
     if (ok) D.forEach((x, k) => { const tt = Math.min(t, x.lap.t); const [px, py] = posOf(k, tt); cars[k].setAttribute("cx", px); cars[k].setAttribute("cy", py); tags[k].setAttribute("x", px); tags[k].setAttribute("y", py + (k ? 26 : -16)); });
@@ -1122,7 +1092,7 @@ async function playCircuit() {
       done[i] = true;
       const w = D[0].s[i] <= D[1].s[i] ? 0 : 1, g = Math.abs(D[0].s[i] - D[1].s[i]);
       if (secs[i]) { secs[i].setAttribute("stroke", D[w].col); secs[i].classList.add("won"); }
-      const r = $("#sr" + i); r.style.setProperty("--c", D[w].col); r.classList.add("done");
+      const r = $("#sr" + i); if (!r) return; r.style.setProperty("--c", D[w].col); r.classList.add("done");
       r.querySelector(".sv").innerHTML = `<b style="color:${D[w].col}">${D[w].d.code}</b> gagne +${fr(g)} s`;
     });
     const tot = D.map((x) => x.lap.t);
@@ -1326,7 +1296,7 @@ if (matchMedia("(hover: hover)").matches && !reduce) document.addEventListener("
   const r = c.getBoundingClientRect(); c.style.setProperty("--mx", e.clientX - r.left + "px"); c.style.setProperty("--my", e.clientY - r.top + "px");
 });
 function countUp() {
-  $$("#kpis .v:not(.nc), #tower > .tower-row:not(.p1) .val").forEach((el) => {
+  $$("#tower > .tower-row:not(.p1) .val").forEach((el) => {
     const txt = el.textContent, m = txt.match(/(\d+)(?:,(\d+))?/); if (!m || reduce) return;
     const dec = m[2] ? m[2].length : 0, target = parseFloat(m[1] + "." + (m[2] || "0")), t0 = performance.now(), dur = 1000;
     const step = (now) => { const p = Math.min(1, (now - t0) / dur), e2 = 1 - Math.pow(1 - p, 3);

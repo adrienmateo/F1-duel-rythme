@@ -2,7 +2,7 @@
 /* ======================= Parcours : accueil « Choisis ton Grand Prix », adresses, chapitres plein écran sur mobile ======================= */
 // Adresses : #<lieu>-<année> pour un GP, #<lieu>-<année>/<chapitre> pour un chapitre (mobile).
 // Le bouton retour du navigateur ou du téléphone suit toujours le parcours.
-const NAV = { home: false, homeWait: [], chap: null, slot: null, pushed: false };
+const NAV = { home: false, homeWait: [], chap: null, slots: {}, seen: new Map(), settleT: 0, introDone: false };
 const CHAPTERS = [
   { id: "moments", sec: "moments", k: "Les moments" },
   { id: "course", sec: "course", k: "La course" },
@@ -14,7 +14,7 @@ const slugify = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").
 const slugOf = (r) => `${slugify(r.location || r.circuit_short_name || r.country_name)}-${r.year}`;
 const parseHash = () => { const [g, c] = decodeURIComponent(location.hash.slice(1)).split("/"); return { g: g || "", c: c || "" }; };
 function navGo(hash, replace) { if (NAV.chap && hash.includes("/") && location.hash.includes("/")) replace = true; // un seul chapitre dans l'historique
-  if (location.hash !== hash) { history[replace ? "replaceState" : "pushState"](null, "", hash || location.pathname); if (!replace) NAV.pushed = hash.includes("/"); } navRoute(); }
+  if (location.hash !== hash) { history[replace ? "replaceState" : "pushState"](null, "", hash || location.pathname); } navRoute(); }
 const navGP = (sk, replace) => { const r = RACES.find((x) => x.session_key === +sk); if (r) navGo("#" + slugOf(r), replace); };
 // La voiture du haut de page attend que l'accueil soit refermé
 const homeClosed = () => (NAV.home ? new Promise((r) => NAV.homeWait.push(r)) : Promise.resolve());
@@ -49,6 +49,43 @@ function outlineSvg(pts, w, h, pad, cls) {
   const d = "M" + pts.map(([x, y]) => `${(ox + (x - x0) * sc).toFixed(1)},${(h - (oy + (y - y0) * sc)).toFixed(1)}`).join("L") + "Z";
   return `<svg class="${cls}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}"/></svg>`;
 }
+/* --- Page de garde : titre, statistique, encart championnat (aucun résultat tant que le choix « révéler » n'est pas fait) --- */
+const fmtPts = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
+function renderGarde() {
+  const st = $("#garde-stats"), n = RACES.length;
+  st.hidden = !n;
+  if (n) { const b = st.querySelector("[data-to]"); b.dataset.to = String(n); b.textContent = n; st.querySelector("span").textContent = `Grands Prix à revivre en ${$("#year").value}`; }
+  if (n && NAV.home) gardeIntro(); // intro rejouée au premier affichage avec des courses chargées
+  const box = $("#garde-champ"), year = +$("#year").value;
+  champData(year).then((d) => {
+    if (year !== +$("#year").value) return; // la saison a changé entre-temps
+    box.hidden = !d.races.length;
+    if (!d.races.length) { box.innerHTML = ""; return; }
+    const seen = champSeen(), head = `<div class="gc-top"><b>Championnat ${d.year}</b><button type="button" id="gc-toggle">${seen ? "Masquer" : "Révéler"}</button></div>`;
+    if (!seen) {
+      box.innerHTML = head + [1, 2, 3].map((i) => `<div class="gc-row mask"><span>${i}</span><span></span><em></em></div>`).join("");
+    } else {
+      const { drv } = champStandings(d);
+      box.innerHTML = head + drv.slice(0, 3).map((e, i) => `<div class="gc-row"><span>${i + 1}</span><span><i style="background:${e.color}"></i>${esc(e.name)}</span><em>${fmtPts(e.pts)}</em></div>`).join("") + `<button type="button" class="gc-more champ-open">Voir le classement complet</button>`;
+    }
+    $("#gc-toggle").addEventListener("click", () => { champSet(!seen); renderGarde(); });
+  }).catch(() => { box.hidden = true; });
+}
+// Feux un par un, éteints ensemble, puis le compteur monte : une seule fois par chargement de page
+function gardeIntro() {
+  if (NAV.introDone || !RACES.length) return; NAV.introDone = true;
+  const lights = [...$$("#garde-lights i")], num = $("#garde-stats [data-to]");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const to = +num.dataset.to || 0; num.textContent = "0";
+  lights.forEach((l, i) => setTimeout(() => l.classList.add("on"), 200 * (i + 1)));
+  setTimeout(() => {
+    lights.forEach((l) => l.classList.remove("on"));
+    const t0 = performance.now(), ease = (t) => 1 - Math.pow(1 - t, 4);
+    const tick = (now) => { const t = Math.min(1, (now - t0) / 1100); num.textContent = Math.round(to * ease(t)); if (t < 1) requestAnimationFrame(tick); else num.textContent = num.dataset.to; };
+    requestAnimationFrame(tick);
+  }, 200 * lights.length + 300);
+}
+$("#garde-cta")?.addEventListener("click", () => $("#home-gps")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
 function renderHome() {
   const el = $("#home"); if (!el) return;
   $("#home-years").innerHTML = [...$("#year").options].map((o) => `<button data-y="${o.value}" aria-pressed="${o.value === $("#year").value}">${o.value}</button>`).join("");
@@ -60,13 +97,15 @@ function renderHome() {
     try { ok = await loadRaces(+b.dataset.y); } catch { ok = false; }
     b.classList.remove("wait"); b.removeAttribute("aria-busy");
     if (!ok) { $("#year").value = prev; toast(`Les Grands Prix ${b.dataset.y} ne sont pas disponibles pour le moment. Réessaie plus tard.`); renderHome(); return; }
-    $("#year").value = b.dataset.y;
+    $("#year").value = b.dataset.y; clearTimeout(qT); $("#home-q").value = ""; $("#home-empty").hidden = true;
     renderHome();
   }));
   $("#home-y").textContent = $("#year").value;
-  if (!RACES.length) { $("#home-feat").innerHTML = `<p class="home-empty">Aucun Grand Prix disponible pour le moment.</p>`; $("#home-list").innerHTML = ""; return; }
+  renderGarde();
+  if (!RACES.length) { $("#home-row").innerHTML = `<p class="home-empty">Aucun Grand Prix disponible pour le moment.</p>`; $("#home-pick").innerHTML = ""; $("#home-season").innerHTML = ""; $("#home-mark").innerHTML = ""; renderMap([]); $("#home-tools").hidden = true; return; }
+  $("#home-tools").hidden = false;
   // Aucun résultat sur l'accueil (pas de spoiler) : le vainqueur se découvre sur la page du GP
-  const list = [...RACES].reverse(), f = list[0];
+  const f = RACES[RACES.length - 1];
   const round = (r) => "R" + String(RACES.indexOf(r) + 1).padStart(2, "0");
   // La saison : une case par GP (pleine = couru, rouge = le dernier, vide = à venir) et le prochain GP
   const season = (SEASON.length ? SEASON : RACES).filter((r) => r.year === f.year);
@@ -78,19 +117,59 @@ function renderHome() {
     <div class="hs-peek" id="hs-peek" aria-live="polite"><div class="hs-peek-in" id="hs-peek-in"></div></div>
     <div class="hs-txt"><span><b>${RACES.length}</b> GP courus sur ${all.length}<span class="hs-hint"> · glisse le doigt sur la saison</span></span>${next ? `<span>Prochain : <b>${esc(gpName(next))}</b> · ${dateFr(next.date_start)}${days <= 14 ? ` · ${days <= 1 ? "demain" : `dans ${days} jours`}` : ""}</span>` : ""}</div>`;
   seasonPeek(all, round);
+  renderMap(all);
   const ol = outlineOf(f) || [];
   $("#home-mark").innerHTML = ol.length >= 10 ? outlineSvg(ol, 260, 130, 8, "hm-map") : "";
-  $("#home-feat").innerHTML = `<button class="hf" data-sk="${f.session_key}">
-      <span class="hf-top"><span class="eyebrow">Dernier GP · ${round(f)}</span><span class="mono">${dateFr(f.date_start)}</span></span>
-      ${ol.length >= 10 ? outlineSvg(ol, 320, 150, 14, "hf-map") : ""}
-      <span class="hf-name">${esc(gpName(f))}</span>
-      <span class="hf-sub">${esc(villeFr(f))}<small>Le résultat est sur la page du GP</small></span>
-      <span class="hf-cta">Voir le GP <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></span>
-    </button>`;
-  $("#home-list").innerHTML = list.slice(1).map((r) => `<button class="hr" data-sk="${r.session_key}">
-      <span class="hr-r">${round(r)}</span><span class="hr-t"><b>${esc(gpName(r))}</b><small>${dateFr(r.date_start)}</small></span>${outlineSvg(outlineOf(r), 64, 40, 4, "hr-map")}</button>`).join("");
-  $$("#home [data-sk]").forEach((b) => b.addEventListener("click", () => navGP(b.dataset.sk)));
+  // Rangée de la saison : un bouton par GP, les GP à venir sont grisés et ne se choisissent pas
+  const mois = (r) => new Date(r.date_start).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "");
+  $("#home-row").innerHTML = all.map((r) => RACES.includes(r)
+    ? `<div role="listitem"><button type="button" class="gp${r === f ? " last" : ""}" data-sk="${r.session_key}"><small>${mois(r)}${r === f ? " · dernier" : ""}</small>${outlineSvg(outlineOf(r), 64, 40, 4, "gp-map")}<b>${esc(gpName(r))}</b></button></div>`
+    : `<div role="listitem"><span class="gp soon" aria-disabled="true"><small>${mois(r)} · à venir</small>${outlineSvg(outlineOf(r), 64, 40, 4, "gp-map")}<b>${esc(gpName(r))}</b></span></div>`).join("");
+  $$("#home-row .gp[data-sk]").forEach((b) => b.addEventListener("click", () => pickGP(b.dataset.sk)));
+  pickGP(RACES.some((r) => r.session_key === NAV.pick) ? NAV.pick : f.session_key);
 }
+// Recherche sans accents ni majuscules, parmi les GP courus
+const flat = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+function findGP(q) {
+  const k = flat(q); if (!k) return null;
+  return RACES.find((r) => flat(`${gpName(r)} ${villeFr(r)} ${r.location || ""}`).includes(k)) || null;
+}
+// Accroche sans résultat : nombre de tours, pluie. Chaîne vide si rien n'est disponible
+const HOOKS = new Map(); // accroches déjà calculées, par course : un seul téléchargement par GP
+async function gpHook(r) {
+  if (HOOKS.has(r.session_key)) return HOOKS.get(r.session_key);
+  let t = "";
+  try {
+    const pack = store.get(r.session_key) || (await fromArchive(`${r.session_key}.json`));
+    if (pack?.data) {
+      const laps = (pack.data.laps || []).reduce((m, l) => Math.max(m, +l[1] || 0), 0), wx = pack.data.wx;
+      t = [laps ? `${laps} tours` : "", wx && wx.n && wx.rain / wx.n >= .1 ? "pluie" : ""].filter(Boolean).join(" · ");
+    }
+  } catch { t = ""; }
+  HOOKS.set(r.session_key, t); return t;
+}
+function pickGP(sk) {
+  const r = RACES.find((x) => x.session_key === +sk); if (!r) return;
+  NAV.pick = r.session_key;
+  const row = $("#home-row"); let cur = null;
+  $$("#home-row .gp").forEach((b) => { const on = +b.dataset.sk === r.session_key; b.classList.toggle("on", on); if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); if (on) cur = b; });
+  if (cur && row.scrollWidth > row.clientWidth) row.scrollTo({ left: row.scrollLeft + cur.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - cur.offsetWidth) / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  const ol = outlineOf(r) || [], n = RACES.indexOf(r) + 1;
+  $("#home-pick").innerHTML = `<div class="pick-in">${ol.length >= 10 ? outlineSvg(ol, 150, 90, 8, "pick-map") : ""}
+      <div class="pick-t"><small>R${String(n).padStart(2, "0")} · ${dateFr(r.date_start)}${r.location ? " · " + esc(villeFr(r)) : ""}</small><b>${esc(gpName(r))}</b><em class="pick-hook" id="pick-hook" hidden></em></div>
+      <button type="button" class="pick-go">Voir le GP <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button></div>`;
+  $("#home-pick .pick-go").addEventListener("click", () => navGP(r.session_key));
+  gpHook(r).then((t) => { const h = $("#pick-hook"); if (t && h && NAV.pick === r.session_key) { h.textContent = t; h.hidden = false; } });
+  typeof renderMapPick === "function" && renderMapPick(sk);
+}
+let qT = 0;
+$("#home-q")?.addEventListener("input", (e) => { clearTimeout(qT); qT = setTimeout(() => {
+  const q = e.target.value, r = findGP(q);
+  $("#home-empty").hidden = !flat(q) || !!r;
+  if (r) pickGP(r.session_key);
+}, 200); });
+$("#home-first")?.addEventListener("click", () => RACES.length && pickGP(RACES[0].session_key));
+$("#home-last")?.addEventListener("click", () => RACES.length && pickGP(RACES[RACES.length - 1].session_key));
 // Survol d'une case de la saison : le GP apparaît dessous, dans un panneau qui s'ouvre et pousse le texte vers le bas
 function seasonPeek(all, round) {
   const box = $("#home-season"), peek = $("#hs-peek"), inn = $("#hs-peek-in");
@@ -121,10 +200,119 @@ function seasonPeek(all, round) {
   box.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hide(); });
   peek.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) navGP(b.dataset.go); });
 }
+/* --- Carte du monde (ordinateur) : un point par GP, placé d'après la table COORDS (lieu → [latitude, longitude]) ---
+   Un lieu absent de la table n'a pas de point : le GP reste dans la rangée et dans la recherche. */
+const COORDS = {
+  Austin: [30.13, -97.64], Baku: [40.37, 49.85], Barcelona: [41.57, 2.26], Budapest: [47.58, 19.25], Imola: [44.34, 11.72], Jeddah: [21.63, 39.10],
+  "Kuala Lumpur": [2.76, 101.74], "Las Vegas": [36.11, -115.17], Lusail: [25.49, 51.45], Madrid: [40.46, -3.61], "Marina Bay": [1.29, 103.86],
+  Melbourne: [-37.85, 144.97], "Mexico City": [19.40, -99.09], Miami: [25.96, -80.24], "Miami Gardens": [25.96, -80.24], Monaco: [43.73, 7.42],
+  "Monte Carlo": [43.73, 7.42], "Montréal": [45.50, -73.52], Monza: [45.62, 9.29], Sakhir: [26.03, 50.51], Shanghai: [31.34, 121.22],
+  Silverstone: [52.07, -1.02], "Spa-Francorchamps": [50.44, 5.97], Spielberg: [47.22, 14.76], Suzuka: [34.84, 136.54], "São Paulo": [-23.70, -46.70],
+  "Yas Island": [24.47, 54.60], Zandvoort: [52.39, 4.54],
+};
+const MAP_VIEWS = { monde: [0, 0, 1000, 420], europe: [463, 72, 125, 52.5] };
+const MAP = { vb: MAP_VIEWS.monde.slice(), view: "monde", raf: 0, tm: 0, tok: 0, land: null };
+// Les continents (assets/monde.svg) ne sont téléchargés qu'une fois ; chaîne vide si le fichier manque (la carte reste alors cachée)
+// Un échec n'est pas gardé : le prochain affichage de l'accueil réessaie
+const mapLand = () => MAP.land || (MAP.land = fetch("assets/monde.svg").then((r) => r.ok ? r.text() : "").then((t) => (t.match(/ d="([^"]+)"/) || [])[1] || "").catch(() => "").then((d) => { if (!d) MAP.land = null; return d; }));
+// Étiquette au-dessus (ou sous) le point g ; suit le point quand la vue change
+function mapTip(g) {
+  const tip = $("#home-map .map-tip"), wrap = $("#home-map .map-wrap"); if (!tip || !wrap) return;
+  if (!g) { MAP.tipG = null; tip.hidden = true; return; }
+  MAP.tipG = g; tip.textContent = g.dataset.t; tip.hidden = false;
+  const b = wrap.getBoundingClientRect(), d = g.querySelector(".dv").getBoundingClientRect(), half = tip.offsetWidth / 2, below = d.top - b.top < 40;
+  tip.classList.toggle("below", below);
+  tip.style.left = Math.max(half + 6, Math.min(b.width - half - 6, d.left + d.width / 2 - b.left)) + "px";
+  tip.style.top = (below ? d.bottom - b.top + 10 : d.top - b.top - 10) + "px";
+}
+// Point le plus proche du pointeur dans un rayon de 14 px (les points voisins se chevauchent à l'échelle du monde)
+function mapNearest(e, clickable) {
+  let best = null, bd = 14;
+  $$(clickable ? "#home-map .dot[data-sk]" : "#home-map .dot").forEach((g) => { const r = g.querySelector(".dv").getBoundingClientRect(), d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)); if (d <= bd) { bd = d; best = g; } });
+  return best;
+}
+// Courbe cubic-bezier(.22, 1, .36, 1), sans rebond
+function mapEase(t) {
+  let a = 0, b = 1, s = t;
+  for (let k = 0; k < 20; k++) { s = (a + b) / 2; const x = 3 * (1 - s) * (1 - s) * s * .22 + 3 * (1 - s) * s * s * .36 + s * s * s; if (x < t) a = s; else b = s; }
+  return 3 * (1 - s) * (1 - s) * s + 3 * (1 - s) * s * s + s * s * s;
+}
+// Applique la vue courante ; les points gardent le même rayon à l'écran quel que soit le zoom
+function mapFit() {
+  const svg = $("#home-map .map-svg"); if (!svg) return;
+  const w = svg.getBoundingClientRect().width; if (w < 2) return;
+  const k = MAP.vb[2] / w;
+  svg.setAttribute("viewBox", MAP.vb.map((v) => +v.toFixed(3)).join(" "));
+  svg.querySelectorAll(".dot").forEach((g) => {
+    const on = g.classList.contains("on"), run = g.classList.contains("run"), ring = on || g.classList.contains("foc");
+    g.querySelector(".dh").setAttribute("r", (ring ? 12 : 0) * k);
+    const v = g.querySelector(".dv"); v.setAttribute("r", (on ? 6.5 : run ? 5 : 4) * k); v.setAttribute("stroke-width", 1.5 * k);
+  });
+  if (MAP.tipG && MAP.tipG.isConnected) mapTip(MAP.tipG);
+}
+function mapZoom(name) {
+  const to = MAP_VIEWS[name]; if (!to) return;
+  const from = MAP.vb.slice();
+  MAP.view = name; mapTip(null);
+  $$("#home-map .map-zoom button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === name));
+  cancelAnimationFrame(MAP.raf); clearTimeout(MAP.tm);
+  const end = () => { MAP.vb = to.slice(); mapFit(); };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return end();
+  const t0 = performance.now(), D = 700;
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / D), e = mapEase(t);
+    MAP.vb = from.map((v, i) => v + (to[i] - v) * e); mapFit();
+    if (t < 1) MAP.raf = requestAnimationFrame(step);
+  };
+  MAP.raf = requestAnimationFrame(step);
+  MAP.tm = setTimeout(() => { cancelAnimationFrame(MAP.raf); end(); }, D + 60); // onglet en arrière-plan : on arrive quand même
+}
+function renderMap(all) {
+  const box = $("#home-map"); if (!box) return;
+  const pts = (all || []).map((r, i) => ({ r, i, c: COORDS[r.location] })).filter((p) => p.c);
+  const tok = ++MAP.tok;
+  if (!pts.length) { box.innerHTML = ""; box.hidden = true; return; }
+  const last = RACES[RACES.length - 1], xy = (c) => [(c[1] + 180) / 360 * 1000, (80 - c[0]) / 140 * 420];
+  mapLand().then((land) => {
+    if (tok !== MAP.tok) return;
+    if (!land) { box.innerHTML = ""; box.hidden = true; return; }
+    cancelAnimationFrame(MAP.raf); clearTimeout(MAP.tm); MAP.vb = MAP_VIEWS[MAP.view].slice();
+    const dots = pts.map((p) => {
+      const [x, y] = xy(p.c), done = RACES.includes(p.r), t = `R${String((done ? RACES.indexOf(p.r) : p.i) + 1).padStart(2, "0")} · ${gpName(p.r)} · ${dateFr(p.r.date_start)}`;
+      return `<g class="dot ${done ? "run" : "soon"}${p.r === last ? " last" : ""}" data-t="${esc(t)}"${done ? ` data-sk="${p.r.session_key}" tabindex="0" role="button" aria-label="${esc(t)}"` : ""}><circle class="dh" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="0"/><circle class="dv" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="5"/></g>`;
+    }).join("");
+    const line = pts.map((p) => xy(p.c).map((v) => v.toFixed(1)).join(",")).join(" ");
+    box.hidden = false;
+    box.innerHTML = `<div class="map-wrap"><svg class="map-svg" viewBox="${MAP.vb.join(" ")}" role="group" aria-label="Carte des Grands Prix de la saison"><path class="map-land" d="${land}"/><polyline class="map-line" points="${line}"/>${dots}</svg>
+      <div class="map-tip" hidden></div>
+      <div class="map-zoom" role="group" aria-label="Zoom de la carte"><button type="button" data-v="monde" aria-pressed="${MAP.view === "monde"}">Monde</button><button type="button" data-v="europe" aria-pressed="${MAP.view === "europe"}">Europe</button></div></div>`;
+    const svg = box.querySelector(".map-svg");
+    const focused = () => svg.querySelector(".dot.foc");
+    // Souris : un seul gestionnaire, le point le plus proche du pointeur gagne (voisins serrés à l'échelle du monde)
+    // Survol : le point clicable voisin passe avant un GP à venir (qui reste visible s'il est seul à portée)
+    svg.addEventListener("pointermove", (e) => { const c = mapNearest(e, true), g = c || mapNearest(e); svg.style.cursor = c ? "pointer" : ""; mapTip(g || focused()); });
+    svg.addEventListener("pointerleave", () => { svg.style.cursor = ""; mapTip(focused()); });
+    svg.addEventListener("click", (e) => { const g = mapNearest(e, true); if (g) pickGP(g.dataset.sk); });
+    svg.querySelectorAll(".dot").forEach((g) => {
+      g.addEventListener("focus", () => { if (!g.matches(":focus-visible")) return; g.classList.add("foc"); mapFit(); mapTip(g); });
+      g.addEventListener("blur", () => { g.classList.remove("foc"); mapFit(); mapTip(null); });
+      g.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && g.dataset.sk) { e.preventDefault(); pickGP(g.dataset.sk); } });
+    });
+    box.querySelectorAll(".map-zoom button").forEach((b) => b.addEventListener("click", () => mapZoom(b.dataset.v)));
+    mapFit();
+    renderMapPick(NAV.pick);
+  });
+}
+// GP choisi : son point grossit et prend la couleur d'accent
+function renderMapPick(sk) {
+  $$("#home-map .dot").forEach((g) => { const on = !!g.dataset.sk && g.dataset.sk === String(sk); g.classList.toggle("on", on); if (on) g.setAttribute("aria-current", "true"); else g.removeAttribute("aria-current"); });
+  mapFit();
+}
+addEventListener("resize", mapFit);
 function showHome(on) {
   NAV.home = on; const el = $("#home");
   document.body.classList.toggle("at-home", on);
-  if (on) { renderHome(); el.hidden = false; requestAnimationFrame(() => el.classList.add("on")); el.scrollTop = 0; }
+  if (on) { renderHome(); el.hidden = false; requestAnimationFrame(() => el.classList.add("on")); el.scrollTop = 0; gardeIntro(); }
   else { el.classList.remove("on"); setTimeout(() => { if (!NAV.home) el.hidden = true; }, 320); NAV.homeWait.splice(0).forEach((r) => r()); }
 }
 
@@ -173,8 +361,11 @@ function chapPreview(id) {
   } catch (e) { return ""; }
   return "";
 }
+const CH_SEEN_SET = ["moments", "course", "duels", "pneus"]; // Explorer ne compte pas dans « n/4 chapitres vus »
+const CH_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>';
 function renderChapterCards() {
   const box = $("#mchaps"); if (!box || !drivers.length) return;
+  clearTimeout(NAV.settleT); Object.keys(NAV.slots).forEach(releaseChap); NAV.chap = null; // les sections reviennent à leur place avant de reconstruire les lignes
   const first = (id) => ($("#" + id)?.textContent || "").replace(/\s+/g, " ").trim().split(/(?<=\.)\s/)[0] || "";
   const duels = computeDuels().filter((d) => d.valid);
   const sw = (cols) => `<span class="mc-sw">${cols.slice(0, 4).map((c) => `<i style="background:${c}"></i>`).join("")}</span>`;
@@ -186,43 +377,63 @@ function renderChapterCards() {
     pneus: [(() => { const c = {}; finishers.forEach((d) => (c[d.pits.length] = (c[d.pits.length] || 0) + 1)); const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return top ? `Le plus courant : ${+top[0] === 0 ? "aucun arrêt" : plural(+top[0], "arrêt")} (${top[1]} pilote${top[1] > 1 ? "s" : ""}). Qui a choisi quels pneus, et quand.` : ""; })(), `<span class="mc-sw mc-tyres">${[...new Set(drivers.flatMap((d) => d.stints.map((st) => st[0])))].filter((c) => COMP[c] && c !== "?").map((c) => `<span><i style="background:${COMP[c].c}"></i>${COMP[c].name}</span>`).join("")}</span>`],
     explorer: ["Choisis jusqu'à 4 pilotes : temps au tour, écart en piste, régularité, et leur meilleur tour sur le circuit.", sw(finishers.slice(0, 2).map((d) => d.color))],
   };
-  box.innerHTML = `<div class="mc-title">Comprendre la course</div>` + CHAPTERS.map((c, i) => {
-    const h2 = $(`#${c.sec} h2`)?.textContent || c.k, [txt, prev] = info[c.id];
-    return `<button class="mc mc-${c.id}" data-ch="${c.id}"><span class="mc-txt"><span class="mc-k"><span class="mc-n">0${i + 1}</span>${c.k}</span><b>${esc(h2)}</b><small>${esc(txt)}</small></span>${prev}${chapPreview(c.id)}<span class="mc-go">Ouvrir<svg class="mc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></span></button>`;
+  box.innerHTML = `<div class="ch-head"><div class="mc-title">Comprendre la course</div><div class="ch-seen"><span id="ch-seen"></span><span class="ch-bars" aria-hidden="true">${"<i></i>".repeat(CH_SEEN_SET.length)}</span></div></div>` + CHAPTERS.map((c, i) => {
+    const h2 = $(`#${c.sec} h2`)?.textContent || c.k, [txt, prev] = info[c.id], nx = CHAPTERS[(i + 1) % CHAPTERS.length];
+    return `<div class="ch-row" data-ch="${c.id}"><h3 class="ch-h"><button type="button" class="ch-btn" id="chh-${c.id}" aria-expanded="false" aria-controls="chb-${c.id}"><span class="mc-txt"><span class="mc-k"><span class="mc-n">0${i + 1}</span>${c.k}</span><b>${esc(h2)}</b><small>${esc(txt)}</small></span>${prev}${chapPreview(c.id)}<span class="ch-chev" aria-hidden="true">${CH_CHEV}</span></button></h3>` +
+      `<div class="ch-body" id="chb-${c.id}" role="region" aria-labelledby="chh-${c.id}"><div class="ch-in"><div class="ch-foot">${c.id === "pneus" ? `<button type="button" class="ch-alt" data-alt="explorer">Comparer les pilotes de ton choix</button>` : ""}<button type="button" class="ch-next" data-next="${nx.id}"><span><small>Chapitre suivant</small><br><b>${nx.k}</b></span>${CH_CHEV}</button></div></div></div></div>`;
   }).join("");
-  $$("#mchaps .mc").forEach((b) => b.addEventListener("click", () => { const { g } = parseHash(); navGo(`#${g}/${b.dataset.ch}`); }));
+  $$("#mchaps .ch-btn").forEach((b) => b.addEventListener("click", () => { const { g } = parseHash(), id = b.closest(".ch-row").dataset.ch; navGo(NAV.chap === id ? "#" + g : `#${g}/${id}`); }));
+  $$("#mchaps .ch-next").forEach((b) => { b.addEventListener("click", () => { const { g } = parseHash(), nx = b.dataset.next; navGo(`#${g}/${nx}`, true); setTimeout(() => $("#chh-" + nx)?.focus({ preventScroll: true }), 0); }); try { wanderIO.observe(b); } catch {} });
+  $$("#mchaps .ch-alt").forEach((b) => b.addEventListener("click", () => { const { g } = parseHash(); navGo(`#${g}/${b.dataset.alt}`, true); }));
+  updateSeen();
+  const { g, c } = parseHash(); if (c && RACE && g === slugOf(RACE)) setTimeout(() => openChapter(c), 60); // adresse ouverte directement ou GP rechargé : le chapitre demandé se déplie
+}
+function updateSeen() {
+  const set = NAV.seen.get(+$("#gp").value) || new Set(), n = CH_SEEN_SET.filter((id) => set.has(id)).length;
+  const el = $("#ch-seen"); if (el) el.textContent = `${n}/${CH_SEEN_SET.length} chapitres vus`;
+  $$("#mchaps .ch-bars i").forEach((i, k) => i.classList.toggle("on", set.has(CH_SEEN_SET[k])));
 }
 function markNav(sec) { $$("nav.sections a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + sec)); }
+// Un chapitre se déplie sur place : sa section est déplacée dans le corps de sa ligne, la précédente se replie
 function openChapter(id) {
   const c = CHAPTERS.find((x) => x.id === id); if (!c) return closeChapter();
-  const ov = $("#mchap"), body = $("#mchap-body");
-  if (NAV.chap !== id) {
-    putBack();
-    const sec = $("#" + c.sec); if (!sec) return;
-    NAV.slot = document.createComment("chapitre"); sec.before(NAV.slot); body.appendChild(sec); NAV.chap = id;
-    sec.classList.add("in");
-    const i = CHAPTERS.indexOf(c), nx = CHAPTERS[(i + 1) % CHAPTERS.length];
-    $("#mchap-next").innerHTML = `<span><small>Chapitre suivant</small><b>${nx.k}</b></span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>`;
-    $("#mchap-next").onclick = () => { const { g } = parseHash(); navGo(`#${g}/${nx.id}`, true); };
-    $("#mchap-title").textContent = RACE ? `${gpName(RACE)} ${RACE.year}` : "";
-    $("#mchap-k").textContent = `${String(i + 1).padStart(2, "0")} · ${c.k}`;
-    ov.scrollTop = 0;
+  const row = $(`.ch-row[data-ch="${id}"]`), sec = $("#" + c.sec); if (!row || !sec) return; // lignes pas encore dessinées : renderChapterCards rouvrira le chapitre
+  if (NAV.chap && NAV.chap !== id) collapseChap(NAV.chap);
+  if (NAV.chap !== id || !row.classList.contains("open")) {
+    if (!NAV.slots[id]) { NAV.slots[id] = document.createComment("chapitre"); sec.before(NAV.slots[id]); }
+    $(".ch-in", row).insertBefore(sec, $(".ch-foot", row)); sec.classList.add("in");
+    row.classList.remove("settled"); row.classList.add("open"); $(".ch-btn", row).setAttribute("aria-expanded", "true");
+    NAV.chap = id;
+    const sk = +$("#gp").value; if (sk) { if (!NAV.seen.has(sk)) NAV.seen.set(sk, new Set()); NAV.seen.get(sk).add(id); updateSeen(); }
+    clearTimeout(NAV.settleT);
+    const fitCharts = () => Object.values(charts).forEach((ch) => { if (ch.el && row.contains(ch.el)) { if (ch.inst) ch.inst.resize(); else if (ch.el.offsetParent) draw(ch.el.id); } });
+    requestAnimationFrame(() => requestAnimationFrame(fitCharts)); // la largeur est connue dès que le corps est visible
+    NAV.settleT = setTimeout(() => {
+      fitCharts();
+      $$(".mswipe", row).forEach((w) => w._refit && w._refit()); placeIndicators(); placeCursor();
+      row.classList.add("settled");
+      if (Math.abs(row.getBoundingClientRect().top - 76) > 60) row.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    }, reduce ? 0 : 480);
   }
-  ov.hidden = false; document.body.classList.add("in-chap"); markNav(c.sec);
-  requestAnimationFrame(() => ov.classList.add("on"));
-  setTimeout(() => {
-    Object.values(charts).forEach((ch) => { if (ch.el && body.contains(ch.el)) { if (ch.inst) ch.inst.resize(); else if (ch.el.offsetParent) draw(ch.el.id); } });
-    $$(".mswipe", body).forEach((w) => w._refit && w._refit()); placeIndicators(); placeCursor();
-  }, 380);
+  markNav(c.sec);
+  requestAnimationFrame(() => row.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" }));
 }
-function putBack() { if (NAV.chap && NAV.slot) { const c = CHAPTERS.find((x) => x.id === NAV.chap), sec = $("#" + c.sec); NAV.slot.replaceWith(sec); } NAV.chap = null; NAV.slot = null; }
+function collapseChap(id) {
+  const row = $(`.ch-row[data-ch="${id}"]`); if (!row) return releaseChap(id);
+  row.classList.remove("open", "settled"); $(".ch-btn", row).setAttribute("aria-expanded", "false"); stopReplay();
+  setTimeout(() => { if (!row.classList.contains("open")) releaseChap(id); }, reduce ? 0 : 500);
+}
+// Remet la section à sa place d'origine (cachée) ; les graphiques se redessinent à la prochaine ouverture
+function releaseChap(id) {
+  const slot = NAV.slots[id], c = CHAPTERS.find((x) => x.id === id), sec = c && $("#" + c.sec);
+  if (slot && sec && slot.isConnected) slot.replaceWith(sec);
+  delete NAV.slots[id];
+}
 function closeChapter() {
-  const ov = $("#mchap"); if (!ov || ov.hidden) return;
-  ov.classList.remove("on"); document.body.classList.remove("in-chap"); markNav("gp-section");
-  setTimeout(() => { if (!ov.classList.contains("on")) { ov.hidden = true; putBack(); stopReplay(); placeIndicators(); } }, 360);
+  if (!NAV.chap) return;
+  clearTimeout(NAV.settleT); collapseChap(NAV.chap); NAV.chap = null; markNav("gp-section");
+  setTimeout(placeIndicators, reduce ? 0 : 500);
 }
-// Revenir au sommaire : on dépile l'historique si le chapitre a été ouvert depuis le site, sinon on remplace l'adresse
-function chapBack() { const { g } = parseHash(); if (NAV.pushed) { NAV.pushed = false; history.back(); } else navGo("#" + g, true); }
 
 /* --- Routeur --- */
 let navLoading = null;
@@ -241,15 +452,12 @@ async function navRoute() {
   showHome(false); NAV.fromGP = true;
   if ($("#gp").value !== String(r.session_key) || !RACE || RACE.session_key !== r.session_key) {
     $("#gp").value = r.session_key;
-    if (!(navLoading && navLoading.sk === r.session_key)) { navLoading = { sk: r.session_key, p: loadGP(r.session_key) }; navLoading.p.finally(() => { if (navLoading?.sk === r.session_key) navLoading = null; }); }
+    document.body.classList.add("gp-wait"); // la page de l'ancien GP ne se devine pas derrière l'accueil qui s'efface
+    if (!(navLoading && navLoading.sk === r.session_key)) { navLoading = { sk: r.session_key, p: loadGP(r.session_key) }; navLoading.p.finally(() => { if (navLoading?.sk === r.session_key) { navLoading = null; document.body.classList.remove("gp-wait"); } }); }
   }
   if (c) openChapter(c); else closeChapter();
 }
 addEventListener("popstate", navRoute);
-$("#mchap-back").addEventListener("click", chapBack);
-$("#mchap-x").addEventListener("click", chapBack);
-$("#mchap").addEventListener("click", (e) => { if (e.target === e.currentTarget) chapBack(); }); // clic à côté du panneau (ordinateur)
-addEventListener("keydown", (e) => { if (e.key === "Escape" && NAV.chap && !document.querySelector(".msheet.on, .overlay:not([hidden])")) chapBack(); });
 // Liens internes (menu du haut, raccourcis) : un chapitre s'ouvre, le reste défile jusqu'à la bonne partie
 document.addEventListener("click", (e) => {
   const a = e.target.closest('a[href^="#"]'); if (!a || a.closest("#home")) return;
@@ -262,14 +470,6 @@ document.addEventListener("click", (e) => {
   setTimeout(() => (id === "gp-section" ? scrollTo({ top: 0, behavior: "smooth" }) : el.scrollIntoView({ behavior: "smooth" })), NAV.chap ? 380 : 0);
 }, true);
 $$(".brand").forEach((b) => { b.style.cursor = "pointer"; b.addEventListener("click", () => navGo("")); });
-// Glisser depuis le bord gauche pour revenir (comme une app)
-(() => {
-  const ov = $("#mchap"); let sx = null, sy = 0;
-  ov.addEventListener("touchstart", (e) => { const t = e.touches[0]; if (t.clientX < 30) { sx = t.clientX; sy = t.clientY; } }, { passive: true });
-  ov.addEventListener("touchmove", (e) => { if (sx == null) return; const t = e.touches[0], dx = t.clientX - sx; if (dx > 0 && Math.abs(t.clientY - sy) < 70) ov.style.transform = `translateX(${dx}px)`; }, { passive: true });
-  ov.addEventListener("touchend", (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; ov.style.transform = ""; sx = null; if (dx > 90) $("#mchap-back").click(); });
-})();
-
 /* --- Typographie française : espace fine insécable avant ? ! : ; » et après « (le signe ne se retrouve jamais seul en début de ligne) --- */
 function frTypo(root) {
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement && !n.parentElement.closest("script, style, textarea, input, code") && /( [?!:;»]|« )/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
@@ -311,6 +511,19 @@ async function champButtons() {
 }
 const champSeen = () => { try { return localStorage.getItem("f1duel:champ") === "1"; } catch { return false; } };
 const champSet = (v) => { try { v ? localStorage.setItem("f1duel:champ", "1") : localStorage.removeItem("f1duel:champ"); } catch {} };
+// Totaux : courses + sprints ; on garde la dernière écurie et la dernière couleur connues de chaque pilote
+function champStandings(d) {
+  const D = new Map(), Tm = new Map();
+  const add = (pts) => pts.forEach(([code, name, team, color, p]) => {
+    const e = D.get(code) || { code, name, team, color, pts: 0, wins: 0 }; e.pts += p; e.team = team || e.team; e.color = color || e.color; D.set(code, e);
+    const t = Tm.get(team) || { team, color, pts: 0 }; t.pts += p; t.color = color || t.color; Tm.set(team, t);
+  });
+  d.races.forEach((r) => add(r.pts));
+  d.sprints.forEach((s) => add(s.pts || []));
+  d.races.forEach((r) => { const e = r.winner && D.get(r.winner.code); if (e) e.wins++; }); // départage à égalité de points
+  const drv = [...D.values()].sort((a, b) => b.pts - a.pts || b.wins - a.wins), tms = [...Tm.values()].filter((t) => t.team).sort((a, b) => b.pts - a.pts);
+  return { drv, tms };
+}
 async function renderChamp() {
   const d = await champData(+$("#year").value), body = $("#champ-body");
   const last = d.races.at(-1), nR = d.races.length;
@@ -325,18 +538,8 @@ async function renderChamp() {
     $("#champ-show").addEventListener("click", () => { champSet(true); renderChamp(); });
     return;
   }
-  // Totaux : courses + sprints ; on garde la dernière écurie et la dernière couleur connues de chaque pilote
-  const D = new Map(), Tm = new Map();
-  const add = (pts) => pts.forEach(([code, name, team, color, p]) => {
-    const e = D.get(code) || { code, name, team, color, pts: 0, wins: 0 }; e.pts += p; e.team = team || e.team; e.color = color || e.color; D.set(code, e);
-    const t = Tm.get(team) || { team, color, pts: 0 }; t.pts += p; t.color = color || t.color; Tm.set(team, t);
-  });
-  d.races.forEach((r) => add(r.pts));
-  d.sprints.forEach((s) => add(s.pts || []));
-  d.races.forEach((r) => { const e = r.winner && D.get(r.winner.code); if (e) e.wins++; }); // départage à égalité de points
-  const drv = [...D.values()].sort((a, b) => b.pts - a.pts || b.wins - a.wins), tms = [...Tm.values()].filter((t) => t.team).sort((a, b) => b.pts - a.pts);
-  const fmt = (x) => String(Math.round(x * 10) / 10).replace(".", ",");
-  const rows = (list, max, kind) => list.map((e, i) => `<div class="cr${i >= 10 && kind === "d" ? " more" : ""}"><span class="cr-p">P${i + 1}</span><span class="cr-n">${kind === "d" ? `<i style="background:${e.color}"></i>${esc(e.name)}` : esc(e.team)}</span><span class="cr-b"><span style="width:${(e.pts / max) * 100}%;background:${e.color}"></span></span><span class="cr-v">${fmt(e.pts)}</span></div>`).join("");
+  const { drv, tms } = champStandings(d);
+  const rows = (list, max, kind) => list.map((e, i) => `<div class="cr${i >= 10 && kind === "d" ? " more" : ""}"><span class="cr-p">P${i + 1}</span><span class="cr-n">${kind === "d" ? `<i style="background:${e.color}"></i>${esc(e.name)}` : esc(e.team)}</span><span class="cr-b"><span style="width:${(e.pts / max) * 100}%;background:${e.color}"></span></span><span class="cr-v">${fmtPts(e.pts)}</span></div>`).join("");
   const wins = d.races.map((r) => `<span class="cw" style="background:${r.winner?.color || "var(--track)"}" title="${esc(`${gpName(r)} · ${r.winner?.name || ""}`)}"></span>`).join("");
   body.innerHTML = `<div class="champ-grid">
     <div class="card champ-card"><div class="champ-h"><b>Pilotes</b><span>points</span></div>${rows(drv, drv[0]?.pts || 1, "d")}${drv.length > 10 ? `<button type="button" class="see-all" id="champ-more">Voir les ${drv.length - 10} autres pilotes</button>` : ""}</div>
