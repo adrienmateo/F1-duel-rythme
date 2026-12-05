@@ -2,6 +2,16 @@
 
 La plus récente en haut.
 
+## 2026-12-06 — Notes au visiteur : « À noter » aux couleurs du site, qui se colle sur l'écran
+
+**Contexte :** décision 3 de l'audit de la page d'un GP (`docs/audit-ux-page-gp.md`). Il faut guider le visiteur sans texte écrit à la main.
+**Options étudiées :** A post-it jaune penché ; B note « À noter » droite, aux couleurs du site.
+**Décision :** B pour l'allure, avec le geste du post-it : la note arrive quand son bloc entre à l'écran, penchée, puis se colle d'un petit « tac », se redresse, trace un trait fin vers la donnée (qui clignote une fois) ; un × la décolle et elle ne revient plus. Mouvement réduit si l'appareil le demande. Sur téléphone, elle se place entre deux blocs. Le texte est toujours écrit par le site à partir des données du GP, avec des règles fixes, jamais inventé ni rédigé à la main.
+**Raison :** le post-it attire l'œil, mais le style « À noter » est plus joli et lisible en clair comme en sombre ; le jaune est déjà la couleur du VSC.
+**Écarté :** post-it jaune (confusion avec le VSC, jure en sombre).
+**À préciser :** les règles qui choisissent les notes (lesquelles, combien, dans quel ordre).
+**Nouveau point ouvert (décision 5) :** les aperçus de graphiques des chapitres paraissent trop effacés, « ancien temps » : à rendre plus beaux (croquis A mini-graphique / B chiffre-clé).
+
 ## 2026-12-06 — Page du GP sans boîtes : haut « posé sur le fond », chapitres en sommaire
 
 **Contexte :** après la refonte, la page d'un GP restait une pile de huit boîtes blanches de même forme ; rien ne guidait l'œil après le titre (audit : `docs/conception/2026-12-06-audit-page-gp/`).

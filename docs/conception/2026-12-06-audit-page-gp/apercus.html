@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Croquis : aperçus des chapitres et notes animées</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,700;100,800;112,700;112,800;125,700;125,800&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<!-- Croquis grossier. ?v=A|B (aperçus), ?v=notes (étapes de la note animée), ?v=recap (récap des décisions), &t=dark -->
+<style>
+:root{--page:#F4F1F6;--surface:#FCFBFD;--surface-2:#F1EDF5;--ink:#1F1A2B;--ink-2:#5C5470;--muted:#857D98;--line:#E2DCEA;--accent:#5B3FC4;
+--display:"Archivo","Arial Narrow",sans-serif;--body:"IBM Plex Sans",sans-serif;--mono:"JetBrains Mono",monospace;
+--merc:#00D7B6;--mcl:#FF8000;--rb:#3671C6;--fer:#E8002D;--ast:#229971;--haas:#9C9FA2;--med:#FFD12E;--hard:#E4E4EA;--soft:#FF3B3B}
+html[data-t=dark]{--page:#100D1A;--surface:#181428;--surface-2:#1F1A33;--ink:#ECE8F7;--ink-2:#A79FC2;--muted:#8A82A6;--line:rgba(185,174,240,.14);--accent:#8B74F0;--hard:#cfcdd8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.5 var(--body);color:var(--ink);background:var(--page);
+ background-image:radial-gradient(60% 50% at 15% 10%,rgba(91,63,196,.16),transparent 70%),radial-gradient(50% 40% at 90% 20%,rgba(140,90,220,.14),transparent 70%);padding:40px 0 60px}
+html[data-t=dark] body{background-image:radial-gradient(60% 50% at 15% 8%,rgba(110,70,230,.35),transparent 70%)}
+.wrap{max-width:1168px;margin:0 auto;padding:0 32px}
+.kick{font:700 12px var(--display);font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.mono{font-family:var(--mono);font-size:12px;color:var(--muted)}
+h2{font:800 32px var(--display);font-stretch:125%;text-transform:uppercase;margin-bottom:14px}
+.fil{border-top:2px solid var(--ink)}
+.ch{display:grid;grid-template-columns:110px 1fr 380px 40px;gap:24px;align-items:center;padding:28px 0;border-bottom:1px solid var(--line)}
+.num{font:800 64px/1 var(--display);font-stretch:125%;color:transparent;-webkit-text-stroke:1.5px var(--muted)}
+.ch.seen .num{color:var(--accent);-webkit-text-stroke:0}
+.ch h3{font:800 30px/1.05 var(--display);font-stretch:112%;margin:4px 0 8px}
+.ch p.k{font:500 17px var(--body);color:var(--ink-2)} .ch p.k b{color:var(--ink)}
+.go{font-size:26px;color:var(--accent);font-weight:700}
+.badge{position:absolute;left:0;top:-30px;font:800 13px var(--display);font-stretch:125%;letter-spacing:.1em;background:var(--ink);color:var(--page);padding:4px 10px}
+/* ---- piste A : vrai mini-graphique ---- */
+.pa{position:relative;height:132px;border-radius:12px;padding:14px 16px;overflow:hidden;
+ background:linear-gradient(160deg,var(--surface),var(--surface-2));box-shadow:inset 0 0 0 1px var(--line),0 10px 30px rgba(60,30,140,.10)}
+html[data-t=dark] .pa{background:linear-gradient(160deg,#221c3b,#15112a);box-shadow:inset 0 0 0 1px rgba(185,174,240,.18),0 10px 30px rgba(0,0,0,.4)}
+.pa .cap{position:absolute;right:12px;bottom:8px;font:600 10px var(--mono);color:var(--muted)}
+.pill{display:inline-block;height:12px;border-radius:6px;position:relative}
+/* ---- piste B : chiffre-clé + petit graphique ---- */
+.pb{position:relative;height:132px;padding:14px 4px;display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center;border-left:3px solid var(--accent);padding-left:18px}
+.big{white-space:nowrap;font:800 46px/0.95 var(--display);font-stretch:112%;color:var(--ink)}
+.big small{font-size:20px;color:var(--muted)}
+.sub{font:600 12px var(--body);color:var(--ink-2);margin-top:6px}
+@media (max-width:600px){
+ body{padding:20px 0 40px}.wrap{padding:0 16px}
+ h2{font-size:24px}
+ .ch{grid-template-columns:52px 1fr 20px;gap:12px;padding:22px 0}
+ .num{font-size:36px}.ch h3{font-size:22px}.ch p.k{font-size:15px}
+ .ch .pv{grid-column:1/4}.go{grid-row:1;grid-column:3}
+ .pb{grid-template-columns:130px 1fr}.big{font-size:32px}
+}
+/* ---- notes : étapes ---- */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.step{position:relative;height:400px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.step .t{position:absolute;left:12px;top:10px;font:800 13px var(--display);font-stretch:125%;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.step .d{position:absolute;left:12px;right:12px;bottom:10px;font:500 13px/1.35 var(--body);color:var(--ink-2)}
+.fake{position:absolute;left:14px;right:14px;height:10px;border-radius:5px;background:var(--line)}
+.vn{position:absolute;background:var(--surface);color:var(--ink);border-left:3px solid var(--accent);box-shadow:0 8px 26px rgba(40,20,90,.16);padding:9px 12px;font:500 13px/1.4 var(--body);width:200px}
+.vn .kick{font-size:10px;margin-bottom:2px}
+.vn .x{position:absolute;top:4px;right:7px;font-size:12px;opacity:.5}
+@media (max-width:600px){.steps{grid-template-columns:1fr}.step{height:380px}}
+/* ---- récap ---- */
+.rc{width:390px;padding:22px 18px;margin:0 auto}
+.rc h1{font:800 26px/1 var(--display);font-stretch:125%;text-transform:uppercase;margin:6px 0 4px}
+.dc{margin-top:16px;padding:14px 14px 12px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.dc .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dc .n{font:800 15px var(--display);font-stretch:112%}
+.ok{font:800 11px var(--display);font-stretch:125%;letter-spacing:.08em;color:#fff;background:#1a9a55;padding:2px 8px;white-space:nowrap}
+.wait{font:800 11px var(--display);font-stretch:125%;letter-spacing:.08em;color:var(--ink);background:var(--med);padding:2px 8px;white-space:nowrap}
+.dc p{font:500 13.5px/1.4 var(--body);color:var(--ink-2);margin-top:6px}
+.dc p b{color:var(--ink)}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.duo figure{font:800 11px var(--display);font-stretch:125%;letter-spacing:.06em;color:var(--ink-2);margin-top:8px}.duo img{margin-top:4px}
+.dc img{width:100%;margin-top:10px;display:block;box-shadow:inset 0 0 0 1px var(--line)}
+</style></head>
+<body><main id="m"></main>
+<script>
+const q=new URLSearchParams(location.search), V=q.get('v')||'A';
+if(q.get('t')==='dark') document.documentElement.dataset.t='dark';
+const mob=innerWidth<=600;
+
+/* Données réelles Qatar 2026, déjà utilisées dans maquette.html */
+const CH=[['01','Les moments','Les moments qui ont fait la course','Le tournant : Antonelli prend la tête au tour 38 et ne la lâche plus.',true],
+ ['02','La course','Comment la course s’est jouée','<b>Antonelli</b>, parti P2, mène 22 tours sur 57.',false],
+ ['03','Les duels','Qui a dominé son coéquipier ?','<b>Alonso</b> devance Stroll de +1,385 s au tour.',false],
+ ['04','Stratégies','Quels pneus, et quand ?','Le plus courant : 2 arrêts (19 pilotes).',false]];
+
+const car=(x,y,c)=>`<g transform="translate(${x} ${y})"><rect x="-9" y="-3.5" width="18" height="7" rx="3.5" fill="${c}"/><rect x="6" y="-5" width="3" height="10" rx="1" fill="${c}"/><rect x="-9" y="-5" width="3" height="10" rx="1" fill="${c}"/></g>`;
+/* ---- A : vrais mini-graphiques ---- */
+const A=[
+ `<svg viewBox="0 0 340 100" style="width:100%;height:100%">
+   <rect x="0" y="40" width="320" height="20" rx="10" fill="#26222f"/>
+   <line x1="12" y1="50" x2="304" y2="50" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-dasharray="5 5"/>
+   <rect x="56" y="40" width="14" height="20" fill="url(#vsc)"/>
+   <defs><pattern id="vsc" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#FFD12E"/><rect x="3" width="3" height="6" fill="#b38f00"/></pattern>
+   <pattern id="chk" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fff"/><rect width="3" height="3" fill="#000"/><rect x="3" y="3" width="3" height="3" fill="#000"/></pattern></defs>
+   <circle cx="214" cy="50" r="13" fill="var(--merc)" stroke="var(--surface)" stroke-width="3"/><text x="214" y="55" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="13" fill="#06231d">1</text>
+   <rect x="310" y="36" width="28" height="28" rx="4" fill="url(#chk)"/>
+   <text x="63" y="26" text-anchor="middle" font-family="IBM Plex Sans" font-weight="700" font-size="12" fill="var(--ink)">VSC</text>
+   <text x="214" y="26" text-anchor="middle" font-family="IBM Plex Sans" font-weight="700" font-size="12" fill="var(--ink)">ANT en tête</text>
+   <text x="63" y="82" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="var(--muted)">T11</text>
+   <text x="214" y="82" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="var(--muted)">T38</text>
+   <text x="324" y="82" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="var(--muted)">T57</text></svg>`,
+ `<svg viewBox="0 0 340 100" style="width:100%;height:100%">
+   <defs><linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00D7B6" stop-opacity=".35"/><stop offset="1" stop-color="#00D7B6" stop-opacity="0"/></linearGradient></defs>
+   ${[20,50,80].map(y=>`<line x1="0" x2="300" y1="${y}" y2="${y}" stroke="var(--line)"/>`).join('')}
+   <path d="M0 50 C40 50 50 20 90 20 L160 20 C180 20 185 50 200 50 C215 50 220 20 240 20 L300 20 L300 100 L0 100Z" fill="url(#gm)"/>
+   <path d="M0 50 C40 50 50 20 90 20 L160 20 C180 20 185 50 200 50 C215 50 220 20 240 20 L300 20" stroke="#00D7B6" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+   <path d="M0 20 C40 20 50 50 90 50 L160 50 C180 50 185 20 200 20 C215 20 220 50 240 50 L300 50" stroke="#00D7B6" stroke-width="2.5" stroke-dasharray="6 4" fill="none" opacity=".75"/>
+   <path d="M0 80 C60 80 80 80 120 80 C140 80 150 64 170 70 C190 76 200 80 300 80" stroke="#FF8000" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+   ${car(300,20,'#00D7B6')}${car(300,50,'#00D7B6')}${car(300,80,'#FF8000')}
+   <text x="314" y="24" font-family="JetBrains Mono" font-weight="700" font-size="10" fill="var(--ink)">ANT</text>
+   <text x="314" y="54" font-family="JetBrains Mono" font-size="10" fill="var(--ink-2)">RUS</text>
+   <text x="314" y="84" font-family="JetBrains Mono" font-size="10" fill="var(--ink-2)">PIA</text></svg>`,
+ `<div style="display:grid;gap:12px;font:600 11px var(--mono);color:var(--ink-2);padding-top:4px">${[['ALO','STR','#229971',92,'+1,385 s'],['BEA','CAM','#9C9FA2',82,'+1,234 s'],['LEC','HAM','#E8002D',36,'+0,499 s']].map(r=>`<div style="display:grid;grid-template-columns:78px 1fr 62px;align-items:center;gap:8px"><span><b style="color:var(--ink)">${r[0]}</b> › ${r[1]}</span><span style="height:14px;border-radius:7px;background:linear-gradient(90deg,${r[2]}55,${r[2]});width:${r[3]}%;box-shadow:0 2px 8px ${r[2]}55"></span><span style="color:var(--ink)">${r[4]}</span></div>`).join('')}</div>`,
+ `<div style="display:grid;gap:7px;font:600 10px var(--mono);color:var(--ink-2)">${['ANT','RUS','PIA','VER','NOR'].map((d,i)=>{const T=[['M',2+i%2,'var(--med)'],['D',4-i%2,'var(--hard)'],[i==2||i==4?'M':'D',4,i==2||i==4?'var(--med)':'var(--hard)']];return `<div style="display:grid;grid-template-columns:30px 1fr;gap:6px;align-items:center"><span>${d}</span><span style="display:flex;gap:3px">${T.map(t=>`<i style="flex:${t[1]};height:13px;border-radius:7px;background:${t[2]};font:800 8px/13px var(--display);color:#1F1A2B;text-align:center;font-style:normal">${t[0]}</i>`).join('')}</span></div>`}).join('')}</div>`];
+/* ---- B : chiffre-clé + petit graphique ---- */
+const spark=(c)=>`<svg viewBox="0 0 160 60" style="width:100%;height:60px"><path d="M0 40 C30 40 40 15 70 15 L110 15 C120 15 125 40 135 40 C145 40 150 15 160 15" stroke="${c}" stroke-width="3" fill="none"/></svg>`;
+const B=[
+ ['T38','prise de tête d’Antonelli',`<svg viewBox="0 0 160 40" style="width:100%"><rect y="12" width="160" height="14" rx="7" fill="#26222f"/><circle cx="106" cy="19" r="9" fill="#00D7B6"/><rect x="28" y="12" width="8" height="14" fill="#FFD12E"/></svg>`],
+ ['22<small>/57</small>','tours en tête pour Antonelli',spark('#00D7B6')],
+ ['+1,385 s','Alonso devant Stroll, par tour',`<div style="display:grid;gap:6px">${[['#229971',92],['#9C9FA2',82],['#E8002D',36]].map(r=>`<span style="height:9px;border-radius:5px;background:${r[0]};width:${r[1]}%"></span>`).join('')}</div>`],
+ ['2 <small>arrêts</small>','pour 19 pilotes',`<div style="display:flex;gap:3px">${['var(--med)','var(--hard)','var(--hard)'].map((c,i)=>`<i style="flex:${[2,4,4][i]};height:12px;border-radius:6px;background:${c}"></i>`).join('')}</div>`]];
+
+const m=document.getElementById('m');
+if(V==='A'||V==='B'){
+ m.innerHTML=`<div class="wrap" style="position:relative;padding-top:20px"><div class="badge">Piste ${V} · ${V==='A'?'vrai mini-graphique':'chiffre-clé + petit graphique'}</div>
+ <h2>Comprendre la course</h2><div class="fil">${CH.map((c,i)=>`<div class="ch ${c[4]?'seen':''}"><div class="num">${c[0]}</div><div><div class="kick">${c[1]}${c[4]?' · lu ✓':''}</div><h3>${c[2]}</h3><p class="k">${c[3]}</p></div>
+ <div class="pv">${V==='A'?`<div class="pa">${A[i]}</div>`:`<div class="pb"><div><div class="big">${B[i][0]}</div><div class="sub">${B[i][1]}</div></div><div>${B[i][2]}</div></div>`}</div><div class="go">›</div></div>`).join('')}</div></div>`;
+}
+if(V==='notes'){
+ const base=`<div class="fake" style="top:60px;width:60%"></div><div class="fake" style="top:80px"></div><div class="fake" style="top:100px;width:80%"></div><div style="position:absolute;left:14px;right:14px;top:150px;height:14px;border-radius:7px;background:#26222f"></div><div style="position:absolute;left:62%;top:146px;width:22px;height:22px;border-radius:50%;background:var(--merc)"></div>`;
+ const n=(st,x)=>`<div class="vn" style="${st}"><div class="kick">À noter</div>Tour 38 : Antonelli passe Russell et ne lâchera plus la tête.${x?'<span class="x">×</span>':''}</div>`;
+ const S=[
+  ['1 · Arrive',`${base}${n('left:110px;top:30px;transform:rotate(-7deg) scale(1.12);opacity:.55;box-shadow:0 26px 40px rgba(40,20,90,.25)')}<div style="position:absolute;left:80px;top:40px;font-size:22px;color:var(--accent)">↙</div>`,'Quand le bloc arrive à l’écran, la note entre par le côté, penchée et un peu grande, comme tenue en l’air.'],
+  ['2 · Se colle',`${base}${n('left:70px;top:190px;transform:rotate(-1.5deg) scale(.97)')}<div style="position:absolute;left:66px;top:186px;width:210px;height:90px;border:2px solid var(--accent);opacity:.25"></div>`,'Elle se pose avec un petit « tac » : elle s’écrase à peine, son ombre se resserre, elle se redresse.'],
+  ['3 · Montre',`${base}${n('left:70px;top:190px',1)}<div style="position:absolute;left:calc(62% + 11px);top:168px;height:22px;border-left:1.5px solid var(--accent)"></div><div style="position:absolute;left:calc(62% - 3px);top:142px;width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 6px rgba(91,63,196,.25)"></div>`,'Un trait fin se dessine vers la donnée, qui clignote une fois. Le × apparaît.'],
+  ['4 · Se ferme',`${base}${n('left:110px;top:215px;transform:rotate(6deg);opacity:.35')}<div style="position:absolute;left:20px;top:285px;font:600 12px var(--mono);color:var(--muted)">× → ne revient plus</div>`,'Au toucher du ×, elle se décolle et s’en va. Elle ne revient plus (mémorisé dans le navigateur).']];
+ m.innerHTML=`<div class="wrap"><h2>Note « À noter » animée</h2><div class="steps">${S.map(s=>`<div class="step"><div class="t">${s[0]}</div>${s[1]}<div class="d">${s[2]}</div></div>`).join('')}</div>
+ <p class="mono" style="margin-top:14px">Texte écrit par le site d’après les données du GP, règles fixes. Sur téléphone : la note se glisse entre deux blocs. Mouvement réduit si le téléphone le demande.</p></div>`;
+}
+
+if(V==='recap'){
+ const I=n=>`<img src="img/recap/${n}.png">`, F=(l,n)=>`<figure>${l}${I(n)}</figure>`;
+ const D=[['1 · Haut de la page','ok','Choisi : A « posé sur le fond »','Plus de boîtes. Podium en lignes fines, tracé agrandi, frise sur toute la largeur.',I('d1-A-375-light')],
+  ['2 · Les chapitres','ok','Choisi : A « sommaire de magazine »','Filets fins, grand numéro qui se remplit, Explorer à part en fin de page.',I('d2-A-375-light')],
+  ['3 · Notes au visiteur','ok','Choisi : B « À noter », animée','Aux couleurs du site. Elle arrive et se colle sur l’écran, montre la donnée, se ferme (×) et ne revient plus. Texte écrit par le site d’après les données, règles fixes.',I('d3-anim-375-light')],
+  ['4 · Frise sur téléphone','wait','A verticale (conseillée) ou B horizontale + liste','',`<div class="duo">${F('A · VERTICALE','d3-A-375-light')}${F('B · HORIZONTALE','d3-B-375-light')}</div>`],
+  ['5 · Aperçus des chapitres','wait','A vrai mini-graphique (conseillée) ou B chiffre-clé','Les aperçus actuels font trop effacés, « ancien temps ».',`<div class="duo">${F('A · MINI-GRAPHIQUE','d5-A-375-light')}${F('B · CHIFFRE-CLÉ','d5-B-375-light')}</div>`]];
+ m.innerHTML=`<div class="rc"><div class="kick">Page d’un Grand Prix · 6 déc. 2026</div><h1>Les décisions</h1>
+ ${D.map(d=>`<div class="dc"><div class="h"><span class="n">${d[0]}</span><span class="${d[1]}">${d[1]==='ok'?'DÉCIDÉ':'À TRANCHER'}</span></div><p><b>${d[2]}</b>${d[3]?'<br>'+d[3]:''}</p>${d[4]}</div>`).join('')}</div>`;
+}
+</script></body></html>

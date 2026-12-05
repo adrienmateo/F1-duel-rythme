@@ -62,22 +62,19 @@ Entrée correspondante dans [`decisions.md`](decisions.md).
 
 ---
 
-## 4. Reste à trancher
+## 4. Décision 3 et points restants
 
-### Décision 3 · Des notes pour guider le visiteur
-Idée du propriétaire, née des post-it des maquettes. Principe : **notes dynamiques**, écrites automatiquement par le site à partir des données de chaque GP, avec des règles fixes comme les moments (jamais rédigées à la main). Deux ou trois par GP au plus ; chacune se ferme (×) et ne revient pas. Exemples tirés des vraies données de Qatar 2026 : « Parti 2e, Antonelli a mené 22 des 57 tours », « VSC tours 11 à 13 : s'arrêter à ce moment coûte moins de temps », « Tour 38 : Antonelli passe Russell et ne lâchera plus la tête ».
+### Décision 3 · Notes pour guider le visiteur → **piste B « À noter », animée** ✅
+Allure B (aux couleurs du site, filet indigo, trait fin vers la donnée) avec le geste du post-it, choisi le 6 décembre : la note **arrive quand son bloc entre à l'écran, penchée, puis se colle** d'un petit « tac », se redresse et trace son trait vers la donnée, qui clignote une fois. Le × la décolle ; elle ne revient plus. Mouvement réduit si l'appareil le demande. Téléphone : entre deux blocs.
+Texte **écrit par le site à partir des données du GP, avec des règles fixes**, jamais inventé ni rédigé à la main. Deux ou trois notes par GP au plus.
+Écartée : A post-it jaune (jaune = VSC sur la frise, jure en sombre).
+Reste à préciser : les règles qui choisissent les notes (lesquelles, combien, dans quel ordre).
 
-- **A · Post-it jaune penché** : chaleureux, remarqué tout de suite. Mais le jaune est déjà la couleur du VSC sur la frise (confusion) et jure avec le mode sombre.
-- **B · Note « À noter » aux couleurs du site** (recommandée) : droite, fond clair, filet indigo, trait fin vers la donnée. Lisible en clair et en sombre ; plus discrète.
-- Dans les deux cas, sur téléphone une note qui flotte cache des données : elle se glisserait **entre deux blocs**.
-
-| A · post-it | B · « À noter » |
+| Étapes de l'animation | Allure retenue |
 |---|---|
-| ![](conception/2026-12-06-audit-page-gp/img/d4-A-1440-light.png) | ![](conception/2026-12-06-audit-page-gp/img/d4-B-1440-light.png) |
+| ![](conception/2026-12-06-audit-page-gp/img/d3-anim-375-light.png) | ![](conception/2026-12-06-audit-page-gp/img/d4-B-1440-light.png) |
 
-Téléphone : `img/d4-A-375-light.png`, `img/d4-B-375-light.png` ; sombre : `img/d4-B-1440-dark.png`.
-
-À préciser aussi : les règles qui choisissent les notes (lesquelles, combien, dans quel ordre).
+Croquis : `apercus.html?v=notes`.
 
 ### Décision 4 · « La course en un coup d'œil » sur téléphone
 - **A · Frise verticale** (recommandée) : la course descend du départ au damier, chaque fait écrit à hauteur de son tour. Se lit en défilant, rien à toucher ; plus haute (~300 px).
@@ -86,6 +83,18 @@ Téléphone : `img/d4-A-375-light.png`, `img/d4-B-375-light.png` ; sombre : `img
 | A · verticale | B · horizontale + liste |
 |---|---|
 | ![](conception/2026-12-06-audit-page-gp/img/d3-A-375-light.png) | ![](conception/2026-12-06-audit-page-gp/img/d3-B-375-light.png) |
+
+### Décision 5 · Les aperçus de graphiques des chapitres (nouveau)
+Remarque du propriétaire : les aperçus à droite des chapitres paraissent trop effacés, « ancien temps ». Ils doivent donner envie, comme un avant-goût du graphique.
+- **A · Vrai mini-graphique** (recommandée) : le graphique du chapitre en petit, dans un cadre arrondi avec une légère ombre ; couleurs franches, dégradé sous la courbe, petites voitures en bout de ligne, gommes en pilules. Avant-goût fidèle du chapitre, mais plus chargé.
+- **B · Chiffre-clé + petit graphique** : un grand chiffre (« 22/57 », « +1,385 s ») avec un graphique minimal à côté. Très lisible d'un coup d'œil, mais on voit moins à quoi ressemblera le graphique, et le chiffre répète la phrase-clé.
+Données du croquis : vraies valeurs de Qatar 2026 (déjà utilisées), formes simplifiées.
+
+| A · mini-graphique | B · chiffre-clé |
+|---|---|
+| ![](conception/2026-12-06-audit-page-gp/img/d5-A-1440-light.png) | ![](conception/2026-12-06-audit-page-gp/img/d5-B-1440-light.png) |
+
+Téléphone : `img/d5-A-375-light.png`, `img/d5-B-375-light.png` ; sombre : `img/d5-A-375-dark.png`. Croquis : `apercus.html?v=A|B`.
 
 ### Plus tard
 - L'intérieur des chapitres (graphique plus haut, pilotes épinglés, etc. : tableau « Pour plus tard » de `conception/2026-11-14-refonte-ux.md`).
@@ -108,6 +117,6 @@ Couleurs des pilotes et des pneus, palette indigo, police, fond à halo, mode so
 Maquettes grossières faites à la main, avec les vraies données de Qatar 2026 mais tracé, aperçus et frise simplifiés (l'aperçu « Stratégies » est indicatif). Elles montrent la composition, pas la finition. Une première version de l'aperçu du chapitre 01 contenait deux faits inventés ; corrigée avec les vrais faits (un seul moment retenu pour Qatar : la prise de tête au tour 38).
 
 ## 8. Suite prévue
-1. Trancher les décisions 3 et 4.
-2. Coder 1A + 2A (+ 3 et 4) sur une branche, aperçu local (1440 / 1100 / 375, clair et sombre, console sans erreur) avant tout envoi.
+1. Trancher les décisions 4 et 5, et fixer les règles des notes.
+2. Coder 1A + 2A + 3B (+ 4 et 5) sur une branche, aperçu local (1440 / 1100 / 375, clair et sombre, console sans erreur) avant tout envoi.
 3. Intégration selon l'ordre déjà prévu : la refonte attend la fin du nouveau jeu avant reconstruction d'`index.html` et PR.
