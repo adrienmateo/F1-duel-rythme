@@ -2,6 +2,14 @@
 
 La plus récente en haut.
 
+## 2026-12-06 — Page du GP sans boîtes : haut « posé sur le fond », chapitres en sommaire
+
+**Contexte :** après la refonte, la page d'un GP restait une pile de huit boîtes blanches de même forme ; rien ne guidait l'œil après le titre (audit : `docs/conception/2026-12-06-audit-page-gp/`).
+**Options étudiées :** haut de page posé sur le fond ou réuni en un seul tableau ; chapitres en sommaire de magazine ou en grandes vignettes.
+**Décision :** haut posé sur le fond (podium en lignes fines comme à la télé, tracé agrandi, frise sur toute la largeur avec les faits écrits au-dessus) ; chapitres en sommaire (filets fins, grand numéro qui se remplit une fois lu, aperçus lisibles, dépliage sur place gardé) ; Explorer sort de la liste en bloc à part ; chapitre 01 annoncé par ses moments écrits (fin du doublon avec la frise).
+**Écarté :** un seul tableau (reste une boîte, tracé rapetissé) ; grandes vignettes (cartes identiques, et le chapitre s'ouvrirait en panneau).
+**À discuter :** notes de type « post-it » pour guider le visiteur ; la frise sur téléphone.
+
 ## 2026-12-01 — Mode sombre « nuit indigo », classement épuré, « La course en bref » retirée
 
 **Contexte :** le mode sombre gardait l'ancienne palette rouge ; le classement en barrettes coupées en biais paraissait inachevé ; le bloc « La course en bref » doublait d'autres informations.

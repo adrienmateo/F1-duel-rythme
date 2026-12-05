@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette page GP</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,700;100,800;112,700;112,800;125,700;125,800&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+:root{--page:#F4F1F6;--surface:#FCFBFD;--surface-2:#F1EDF5;--ink:#1F1A2B;--ink-2:#5C5470;--muted:#857D98;--line:#E2DCEA;--track:#ECE7F2;--accent:#5B3FC4;
+--display:"Archivo","Arial Narrow",sans-serif;--body:"IBM Plex Sans",sans-serif;--mono:"JetBrains Mono",monospace;
+--merc:#00D7B6;--mcl:#FF8000;--rb:#3671C6;--fer:#E8002D;--ast:#229971;--haas:#9C9FA2;--med:#FFD12E;--hard:#D6D6DC}
+html[data-t=dark]{--page:#100D1A;--surface:#181428;--surface-2:#1F1A33;--ink:#ECE8F7;--ink-2:#A79FC2;--muted:#8A82A6;--line:rgba(185,174,240,.14);--track:rgba(185,174,240,.08);--accent:#8B74F0;--hard:#8d8a99}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.5 var(--body);color:var(--ink);background:var(--page);
+ background-image:radial-gradient(60% 50% at 15% 10%,rgba(91,63,196,.16),transparent 70%),radial-gradient(50% 40% at 90% 20%,rgba(140,90,220,.14),transparent 70%)}
+html[data-t=dark] body{background-image:radial-gradient(60% 50% at 15% 8%,rgba(110,70,230,.35),transparent 70%),radial-gradient(50% 40% at 90% 30%,rgba(150,70,220,.22),transparent 70%)}
+.wrap{max-width:1168px;margin:0 auto;padding:0 32px}
+.top{height:58px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:22px;padding:0 136px;font:700 13px var(--display);font-stretch:112%}
+.top .logo{font-stretch:125%;letter-spacing:.06em;font-size:15px}
+.top .sel{border:1px solid var(--line);padding:6px 12px;min-width:240px;background:var(--surface)}
+.top .nav{display:flex;gap:18px;color:var(--ink-2)} .top .nav b{background:var(--ink);color:var(--page);padding:4px 8px}
+.kick{font:700 12px var(--display);font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+h1{font:800 64px/0.95 var(--display);font-stretch:125%;text-transform:uppercase;letter-spacing:-.01em;margin:10px 0 18px}
+.share{display:inline-block;font:700 13px var(--display);font-stretch:112%;background:var(--surface-2);padding:8px 14px}
+.mono{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.note{position:absolute;background:#FFE55C;color:#1F1A2B;font:600 13px/1.35 var(--body);padding:8px 10px;max-width:250px;box-shadow:2px 3px 0 rgba(0,0,0,.15);transform:rotate(-1.2deg);z-index:5}
+.note::before{content:"Note : ";font-weight:700}
+.rel{position:relative}
+/* bande de course */
+.band{position:relative;height:30px;background:#26222f;border-radius:15px;margin:0 30px 0 0}
+html[data-t=dark] .band{background:#2b2640}
+.band .dash{position:absolute;left:14px;right:40px;top:14px;border-top:2px dashed rgba(255,255,255,.35)}
+.band .vsc{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,var(--med) 0 4px,#b38f00 4px 8px)}
+.band .flag{position:absolute;right:-6px;top:-4px;width:38px;height:38px;background:conic-gradient(#000 25%,#fff 0 50%,#000 0 75%,#fff 0) 0 0/10px 10px;border-radius:4px}
+.band .pin{position:absolute;top:-3px;width:36px;height:36px;border-radius:50%;background:var(--merc);border:3px solid var(--page);font:700 14px/30px var(--display);text-align:center;color:#06231d}
+.laps{display:flex;justify-content:space-between;margin:8px 30px 0 0}
+/* podium sans boite */
+.row{display:grid;grid-template-columns:44px 6px 1fr auto auto;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row .p{font:800 20px var(--display);font-stretch:112%;color:var(--muted)} .row.p1 .p{color:var(--accent)}
+.row .n{font:700 19px var(--display);font-stretch:112%}
+.row .bar{height:24px}
+.row .g{font:600 16px var(--mono);font-size:15px}
+.up{color:#1a9a55;font-size:12px}.dn{color:#d1402c;font-size:12px}
+.tag{font:700 11px var(--display);font-stretch:125%;letter-spacing:.1em;color:var(--accent);border:1px solid var(--accent);border-radius:20px;padding:2px 10px;text-transform:uppercase}
+.more{font:600 13px var(--body);color:var(--ink-2);padding-top:12px}
+.lbl{font:700 12px var(--display);font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+.card{background:var(--surface);box-shadow:0 1px 2px rgba(30,20,60,.06),0 8px 30px rgba(30,20,60,.06)}
+html[data-t=dark] .card{box-shadow:none;border:1px solid var(--line)}
+/* chapitres actuels simplifiés */
+.chapcur{padding:22px 24px;margin-bottom:10px;display:grid;grid-template-columns:1fr 300px 30px;align-items:center}
+.chapcur h3{font:800 24px var(--display);font-stretch:125%;text-transform:uppercase}
+/* D2 A : fil éditorial */
+.fil{border-top:2px solid var(--ink)}
+.fil .ch{display:grid;grid-template-columns:110px 1fr 360px 40px;gap:24px;align-items:center;padding:30px 0;border-bottom:1px solid var(--line)}
+.fil .num{font:800 64px/1 var(--display);font-stretch:125%;color:transparent;-webkit-text-stroke:1.5px var(--muted)}
+.fil .ch.seen .num{color:var(--accent);-webkit-text-stroke:0}
+.fil h3{font:800 30px/1.05 var(--display);font-stretch:112%;margin:4px 0 8px}
+.fil p.k{font:500 17px var(--body);color:var(--ink-2)}
+.fil p.k b{color:var(--ink)}
+.prev{background:var(--surface-2);padding:12px 14px;height:110px;position:relative}
+.go{font-size:26px;color:var(--accent);font-weight:700}
+/* D2 B : vignettes */
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.tile{display:flex;flex-direction:column}
+.tile .pv{height:190px;background:var(--surface-2);padding:16px;position:relative}
+.tile .tx{padding:16px 18px 20px}
+.tile h3{font:800 21px/1.08 var(--display);font-stretch:112%;margin:6px 0 8px}
+.tile p{font:500 14px var(--body);color:var(--ink-2)}
+.wide{display:grid;grid-template-columns:1fr 420px;margin-top:16px}
+/* D1 B tableau */
+.board{display:grid;grid-template-columns:300px 1fr 1fr;gap:0}
+.board > div{padding:26px 28px}
+.board > div + div{border-left:1px solid var(--line)}
+.fact{display:grid;grid-template-columns:28px 46px 1fr;gap:8px;align-items:center;padding:7px 0;font-size:15px}
+.dot{width:22px;height:22px;border-radius:50%;background:var(--merc);font:700 12px/22px var(--display);text-align:center;color:#06231d}
+.sq{width:22px;height:22px;background:repeating-linear-gradient(45deg,var(--med) 0 4px,#b38f00 4px 8px)}
+.chk{width:22px;height:22px;background:conic-gradient(#000 25%,#fff 0 50%,#000 0 75%,#fff 0) 0 0/8px 8px}
+.foot{margin:60px 0 30px;font-size:13px;color:var(--muted)}
+.method{padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font:700 14px var(--display);font-stretch:112%;margin-top:40px}
+.track path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+/* mobile */
+@media (max-width:600px){
+ .wrap{padding:0 16px}
+ .top{padding:0 12px;gap:10px} .top .nav,.top .logo span{display:none} .top .sel{min-width:0;flex:1}
+ h1{font-size:34px;margin:8px 0 12px}
+ .note{max-width:200px;font-size:12px}
+ .fil .ch{grid-template-columns:52px 1fr 20px;gap:12px;padding:22px 0}
+ .fil .num{font-size:36px}
+ .fil h3{font-size:22px}
+ .fil p.k{font-size:15px}
+ .fil .prev{grid-column:2/3;height:auto}
+ .fil .go{grid-row:1;grid-column:3}
+ .tiles{grid-template-columns:1fr}
+ .tile .pv{height:140px}
+ .wide{grid-template-columns:1fr}
+ .board{grid-template-columns:1fr} .board>div+div{border-left:0;border-top:1px solid var(--line)}
+ .board > div{padding:18px}
+ .chapcur{grid-template-columns:1fr 30px;padding:18px} .chapcur .pz{display:none} .chapcur h3{font-size:20px}
+ .row{padding:10px 0;grid-template-columns:34px 5px 1fr auto auto;gap:9px}
+ .row .n{font-size:17px} .row .g{font-size:13px} .row .p{font-size:17px} .row .tag{display:none} .row.p1 .g{font-size:0} .row.p1 .g::after{content:'★ rythme';font-size:11px;color:var(--accent)}
+ .desk{display:none!important}
+}
+@media (min-width:601px){.mob{display:none!important}}
+</style></head>
+<body>
+<div class="top"><span class="logo">▰ <span>DUEL DE RYTHME</span></span><span class="sel">2026 · R22 &nbsp;<b>Qatar 2026</b></span><span class="nav"><b>Le GP</b><span>Les moments</span><span>La course</span><span>Les duels</span><span>Stratégies</span><span>Explorer</span></span></div>
+<main id="m"></main>
+
+<template id="trackSvg"><svg class="track" viewBox="0 0 200 200"><path d="M70 30 C90 10 120 40 140 25 C165 10 175 45 150 60 C130 72 155 85 175 95 C195 108 180 135 160 128 C140 120 130 140 120 165 C112 185 95 185 92 165 L60 70 C55 50 60 40 70 30Z" stroke="#2a2535" stroke-width="13"/><path d="M70 30 C90 10 120 40 140 25 C165 10 175 45 150 60 C130 72 155 85 175 95 C195 108 180 135 160 128 C140 120 130 140 120 165 C112 185 95 185 92 165 L60 70 C55 50 60 40 70 30Z" stroke="rgba(255,255,255,.35)" stroke-width="1.2" stroke-dasharray="4 5"/><rect x="66" y="80" width="7" height="14" rx="2" fill="#00D7B6" transform="rotate(-18 70 87)"/></svg></template>
+
+<script>
+const q=new URLSearchParams(location.search), D=q.get('d')||'1', P=q.get('p')||'A';
+if(q.get('t')==='dark') document.documentElement.dataset.t='dark';
+const mob=innerWidth<=600;
+const T=document.getElementById('trackSvg').innerHTML;
+const N0=(t,css)=>q.get('notes')==='0'?'':`<div class="note" style="${css}">${t}</div>`;
+const N=(t,css,h)=>(D==='3'||D==='4')?'':N0(t,css);const NH=(t,css)=>D==='1'?N0(t,css):'';
+const pod=(full)=>`
+ <div class="row p1"><span class="p">P1</span><span class="bar" style="background:var(--merc)"></span><span class="n">Antonelli <span class="up">▲1</span></span><span class="tag">Meilleur rythme</span><span class="g">Vainqueur</span></div>
+ <div class="row"><span class="p">P2</span><span class="bar" style="background:var(--merc)"></span><span class="n">Russell <span class="dn">▼1</span></span><span></span><span class="g">+31,476 s</span></div>
+ <div class="row"><span class="p">P3</span><span class="bar" style="background:var(--mcl)"></span><span class="n">Piastri <span class="up">▲1</span></span><span></span><span class="g">+33,017 s</span></div>
+ ${full?'<div class="more">Voir tout le classement (19 pilotes de plus) ⌄</div>':''}`;
+const band=(labels)=>`
+ <div style="position:relative;padding-top:${labels?54:0}px">
+  ${labels?`<div style="position:absolute;left:18%;top:0;font-size:14px"><b>VSC</b> <span class="mono">T11–13</span></div>
+  <div style="position:absolute;left:62%;top:0;font-size:14px;white-space:nowrap"><span class="mono">T38</span> <b>Antonelli</b> prend la tête</div>
+  <div style="position:absolute;right:0;top:0;font-size:14px;white-space:nowrap;text-align:right"><span class="mono">T57</span> <b>Antonelli</b> gagne</div>
+  <div style="position:absolute;left:calc(66% + 2px);top:24px;height:22px;border-left:1px solid var(--muted)"></div>
+  <div style="position:absolute;left:21%;top:24px;height:22px;border-left:1px solid var(--muted)"></div>`:''}
+  <div class="band"><div class="dash"></div><div class="vsc" style="left:18%;width:4%"></div><div class="pin" style="left:calc(66% - 16px)">1</div><div class="flag"></div></div>
+  <div class="laps mono"><span>T1</span><span>T10</span><span>T20</span><span>T30</span><span>T40</span><span>T57</span></div>
+ </div>`;
+const heroTxt=`<div class="kick">— Le GP en 30 secondes · 29 novembre 2026</div><h1>Antonelli<br>domine Russell</h1><span class="share">⤴ Partager ce GP</span>`;
+
+/* ---------- prévisualisations de chapitre ---------- */
+const pvMoments=`<div style="display:grid;gap:8px;font-size:14px"><div><span class="sq" style="display:inline-block;width:16px;height:16px;vertical-align:-3px"></span> <span class="mono">T11–13</span> VSC</div><div><span class="dot" style="display:inline-block;width:18px;height:18px;line-height:18px;font-size:11px">1</span> <span class="mono">T38</span> Antonelli prend la tête à Russell</div><div><span class="chk" style="display:inline-block;width:16px;height:16px;vertical-align:-3px"></span> <span class="mono">T57</span> Antonelli gagne</div></div>`;
+const pvCourse=`<svg viewBox="0 0 330 86" style="width:100%;height:100%"><path d="M0 14 H120 L130 40 L140 14 H230 L240 28 L250 14 H330" stroke="var(--merc)" stroke-width="3" fill="none"/><path d="M0 28 H120 L130 14 L140 28 H230 L240 14 L250 28 H330" stroke="var(--merc)" stroke-width="2" stroke-dasharray="5 3" fill="none"/><path d="M0 42 H125 L135 60 L150 42 H330" stroke="var(--mcl)" stroke-width="3" fill="none"/><path d="M0 56 H330 M0 66 H330 M0 76 H330" stroke="var(--line)" stroke-width="2"/><text x="300" y="11" font-size="10" font-family="JetBrains Mono" fill="var(--ink-2)">ANT</text><text x="300" y="39" font-size="10" font-family="JetBrains Mono" fill="var(--ink-2)">PIA</text></svg>`;
+const pvDuels=`<div style="display:grid;gap:9px;font:500 12px var(--mono);color:var(--ink-2)">${[['ALO','STR','var(--ast)',90,'+1,385 s'],['BEA','CAM','var(--haas)',82,'+1,234 s'],['LEC','HAM','var(--fer)',40,'+0,499 s']].map(r=>`<div style="display:grid;grid-template-columns:72px 1fr 64px;align-items:center;gap:8px"><span>${r[0]} › ${r[1]}</span><span style="height:10px;width:${r[3]}%;background:${r[2]}"></span><span>${r[4]}</span></div>`).join('')}</div>`;
+const pvPneus=`<div style="display:grid;gap:6px;font:500 11px var(--mono);color:var(--ink-2)">${['ANT','RUS','PIA','VER','NOR'].map((d,i)=>`<div style="display:grid;grid-template-columns:34px 1fr;gap:6px;align-items:center"><span>${d}</span><span style="display:flex;gap:2px;height:9px"><i style="flex:${2+i%2};background:var(--med)"></i><i style="flex:${4-i%2};background:var(--hard)"></i><i style="flex:4;background:${i==2||i==4?'var(--med)':'var(--hard)'}"></i></span></div>`).join('')}</div>`;
+const pvExp=`<div style="display:grid;gap:10px;font:500 11px var(--mono);color:var(--ink-2)">${['ANT','RUS'].map(d=>`<div style="display:grid;grid-template-columns:34px 1fr;gap:6px;align-items:center"><span>${d}</span><span style="display:flex;gap:2px;height:18px">${Array.from({length:40},(_,i)=>`<i style="flex:1;background:${i<2||i==19?'#bbb':(i*7+d.length)%9==0?'#f0a020':'#1f9a5a'}"></i>`).join('')}</span></div>`).join('')}</div>`;
+const CH=[
+ ['01','Les moments','Les moments qui ont fait la course','Le tournant : Antonelli prend la tête au tour 38 et ne la lâche plus.',pvMoments,true],
+ ['02','La course','Comment la course s’est jouée','<b>Antonelli</b>, parti P2, mène 22 tours sur 57.',pvCourse,false],
+ ['03','Les duels','Qui a dominé son coéquipier ?','<b>Alonso</b> devance Stroll de +1,385 s au tour.',pvDuels,false],
+ ['04','Stratégies','Quels pneus, et quand ?','Le plus courant : 2 arrêts (19 pilotes).',pvPneus,false]];
+
+function chaptersCurrent(){
+ return `<div class="wrap" style="margin-top:56px"><div style="display:flex;justify-content:space-between;margin-bottom:12px"><span class="lbl">Comprendre la course</span><span class="mono">0/4 chapitres vus</span></div>
+ ${[...CH,['05','Explorer','Compare les pilotes de ton choix','Jusqu’à 4 pilotes.',pvExp]].map(c=>`<div class="card chapcur"><div><div class="kick">${c[0]} ${c[1]}</div><h3>${c[2]}</h3><div style="color:var(--ink-2)">${c[3].replace(/<\/?b>/g,'')}</div></div><div class="pz" style="opacity:.5;transform:scale(.8)">${c[4]}</div><div class="go">›</div></div>`).join('')}
+ <div class="method">▸ Méthode de calcul</div><div class="foot">Données OpenF1 · projet personnel, non affilié à la Formule 1.</div></div>`;
+}
+function chaptersFil(){ const mt=D==='4'&&!mob?150:(mob?44:80);
+ return `<div class="wrap rel" style="margin-top:${mt}px">
+ ${N('Plus de boîtes : des lignes fines, comme un sommaire de magazine. Le numéro se remplit quand le chapitre est lu.', mob?'right:8px;top:-34px':'right:-10px;top:-50px')}
+ <div style="display:flex;justify-content:space-between;align-items:end;margin-bottom:14px"><h2 style="font:800 ${mob?24:32}px var(--display);font-stretch:125%;text-transform:uppercase">Comprendre la course</h2><span class="mono" style="display:flex;gap:6px;align-items:center">1/4 lus <i style="display:inline-block;width:22px;height:4px;background:var(--accent)"></i><i style="display:inline-block;width:22px;height:4px;background:var(--line)"></i><i style="display:inline-block;width:22px;height:4px;background:var(--line)"></i><i style="display:inline-block;width:22px;height:4px;background:var(--line)"></i></span></div>
+ <div class="fil">
+ ${CH.map(c=>`<div class="ch ${c[5]?'seen':''}"><div class="num">${c[0]}</div><div><div class="kick">${c[1]}${c[5]?' · lu ✓':''}</div><h3>${c[2]}</h3><p class="k">${c[3]}</p></div><div class="prev">${c[4]}</div><div class="go">›</div></div>`).join('')}
+ </div>
+ <div class="rel" style="margin-top:${mob?28:44}px;display:grid;grid-template-columns:${mob?'1fr':'1fr 1fr'};gap:${mob?18:40}px;align-items:center;padding:${mob?22:34}px;background:var(--surface);border:2px solid var(--accent)">
+  <div><div class="kick">À toi de jouer</div><h3 style="font:800 ${mob?24:32}px/1.05 var(--display);font-stretch:112%;margin:6px 0 10px">Compare les pilotes de ton choix</h3><p style="color:var(--ink-2)">Temps au tour, écart en piste, régularité, meilleur tour sur le circuit. Jusqu’à 4 pilotes.</p><div style="margin-top:16px;display:inline-block;background:var(--accent);color:#fff;font:700 14px var(--display);font-stretch:112%;padding:10px 18px">Ouvrir l’Explorer ›</div></div>
+  <div>${pvExp}</div>
+ </div>
+ ${N('Explorer sort de la liste : c’est l’outil, pas un chapitre. Un bloc à part, cadré en indigo, en fin de page.', mob?'left:4px;bottom:-30px':'right:-20px;bottom:-34px')}
+ <div class="method">▸ Méthode de calcul</div><div class="foot">Données OpenF1 · projet personnel, non affilié à la Formule 1.</div></div>`;
+}
+function chaptersTiles(){
+ return `<div class="wrap rel" style="margin-top:${mob?44:80}px">
+ ${N('Chaque chapitre devient une grande vignette avec un vrai aperçu lisible. Clic = le chapitre s’ouvre en grand panneau (comme aujourd’hui sur téléphone).', mob?'right:8px;top:-40px':'right:-10px;top:-56px')}
+ <div style="display:flex;justify-content:space-between;align-items:end;margin-bottom:16px"><h2 style="font:800 ${mob?24:32}px var(--display);font-stretch:125%;text-transform:uppercase">Comprendre la course</h2><span class="mono">1/4 lus</span></div>
+ <div class="tiles">${CH.map(c=>`<div class="tile card"><div class="pv">${c[4]}</div><div class="tx"><div class="kick">${c[0]} · ${c[1]}${c[5]?' ✓':''}</div><h3>${c[2]}</h3><p>${c[3]}</p></div></div>`).join('')}</div>
+ <div class="wide card"><div style="padding:24px 26px"><div class="kick">05 · Explorer</div><h3 style="font:800 26px var(--display);font-stretch:112%;margin:6px 0">Compare les pilotes de ton choix</h3><p style="color:var(--ink-2)">Temps au tour, écart en piste, régularité, meilleur tour. Jusqu’à 4 pilotes.</p></div><div style="background:var(--surface-2);padding:24px">${pvExp}</div></div>
+ <div class="method">▸ Méthode de calcul</div><div class="foot">Données OpenF1 · projet personnel, non affilié à la Formule 1.</div></div>`;
+}
+
+/* ---------- hauts de page ---------- */
+function heroCurrent(){ // repère : état actuel
+ return `<div class="wrap" style="padding-top:60px;display:grid;grid-template-columns:1fr 260px">${'<div>'+heroTxt+'</div>'}<div style="width:200px">${T}</div></div>
+ <div class="wrap" style="margin-top:20px;display:grid;grid-template-columns:${mob?'1fr':'1fr 1fr'};gap:18px"><div class="card" style="padding:14px 20px">${pod(true)}</div><div class="card" style="padding:20px 24px"><div class="kick" style="margin-bottom:16px">— La course en un coup d'œil</div>${band(false)}<div style="margin-top:14px"><div class="fact"><span class="dot">1</span><span class="mono">T38</span><span><b>Antonelli</b> prend la tête</span></div><div class="fact"><span class="sq"></span><span></span><span><b>VSC</b> T11–13</span></div><div class="fact"><span class="chk"></span><span class="mono">T57</span><span><b>Antonelli</b> gagne devant Russell</span></div></div></div></div>`;
+}
+function heroA(){
+ if(mob) return `<div class="wrap rel" style="padding-top:20px">
+  <div style="display:grid;grid-template-columns:1fr 92px;gap:8px;align-items:start"><div>${heroTxt.replace('Partager ce GP','Partager')}</div><div style="margin-top:30px">${T}</div></div>
+  ${NH('Tracé en petit à côté du titre : le podium remonte dans le 1er écran.','right:6px;top:198px')}
+  <div style="margin-top:22px">${pod(false)}</div>
+  <div class="more" style="margin-bottom:22px">Voir tout le classement ⌄</div>
+  ${FRISE_MOB()}
+ </div>`;
+ return `<div class="wrap rel" style="padding-top:64px">
+  <div style="display:grid;grid-template-columns:1fr 380px;gap:40px;align-items:center">
+   <div>${heroTxt}
+    <div style="margin-top:44px;max-width:560px">${pod(true)}</div></div>
+   <div class="rel" style="width:400px">${T}<div class="mono" style="text-align:right;margin-top:-10px">57 TOURS · LUSAIL · 5,4 KM</div></div>
+  </div>
+  ${NH('Aucune boîte : le podium est posé sur le fond comme la « tour » des résultats à la télé.','left:610px;top:470px')}
+  ${NH('Le tracé grandit et devient l’image du GP.','right:-30px;top:40px')}
+  <div class="rel" style="margin-top:56px">
+   <div class="lbl" style="margin-bottom:6px">La course en un coup d’œil</div>
+   ${band(true)}
+   ${NH('La frise traverse toute la largeur ; les faits sont écrits au-dessus, à leur tour.','right:0;top:118px')}
+  </div>
+ </div>`;
+}
+function heroB(){
+ return `<div class="wrap rel" style="padding-top:${mob?20:60}px">${heroTxt}
+  <div class="card rel" style="margin-top:${mob?20:30}px">
+   <div class="board">
+    <div style="display:flex;flex-direction:column;justify-content:center;${mob?'display:none':''}"><div style="width:230px">${T}</div><div class="mono" style="margin-top:4px">57 TOURS · LUSAIL</div></div>
+    <div><div class="lbl" style="margin-bottom:6px">Arrivée</div>${pod(true)}</div>
+    <div><div class="lbl" style="margin-bottom:22px">La course en un coup d’œil</div>${band(false)}<div style="margin-top:18px"><div class="fact"><span class="dot">1</span><span class="mono">T38</span><span><b>Antonelli</b> prend la tête</span></div><div class="fact"><span class="sq"></span><span class="mono">T11</span><span><b>VSC</b> jusqu’au T13</span></div><div class="fact"><span class="chk"></span><span class="mono">T57</span><span><b>Antonelli</b> gagne</span></div></div></div>
+   </div>
+  </div>
+  ${N(mob?'Un seul panneau au lieu de deux : tout le résumé dans le même cadre.':'Un seul « tableau d’affichage » au lieu de deux boîtes égales : tracé, arrivée et frise réunis.', mob?'right:6px;top:170px':'right:-20px;top:20px')}
+ </div>`;
+}
+
+/* ---------- notes pour le visiteur (écrites par le site d'après les données) ---------- */
+const VN=(txt,css,dir)=>{const st=P==='A'
+ ?`background:#FFE55C;color:#1F1A2B;transform:rotate(${dir||-1.5}deg);box-shadow:2px 3px 0 rgba(0,0,0,.15);padding:9px 12px`
+ :`background:var(--surface);color:var(--ink);border-left:3px solid var(--accent);box-shadow:0 6px 24px rgba(40,20,90,.12);padding:9px 12px`;
+ const head=P==='A'?'':`<div class="kick" style="font-size:10px;margin-bottom:2px">À noter</div>`;
+ return `<div style="position:absolute;${css};${st};font:500 13.5px/1.4 var(--body);max-width:${mob?190:250}px;z-index:4">${head}${txt}<span style="position:absolute;top:3px;right:6px;font-size:12px;opacity:.5">×</span></div>`;};
+const LINE=(css)=>P==='B'?`<div style="position:absolute;${css};border-top:1px solid var(--accent);z-index:3"></div>`:'';
+function FRISE_MOB(){
+ if(D!=='3'||P==='B') return band(false)+`<div style="margin-top:14px;font-size:14px;display:grid;gap:7px"><div style="display:flex;gap:8px;align-items:center"><span class="dot">1</span><span class="mono">T38</span><span><b>Antonelli</b> prend la tête</span></div><div style="display:flex;gap:8px;align-items:center"><span class="sq"></span><span class="mono">T11</span><span><b>VSC</b> jusqu’au T13</span></div><div style="display:flex;gap:8px;align-items:center"><span class="chk"></span><span class="mono">T57</span><span><b>Antonelli</b> gagne devant Russell</span></div></div>`;
+ const H=300, y=l=>Math.round((l-1)/56*H);
+ return `<div class="lbl" style="margin:6px 0 12px">La course, du départ à l’arrivée</div>
+ <div style="position:relative;height:${H+40}px">
+  <div style="position:absolute;left:44px;top:0;width:24px;height:${H}px;background:#26222f;border-radius:12px"></div>
+  <div style="position:absolute;left:55px;top:10px;height:${H-20}px;border-left:2px dashed rgba(255,255,255,.35)"></div>
+  <div style="position:absolute;left:44px;top:${y(11)}px;width:24px;height:${y(14)-y(11)}px;background:repeating-linear-gradient(45deg,var(--med) 0 4px,#b38f00 4px 8px)"></div>
+  <div class="dot" style="position:absolute;left:43px;top:${y(38)-13}px;width:26px;height:26px;line-height:26px;border:3px solid var(--page)">1</div>
+  <div style="position:absolute;left:41px;top:${H-6}px;width:30px;height:30px;background:conic-gradient(#000 25%,#fff 0 50%,#000 0 75%,#fff 0) 0 0/10px 10px;border-radius:4px"></div>
+  ${[1,10,20,30,40,50].map(l=>`<div class="mono" style="position:absolute;left:0;top:${y(l)-8}px">T${l}</div>`).join('')}
+  <div style="position:absolute;left:86px;right:0;top:${y(11)-4}px;font-size:14px"><b>VSC</b> <span class="mono">T11–13</span><br><span style="color:var(--ink-2)">voitures ralenties 3 tours</span></div>
+  <div style="position:absolute;left:86px;right:0;top:${y(38)-12}px;font-size:14px"><span class="mono">T38</span> <b>Antonelli</b> prend la tête à Russell</div>
+  <div style="position:absolute;left:86px;right:0;top:${H}px;font-size:14px"><span class="mono">T57</span> <b>Antonelli</b> gagne devant Russell</div>
+  <div style="position:absolute;left:70px;width:14px;top:${y(38)}px;border-top:1px solid var(--muted)"></div>
+  <div style="position:absolute;left:70px;width:14px;top:${y(12)}px;border-top:1px solid var(--muted)"></div>
+ </div>`;
+}
+function heroNotes(){
+ if(mob) return heroA().replace('<div style="margin-top:22px">',`<div style="margin-top:22px;position:relative">${VN('Parti 2<sup>e</sup>, Antonelli a mené 22 des 57 tours.','right:0;top:-28px',1.5)}`)
+   .replace('<div class="band">',`${VN('Tour 38 : il passe Russell et ne lâchera plus la tête.','right:0;top:-74px',-1)}<div class="band">`);
+ return `<div class="rel">${heroA()}
+  ${VN('Parti 2<sup>e</sup>, Antonelli a mené 22 des 57 tours.','left:calc(50% - 584px + 760px);top:430px',1.5)}${LINE('left:calc(50% - 584px + 660px);top:452px;width:100px')}
+  ${VN('VSC tours 11 à 13 : s’arrêter à ce moment coûte moins de temps.','left:calc(50% - 584px + 150px);top:800px',-1.2)}
+  ${VN('Tour 38 : Antonelli passe Russell et ne lâchera plus la tête.','left:calc(50% - 584px + 640px);top:800px',1)}
+ </div>`;
+}
+
+const m=document.getElementById('m');
+let hero, chap;
+if(D==='0'){hero=heroCurrent();chap=chaptersCurrent();}
+else if(D==='1'){hero=P==='A'?heroA():heroB();chap=chaptersCurrent();}
+else if(D==='3'){hero=heroA();chap=chaptersFil();}
+else if(D==='4'){hero=heroNotes();chap=chaptersFil();}
+else {hero=heroA();chap=P==='A'?chaptersFil():chaptersTiles();}
+m.innerHTML=hero+chap;
+</script>
+</body></html>
