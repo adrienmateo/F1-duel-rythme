@@ -399,7 +399,7 @@ async function arcOpen(cfg) {
     mat.side = THREE.DoubleSide; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
   }
   const sideOf = (i) => Math.sign(K[i]) || 1, hard = (i) => Math.abs(K[i]) > 0.012;
-  strip(-W / 2 - 3.5, W / 2 + 3.5, 0.0, new THREE.MeshLambertMaterial({ color: 0x5d6168 }));
+  const runoffMat = new THREE.MeshLambertMaterial({ color: 0x5d6168 }); strip(-W / 2 - 3.5, W / 2 + 3.5, 0.0, runoffMat).userData.runoff = true;
   const asphaltMat = strip(-W / 2, W / 2, 0.02, new THREE.MeshLambertMaterial({ map: asphalt }));
   strip(W / 2 - 0.55, W / 2 - 0.3, 0.04, new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
   strip(-W / 2 + 0.3, -W / 2 + 0.55, 0.04, new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
@@ -848,6 +848,18 @@ async function arcOpen(cfg) {
       fragmentShader: "uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ gl_FragColor = vec4(pow(texture2D(tDiffuse, vUv).rgb * 1.05, vec3(1.0 / 2.2)), 1.0); }" }));
   }
   const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
+  /* Textures photo (Poly Haven, CC0, assets/tex, 0,9 Mo en tout) : chargées après le démarrage, elles remplacent les textures dessinées en code
+     dès qu'elles arrivent (asphalte de circuit avec relief, herbe, gravier, béton des dégagements et du sol de ville). En cas d'échec, on garde les anciennes. */
+  { const loader = new THREE.TextureLoader(), aniso = renderer.capabilities.getMaxAnisotropy ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+    const load = (f, srgb, rx, ry) => new Promise((ok) => loader.load(`assets/tex/${f}.jpg`, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; ok(t); }, undefined, () => ok(null)));
+    // Remplace la texture « ancienne » partout où elle sert (matières déjà converties en physiques comprises)
+    const swap = (old, tex, extra = {}) => { if (!tex) return; scene.traverse((o) => { if (!o.isMesh) return; [].concat(o.material).forEach((m) => { if (m && m.map === old) { m.map = tex; Object.assign(m, extra); m.needsUpdate = true; } }); }); };
+    Promise.all([load("asphalt_track_diff", true, 3, 2), load("asphalt_track_nor_gl", false, 3, 2), load("sparse_grass_diff", true, grass.repeat.x * 4.5, grass.repeat.y * 4.5), load("gravel_floor_diff", true, 4, 1.5), load("concrete_floor_02_diff", true, 2, 1), load("concrete_floor_02_diff", true, pavement.repeat.x * 3, pavement.repeat.y * 3)])
+      .then(([asp, aspN, gr, gv, conc, pav]) => {
+        swap(asphalt, asp, aspN ? { normalMap: aspN, normalScale: new THREE.Vector2(0.6, 0.6), roughness: WET ? 0.35 : 0.85 } : {});
+        swap(grass, gr, { color: lin(0xa9dc86) }); swap(gravel, gv); swap(pavement, pav);   // herbe photo teintée vers le vert d'une pelouse de circuit
+        if (conc) scene.traverse((o) => { if (o.isMesh && o.userData.runoff && o.material && !o.material.map) { o.material.map = conc; o.material.needsUpdate = true; } });
+      }); }
   const fx = arcFx(THREE, scene, touch);
   // La « plaque » sombre qui suivait la voiture était son ombre portée par le soleil : la voiture ne projette plus d'ombre,
   // seule l'ombre de contact douce (dessous) la pose sur la piste. La zone d'ombre du décor est agrandie et décalée vers l'avant.
