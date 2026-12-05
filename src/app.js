@@ -1083,7 +1083,7 @@ async function playCircuit() {
   }
   const done = [false, false, false], SCALE = 0.07; let t0 = null;
   const frame = (now) => {
-    if (token !== circ.token) return;
+    if (token !== circ.token || !$("#sr0") || !$("#stot")) return; // page redessinée (autre GP) : on arrête
     if (t0 == null) t0 = reduce || !ok ? now - 1e6 : now;
     const t = (now - t0) / 1000 / SCALE;
     if (ok) D.forEach((x, k) => { const tt = Math.min(t, x.lap.t); const [px, py] = posOf(k, tt); cars[k].setAttribute("cx", px); cars[k].setAttribute("cy", py); tags[k].setAttribute("x", px); tags[k].setAttribute("y", py + (k ? 26 : -16)); });
@@ -1092,7 +1092,7 @@ async function playCircuit() {
       done[i] = true;
       const w = D[0].s[i] <= D[1].s[i] ? 0 : 1, g = Math.abs(D[0].s[i] - D[1].s[i]);
       if (secs[i]) { secs[i].setAttribute("stroke", D[w].col); secs[i].classList.add("won"); }
-      const r = $("#sr" + i); r.style.setProperty("--c", D[w].col); r.classList.add("done");
+      const r = $("#sr" + i); if (!r) return; r.style.setProperty("--c", D[w].col); r.classList.add("done");
       r.querySelector(".sv").innerHTML = `<b style="color:${D[w].col}">${D[w].d.code}</b> gagne +${fr(g)} s`;
     });
     const tot = D.map((x) => x.lap.t);

@@ -59,9 +59,11 @@ nav.sections a:focus-visible, .tabs button:focus-visible, .home-years button:foc
 
 /* ---------- En-tête du site ---------- */
 .logo { border-radius: 0; clip-path: var(--tv-par); width: 32px; }
-nav.sections a { border-radius: 0; clip-path: var(--tv-par); padding: 6px 12px;
-  font-family: var(--display); font-weight: 700; font-stretch: 112%; letter-spacing: .01em; font-size: 13px; }
+nav.sections a { border-radius: 0; clip-path: var(--tv-par); padding: 6px 9px;
+  font-family: var(--display); font-weight: 700; font-stretch: 100%; letter-spacing: .01em; font-size: 13px; }
 nav.sections .ind { border-radius: 0; clip-path: var(--tv-par); }
+nav.sections { flex: 1 0 auto; } /* le menu passe à la ligne plutôt que d'être coupé */
+@media (min-width: 641px) and (max-width: 1240px) { .top-in > .brand { font-size: 0; gap: 0; } } /* écrans moyens : logo seul, le menu garde sa place */
 .gp-pick { border-radius: 4px; }
 .gp-pick select { font-family: var(--display); font-weight: 700; font-stretch: 112%; }
 
