@@ -4961,7 +4961,14 @@ async function arcOpen(cfg) {
     if (fit && fit.err < 6) {
       const segs = []; cfg.osmTrack.race.forEach((w) => { for (let k = 2; k + 1 < w.length; k += 2) segs.push([fit.tf(w[k - 2], w[k - 1]), fit.tf(w[k], w[k + 1])]); });
       const snap = (x, z) => { let best = 225, bx = x, bz = z; for (const [a, b] of segs) { const vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / l2)), qx = a[0] + vx * t, qz = a[1] + vz * t, d = (qx - x) ** 2 + (qz - z) ** 2; if (d < best) { best = d; bx = qx; bz = qz; } } return [bx, bz]; };
-      let sn = dense.map((p) => snap(p.x, p.z));
+      // Recollage prudent : seulement si la rue est à moins de 6 m (mélange progressif entre 3 et 6 m), pour ne jamais être « aimanté » par une
+      // autre rue proche ; puis, partout où le tracé recollé tourne nettement plus sec que le vrai tracé GPS, on garde le GPS (±5 points)
+      let sn = dense.map((p) => { const q = snap(p.x, p.z), d = Math.hypot(q[0] - p.x, q[1] - p.z), w = d < 3 ? 1 : d > 6 ? 0 : 1 - (d - 3) / 3; return [p.x + (q[0] - p.x) * w, p.z + (q[1] - p.z) * w]; });
+      { const n = sn.length, hd = (A, i) => { const a = A[(i - 2 + n) % n], b = A[i], c = A[(i + 2) % n], h1 = Math.atan2(b[0] - a[0], b[1] - a[1]), h2 = Math.atan2(c[0] - b[0], c[1] - b[1]); let d = h2 - h1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d); };
+        const G0 = dense.map((p) => [p.x, p.z]), wG = new Float32Array(n);
+        for (let i = 0; i < n; i++) if (hd(sn, i) > hd(G0, i) + 0.3) for (let k = -8; k <= 8; k++) { const j = (i + k + n) % n; wG[j] = Math.max(wG[j], Math.min(1, (9 - Math.abs(k)) / 4)); }
+        let nb2 = 0; for (let i = 0; i < n; i++) if (wG[i] > 0) { nb2++; sn[i] = [sn[i][0] + (G0[i][0] - sn[i][0]) * wG[i], sn[i][1] + (G0[i][1] - sn[i][1]) * wG[i]]; }   // transition progressive vers le GPS
+        if (nb2) console.info(`${cfg.circuit} : ${nb2} points du recollage ramenés vers le vrai tracé (virage trop sec)`); }
       // Petit lissage (raccords entre tronçons OSM), sans arrondir les virages
       for (let pass = 0; pass < 2; pass++) { const c = sn.map((p) => p.slice()), n = c.length; sn = c.map((p, i) => [(c[(i - 1 + n) % n][0] + 2 * p[0] + c[(i + 1) % n][0]) / 4, (c[(i - 1 + n) % n][1] + 2 * p[1] + c[(i + 1) % n][1]) / 4]); }
       GPS = dense.map((p) => [p.x, p.z]); ctl = sn.filter((_, i) => i % 2 === 0).map(([x, z]) => new THREE.Vector3(x, 0, z)); OSMFIT = fit;
