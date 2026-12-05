@@ -65,6 +65,23 @@ html[data-t=dark] .pa{background:linear-gradient(160deg,#221c3b,#15112a);box-sha
 .dc p b{color:var(--ink)}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.duo figure{font:800 11px var(--display);font-stretch:125%;letter-spacing:.06em;color:var(--ink-2);margin-top:8px}.duo img{margin-top:4px}
 .dc img{width:100%;margin-top:10px;display:block;box-shadow:inset 0 0 0 1px var(--line)}
+.ch4{width:390px;margin:0 auto;padding:22px 16px}
+.ch4 h1{font:800 26px/1.05 var(--display);font-stretch:125%;text-transform:uppercase;margin:6px 0 8px}
+.ch4 .q{font:600 16px/1.4 var(--body);margin-bottom:6px}
+.opt{margin-top:18px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);padding:14px}
+.opt.rec{box-shadow:inset 0 0 0 3px var(--accent)}
+.opt .L{display:flex;align-items:center;gap:10px}
+.opt .L b{font:800 30px var(--display);font-stretch:112%;color:#fff;background:var(--ink);width:44px;height:44px;display:grid;place-items:center}
+.opt.rec .L b{background:var(--accent)}
+.opt .L span{font:800 18px/1.15 var(--display);font-stretch:112%}
+.opt .L em{display:block;font:800 11px var(--display);font-stretch:125%;letter-spacing:.08em;color:var(--accent);font-style:normal}
+.opt img{width:100%;display:block;margin:12px 0;box-shadow:inset 0 0 0 1px var(--line)}
+.opt ul{list-style:none;font:500 15px/1.45 var(--body)}
+.opt li{padding-left:22px;position:relative;margin-top:4px}
+.opt li::before{position:absolute;left:0;font-weight:800}
+.opt li.p::before{content:"+";color:#1a9a55}.opt li.m::before{content:"–";color:#d1402c}
+.ans{margin-top:18px;padding:14px;background:var(--ink);color:var(--page);font:700 16px/1.4 var(--body)}
+.ans b{color:var(--med)}
 </style></head>
 <body><main id="m"></main>
 <script>
@@ -142,5 +159,16 @@ if(V==='recap'){
   ['5 · Aperçus des chapitres','wait','A vrai mini-graphique (conseillée) ou B chiffre-clé','Les aperçus actuels font trop effacés, « ancien temps ».',`<div class="duo">${F('A · MINI-GRAPHIQUE','d5-A-375-light')}${F('B · CHIFFRE-CLÉ','d5-B-375-light')}</div>`]];
  m.innerHTML=`<div class="rc"><div class="kick">Page d’un Grand Prix · 6 déc. 2026</div><h1>Les décisions</h1>
  ${D.map(d=>`<div class="dc"><div class="h"><span class="n">${d[0]}</span><span class="${d[1]}">${d[1]==='ok'?'DÉCIDÉ':'À TRANCHER'}</span></div><p><b>${d[2]}</b>${d[3]?'<br>'+d[3]:''}</p>${d[4]}</div>`).join('')}</div>`;
+}
+
+if(V==='choix4'||V==='choix5'){
+ const C=V==='choix4'?{n:'4',t:'La frise sur téléphone',q:'Sur téléphone, comment montrer « La course en un coup d’œil » (les faits du GP, du départ à l’arrivée) ?',
+  A:['Frise verticale','d3-A-375-light',['La course descend du départ (en haut) au drapeau à damier (en bas).','Chaque fait est écrit juste à côté de son tour : on lit en faisant défiler.'],['Prend plus de place en hauteur (environ un demi-écran).']],
+  B:['Frise horizontale + liste','d3-B-375-light',['Compacte, proche de ce qui existe aujourd’hui.'],['Il faut relier chaque pastille numérotée à sa ligne en dessous.','Bande serrée quand il y a beaucoup de faits.']]}
+ :{n:'5',t:'Les aperçus des chapitres',q:'À droite de chaque chapitre (sous le texte sur téléphone), un petit aperçu donne un avant-goût du graphique. Tu le trouves trop effacé : lequel des deux styles ?',
+  A:['Vrai mini-graphique','d5-A-375-light-ch02',['Le graphique du chapitre en petit : couleurs franches, dégradé, petites voitures au bout des lignes.','On voit tout de suite à quoi ressemble le chapitre.'],['Plus chargé.']],
+  B:['Chiffre-clé','d5-B-375-light-ch02',['Un grand chiffre (ici « 22/57 » tours en tête) et un petit graphique simple.','Se lit en un coup d’œil.'],['Répète la phrase du chapitre ; on voit moins le graphique.']]};
+ const O=(k,o,rec)=>`<div class="opt ${rec?'rec':''}"><div class="L"><b>${k}</b><span>${rec?'<em>Ma recommandation</em>':''}${o[0]}</span></div><img src="img/${o[1].includes('-ch02')?'recap/':(V==='choix4'?'recap/':'')}${o[1]}.png"><ul>${o[2].map(x=>`<li class="p">${x}</li>`).join('')}${o[3].map(x=>`<li class="m">${x}</li>`).join('')}</ul></div>`;
+ m.innerHTML=`<div class="ch4"><div class="kick">Décision ${C.n} · à trancher</div><h1>${C.t}</h1><p class="q">${C.q}</p>${O('A',C.A,1)}${O('B',C.B,0)}<div class="ans">Ta réponse : <b>« ${C.n}A »</b> ou <b>« ${C.n}B »</b> (ou ce que tu veux changer).</div></div>`;
 }
 </script></body></html>
