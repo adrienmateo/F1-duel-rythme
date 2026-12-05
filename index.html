@@ -4991,6 +4991,21 @@ async function arcOpen(cfg) {
   const ELEV = Math.max(...H);
   const hS = (s) => { const f = (((s / DS) % N) + N) % N, i = Math.floor(f) % N, u = f - Math.floor(f); return H[i] + (H[(i + 1) % N] - H[i]) * u; };
   const grade = (i) => (H[(i + 1) % N] - H[(i - 1 + N) % N]) / (2 * DS);
+  // Mer (Monaco) : la vraie ligne de côte OSM, calée comme la piste. Un point est « en mer » s'il est du côté large du segment de côte le plus
+  // proche (côté opposé au circuit) ; le terrain y est creusé et une surface d'eau est posée à hauteur de la mer (un peu sous le point le plus bas de la piste).
+  let SEA = null, SEA_C = null; const SEA_Y = Math.min(...H) - 1.2;
+  if (MON && OSMFIT && Array.isArray(cfg.osm?.coast) && cfg.osm.coast.length) {
+    const u = cfg.osm.unit || 0.1, segs = [];
+    cfg.osm.coast.forEach((w) => { let pr = null; for (let k = 0; k + 1 < w.length; k += 2) { const p = OSMFIT.tf(w[k], w[k + 1]); if (pr) segs.push([pr, p]); pr = p; } });
+    const cx0 = P.reduce((s, p) => s + p.x, 0) / N, cz0 = P.reduce((s, p) => s + p.z, 0) / N;
+    // Centre de la surface d'eau : à 4,5 km au large de la côte moyenne (la surface fait 9 km de côté et ne déborde pas dans les terres)
+    if (segs.length) { let mx = 0, mz = 0; segs.forEach(([a]) => { mx += a[0] / segs.length; mz += a[1] / segs.length; }); const dx = mx - cx0, dz = mz - cz0, dl = Math.hypot(dx, dz) || 1; SEA_C = [mx + (dx / dl) * 4500, mz + (dz / dl) * 4500]; }
+    if (segs.length > 3) SEA = (x, z) => { let best = Infinity, bs = null, bq = null;
+      for (const sg of segs) { const [a, b] = sg, vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / l2)), qx = a[0] + vx * t, qz = a[1] + vz * t, d = (qx - x) ** 2 + (qz - z) ** 2; if (d < best) { best = d; bs = sg; bq = [qx, qz]; } }
+      if (!bs || best > 2500 * 2500) return false;
+      const [a, b] = bs; let nx = -(b[1] - a[1]), nz = b[0] - a[0]; if (nx * (bq[0] - cx0) + nz * (bq[1] - cz0) < 0) { nx = -nx; nz = -nz; }   // normale tournée vers le large
+      return (x - bq[0]) * nx + (z - bq[1]) * nz > 0; };
+  }
 
   /* Rendu */
   const canvas = root.querySelector(".arc-gl");
@@ -5024,6 +5039,7 @@ async function arcOpen(cfg) {
     let dmin = Infinity, hn = 0, hmin = Infinity; const x0 = Math.floor(x / 60), z0 = Math.floor(z / 60);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const p of SG.get(`${x0 + a},${z0 + b}`) || []) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < dmin) { dmin = d; hn = p[2]; } if (d < 45 && p[2] < hmin) hmin = p[2]; }
     if (dmin < 45) return hmin - 0.3;
+    if (SEA && dmin > 30 && SEA(x, z)) return SEA_Y - 6;   // fond de la mer, sous la surface d'eau
     let sw = 0, sh = 0; for (const p of FAR) { const w = 1 / ((p[0] - x) ** 2 + (p[1] - z) ** 2 + 400); sw += w; sh += w * p[2]; }
     const t = dmin === Infinity ? 1 : Math.min(1, (dmin - 45) / 150), far = sh / sw;
     const wave = (Math.sin(x * 0.004) + Math.sin(z * 0.0053 + 1.3) + Math.sin((x + z) * 0.0031 + 2)) * (5 + ELEV * 0.08) * (dmin === Infinity ? 1 : Math.max(0, Math.min(1, (dmin - 120) / 300)));
@@ -5079,6 +5095,10 @@ async function arcOpen(cfg) {
   const notPit = (i) => !inPit.has(i);
   const armco = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(64, 32, (c, w, h) => { c.fillStyle = "#c3c8d0"; c.fillRect(0, 0, w, h); c.fillStyle = "#9097a2"; c.fillRect(0, h * .2, w, 3); c.fillRect(0, h * .55, w, 3); c.fillStyle = "#5b616b"; c.fillRect(0, 0, 4, h); }) });
   wall(RO, 1.0, armco, { filter: notPit }); wall(LO, 1.0, armco);
+  // Barrières Tecpro (blocs bleus et blancs, bande rouge en haut) devant le rail, à l'extérieur des virages appuyés ; pas à Monaco (murs)
+  if (!MON) { const tecpro = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(64, 32, (c, w, h) => { c.fillStyle = "#1f4fa3"; c.fillRect(0, 0, w / 2, h); c.fillStyle = "#eef0f3"; c.fillRect(w / 2, 0, w / 2, h); c.fillStyle = "#c8102e"; c.fillRect(0, 0, w, h * 0.16); c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(w / 2 - 1, 0, 2, h); c.fillRect(w - 1, 0, 1, h); }) });
+    const outR = (i) => Math.abs(K[i]) > 0.008 && -sideOf(i) > 0, outL = (i) => Math.abs(K[i]) > 0.008 && -sideOf(i) < 0;
+    wall(RO.map((v) => v - 0.6), 1.25, tecpro, { filter: (i) => outR(i) && notPit(i), y0: -0.2, rep: 3 }); wall(LO.map((v) => v + 0.6), 1.25, tecpro, { filter: outL, y0: -0.2, rep: 3 }); }
   // Grillage de protection au-dessus des rails
   const fence = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, transparent: true, alphaTest: 0.35, map: canvasTex(64, 64, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = "rgba(205,210,220,.95)"; c.lineWidth = 2; for (let k = -w; k < w * 2; k += 16) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + h, h); c.stroke(); c.beginPath(); c.moveTo(k + h, 0); c.lineTo(k, h); c.stroke(); } c.fillStyle = "#6b717c"; c.fillRect(0, 0, 3, h); c.fillRect(0, 0, w, 3); }) });
   wall(RO, 4.2, fence, { y0: 1.0, rep: 2.5, filter: notPit, noShadow: true }); wall(LO, 4.2, fence, { y0: 1.0, rep: 2.5, noShadow: true });
@@ -5176,6 +5196,11 @@ async function arcOpen(cfg) {
     const win = canvasTex(64, 64, (c, w, h) => { c.fillStyle = "#ffffff"; c.fillRect(0, 0, w, h); c.fillStyle = "#3a414c"; c.fillRect(14, 16, 36, 30); c.fillStyle = "rgba(255,255,255,.8)"; c.fillRect(10, 46, 44, 4); c.fillStyle = "rgba(0,0,0,.08)"; c.fillRect(0, 58, w, 6); });
     // Teintes : façades pastel à Monaco ; béton, enduit clair et brique en Lombardie (Monza) ; tribunes en gris béton avec toit clair
     const pal = (MON ? ["#e8c99a", "#e3a989", "#f1e2c6", "#d9b26f", "#c97f63", "#efd9a8", "#e6e1d6", "#f0b9a0", "#cfc6b4", "#f4efe6"] : ["#d9d6cf", "#c9c5bc", "#e6e2da", "#b8b4ab", "#d8c3a5", "#c99a7a", "#ece8df"]).map(lc), roofs = ["#9b6a52", "#8f9399", "#b07a5a", "#c9c4ba"].map(lc), standC = lc("#9aa0a8"), standR = lc("#e9ecf1");
+    // Gradins : rangée de sièges sombre, marche claire, spectateurs en points de couleur
+    const seats = canvasTex(128, 64, (c, w, h) => { c.fillStyle = "#c9ccd2"; c.fillRect(0, 0, w, h); c.fillStyle = "#3b414c"; c.fillRect(0, 0, w, h * 0.62);
+      const cols = ["#c8102e", "#f2f2f2", "#1f4fa3", "#f2c200", "#2f8a7c", "#ff8000", "#14161b", "#9a5a2a"];
+      for (let i = 0; i < 70; i++) { c.fillStyle = cols[i % cols.length]; const x = Math.random() * (w - 4); c.fillRect(x, h * 0.12 + Math.random() * h * 0.3, 4, 7); } });
+    const white = lc("#ffffff"), sp = [], su = [], sc = [];
     const wp = [], wu = [], wc = [], rp = [], rcol = []; let nb = 0, seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const blist = o.bs ? o.bs.map((a) => [a[0], a[1], a.slice(2)]) : (o.b || []).map((a) => [a[0], 0, a.slice(1)]);
     for (const [h, isStand, ring] of blist) {
@@ -5184,21 +5209,26 @@ async function arcOpen(cfg) {
       if (Math.hypot(cx - OSM.pc[0], cz - OSM.pc[1]) > 1100) continue;
       let dmin = 1e9; for (const p of pts) dmin = Math.min(dmin, OSM.near(p[0], p[1])); if (dmin < W / 2 + 1.4) continue;   // empiète sur la piste (petit décalage de carte) : écarté
       const base = groundH(cx, cz) - 1.5, top = base + 1.5 + h, col = isStand ? standC : pal[Math.floor(rnd() * pal.length)], rf = isStand ? standR : roofs[Math.floor(rnd() * roofs.length)];
+      // Les tribunes reçoivent une texture de gradins avec du public (une rangée tous les 0,9 m) au lieu des fenêtres
+      const [P_, U_, C_, pu, pv] = isStand ? [sp, su, sc, 3, 0.9] : [wp, wu, wc, 3.6, 3.2], cc = isStand ? white : col;
       for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.3) continue;
-        wp.push(a[0], base, a[1], b[0], base, b[1], b[0], top, b[1], a[0], base, a[1], b[0], top, b[1], a[0], top, a[1]);
-        const uu = len / 3.6, vv = (top - base) / 3.2; wu.push(0, 0, uu, 0, uu, vv, 0, 0, uu, vv, 0, vv); for (let r = 0; r < 6; r++) wc.push(col.r, col.g, col.b); }
+        P_.push(a[0], base, a[1], b[0], base, b[1], b[0], top, b[1], a[0], base, a[1], b[0], top, b[1], a[0], top, a[1]);
+        const uu = len / pu, vv = (top - base) / pv; U_.push(0, 0, uu, 0, uu, vv, 0, 0, uu, vv, 0, vv); for (let r = 0; r < 6; r++) C_.push(cc.r, cc.g, cc.b); }
       THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []).forEach((t) => t.forEach((ix) => { rp.push(pts[ix][0], top, pts[ix][1]); rcol.push(rf.r, rf.g, rf.b); }));
       nb++; }
     const mk = (pos, colr, uvs, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(colr, 3)); if (uvs) g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
-    if (nb) { mk(wp, wc, wu, new THREE.MeshStandardMaterial({ map: win, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); mk(rp, rcol, null, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })); }
+    if (nb) { if (wp.length) mk(wp, wc, wu, new THREE.MeshStandardMaterial({ map: win, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); mk(rp, rcol, null, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+      if (sp.length) mk(sp, sc, su, new THREE.MeshStandardMaterial({ map: seats, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })); }
     // Eau (port Hercule, bassins) et parcs, posés à plat juste au-dessus du sol
     const flat = (pts, y, mat) => { const tri = THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []), pos = []; tri.forEach((t) => t.forEach((ix) => pos.push(pts[ix][0], y, pts[ix][1])));
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); };
     const waterM = new THREE.MeshStandardMaterial({ color: lc("#1f5f7c"), roughness: 0.12, metalness: 0.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
     // Une zone qui contient un morceau de piste (le parc de Monza englobe tout le circuit) n'est pas posée : elle recouvrirait l'asphalte
     const hasTrack = (pts) => { for (let i = 0; i < N; i += 15) { const x = P[i].x, z = P[i].z; let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } if (ins) return true; } return false; };
-    (o.water || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3 && !hasTrack(pts)) flat(pts, Math.min(...pts.map((p) => groundH(p[0], p[1]))) + 0.15, waterM); });
+    (o.water || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3 && !hasTrack(pts)) flat(pts, Math.max(SEA_Y + 0.05, Math.min(...pts.map((p) => groundH(p[0], p[1]))) + 0.15), waterM); });
+    // La mer : surface d'eau côté large, à hauteur de la mer ; visible là où le terrain a été creusé
+    if (SEA && SEA_C) { const g = new THREE.PlaneGeometry(9000, 9000); g.rotateX(-Math.PI / 2); const sea = new THREE.Mesh(g, waterM); sea.position.set(SEA_C[0], SEA_Y, SEA_C[1]); sea.receiveShadow = true; scene.add(sea); console.info("Monaco : mer posée le long de la vraie côte"); }
     const parkM = new THREE.MeshStandardMaterial({ color: lc("#5e8f45"), roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }), parkPolys = [];
     (o.park || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3 && !hasTrack(pts)) { let y = 0; pts.forEach((p) => (y += groundH(p[0], p[1]) / pts.length)); flat(pts, y + 0.08, parkM); parkPolys.push(pts); } });
     // Arbres dans les parcs (pins parasols et feuillus en boule)
