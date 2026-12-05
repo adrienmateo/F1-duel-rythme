@@ -115,13 +115,14 @@ nav.sections .ind { border-radius: 0; clip-path: var(--tv-par); }
 
 /* ---------- Classement : lignes droites, filets fins, liseré d'écurie à gauche ---------- */
 .tower { display: grid; gap: 0; }
-.tower-row { border-radius: 0; padding: 10px 14px 10px 4px; gap: 12px; background: transparent; border: 0; border-bottom: 1px solid var(--line); }
+.tower-row { border-radius: 0; padding: calc(10px + var(--tg, 0px) / 2) 14px calc(10px + var(--tg, 0px) / 2) 4px; gap: 12px; background: transparent; border: 0; border-bottom: 1px solid var(--line); }
 .tower-row:hover { background: var(--track); transform: none; }
 .tower-row.p1 { background: var(--purple-soft); }
 .tower-row .pos { width: 40px; flex: none; text-align: center; font: 800 var(--tv-num)/1 var(--display); font-stretch: 100%; color: var(--ink-2); }
 .tower-row.p1 .pos { color: var(--accent); }
 .tower-row .bar { width: 4px; height: 24px; border-radius: 0; }
 .tower-row .val { text-align: right; margin-left: auto; }
+.tower-row.compact { padding-block: calc(6px + var(--tg, 0px) / 2); }
 .tower-row .name { font-family: var(--display); font-weight: 700; font-stretch: 112%; font-size: 15px; letter-spacing: .005em; }
 .tower-row .val { font: 700 15px var(--display); font-stretch: 100%; font-variant-numeric: tabular-nums; }
 .tower-row .tag { font-family: var(--display); font-weight: 700; font-stretch: 125%; letter-spacing: .1em; text-transform: uppercase; }

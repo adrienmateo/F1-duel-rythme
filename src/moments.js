@@ -181,5 +181,7 @@ function renderFrise() {
     pinEls.forEach((el, i) => { el.style.left = p[i] + "px"; });
   };
   layoutPins();
-  if (window.ResizeObserver) new ResizeObserver(layoutPins).observe(road); else addEventListener("resize", layoutPins);
+  renderFrise.relayout = layoutPins;
+  if (window.ResizeObserver) new ResizeObserver(layoutPins).observe(road);
+  else if (!renderFrise.bound) { renderFrise.bound = true; addEventListener("resize", () => renderFrise.relayout()); }
 }

@@ -414,10 +414,10 @@ function fitTower() {
   more.style.transition = "none"; more.style.maxHeight = "0px"; void more.offsetHeight; // hauteur naturelle de la carte voisine
   t.style.setProperty("--tg", "0px");
   const side = t.parentElement.getBoundingClientRect().width > t.getBoundingClientRect().width * 1.5; // deux colonnes
-  const rowH = rows[0] ? rows[0].offsetHeight + 2 : 34;
+  const rowH = rows[0] ? rows[0].offsetHeight : 34;
   let n;
   if (side) {
-    const podium = [...t.querySelectorAll(":scope > .tower-row")].reduce((s, r) => s + r.offsetHeight + 2, 0);
+    const podium = [...t.querySelectorAll(":scope > .tower-row")].reduce((s, r) => s + r.offsetHeight, 0);
     const pad = parseFloat(getComputedStyle(t).paddingTop) + parseFloat(getComputedStyle(t).paddingBottom);
     const free = $("#log").offsetHeight - pad - podium - btn.offsetHeight - 8;
     n = Math.max(0, Math.floor(free / rowH));
@@ -426,7 +426,7 @@ function fitTower() {
   // L'espace restant (moins d'une ligne) est réparti entre les lignes : pas de trou en bas de la carte
   t.style.setProperty("--tg", "0px");
   if (side && n < rows.length) {
-    const podium = [...t.querySelectorAll(":scope > .tower-row")].reduce((s, r) => s + r.offsetHeight + 2, 0);
+    const podium = [...t.querySelectorAll(":scope > .tower-row")].reduce((s, r) => s + r.offsetHeight, 0);
     const pad = parseFloat(getComputedStyle(t).paddingTop) + parseFloat(getComputedStyle(t).paddingBottom);
     const left = $("#log").offsetHeight - pad - podium - btn.offsetHeight - 8 - n * rowH;
     t.style.setProperty("--tg", Math.max(0, Math.min(14, left / (n + 3))) + "px");

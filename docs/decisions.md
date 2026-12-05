@@ -2,6 +2,21 @@
 
 La plus récente en haut.
 
+## 2026-12-01 — Mode sombre « nuit indigo », classement épuré, « La course en bref » retirée
+
+**Contexte :** le mode sombre gardait l'ancienne palette rouge ; le classement en barrettes coupées en biais paraissait inachevé ; le bloc « La course en bref » doublait d'autres informations.
+**Options étudiées :** sombre « nuit indigo » (fond violet très sombre, halo marqué) ou « ardoise indigo » (fond gris-bleu, halo discret).
+**Décision :** nuit indigo ; classement à bords droits avec séparateurs fins ; bloc « La course en bref » supprimé ; pastilles de la frise côte à côte quand elles tombent au même tour.
+**Écarté :** ardoise indigo (identité moins marquée).
+
+## 2026-11-15 — Habillage « télé » calme, palette indigo, fond à halo
+
+**Contexte :** après la refonte de l'expérience, le site devait gagner en caractère sans perdre en lisibilité.
+**Options étudiées :** couleurs actuelles seules ; habillage télé aux couleurs actuelles ; habillage télé en indigo ; fond uni, fond à halo, fond à trame de points.
+**Décision :** habillage télé calme (police étroite et grasse pour les titres et les intitulés, titre du GP à 52 px, coupes en biais et filets discrets, classement en barrettes), palette indigo, fond à halo indigo.
+**Raison :** plus d'identité sportive tout en restant lisible ; le halo garde l'ambiance de l'ancien site.
+**Écarté :** police plus grande (titre à 80 px, jugée trop lourde) ; trame de points (trop discrète au goût du propriétaire).
+
 ## 2026-11-14 — Remplaçant sans écurie dans les données
 
 **Contexte :** au Mexique 2026, le remplaçant de Haas (Hirakawa) arrive sans écurie ni couleur ; il s'affichait en gris et Bearman n'avait pas de duel.
