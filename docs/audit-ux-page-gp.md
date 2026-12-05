@@ -62,7 +62,7 @@ Entrée correspondante dans [`decisions.md`](decisions.md).
 
 ---
 
-## 4. Décision 3 et points restants
+## 4. Décisions 3, 4 et 5 (6 décembre)
 
 ### Décision 3 · Notes pour guider le visiteur → **piste B « À noter », animée** ✅
 Allure B (aux couleurs du site, filet indigo, trait fin vers la donnée) avec le geste du post-it, choisi le 6 décembre : la note **arrive quand son bloc entre à l'écran, penchée, puis se colle** d'un petit « tac », se redresse et trace son trait vers la donnée, qui clignote une fois. Le × la décolle ; elle ne revient plus. Mouvement réduit si l'appareil le demande. Téléphone : entre deux blocs.
@@ -76,8 +76,8 @@ Reste à préciser : les règles qui choisissent les notes (lesquelles, combien,
 
 Croquis : `apercus.html?v=notes`.
 
-### Décision 4 · « La course en un coup d'œil » sur téléphone
-- **A · Frise verticale** (recommandée) : la course descend du départ au damier, chaque fait écrit à hauteur de son tour. Se lit en défilant, rien à toucher ; plus haute (~300 px).
+### Décision 4 · « La course en un coup d'œil » sur téléphone → **piste C « verticale compacte »** ✅
+- **A · Frise verticale au tour près** : la course descend du départ au damier, chaque fait écrit à hauteur de son tour. Se lit en défilant, rien à toucher ; plus haute (~300 px).
 - **B · Frise horizontale + liste dessous** : compacte, proche de l'actuel ; il faut relier pastille et ligne, bande serrée avec beaucoup de faits.
 
 | A · verticale | B · horizontale + liste |
@@ -85,7 +85,7 @@ Croquis : `apercus.html?v=notes`.
 | ![](conception/2026-12-06-audit-page-gp/img/d3-A-375-light.png) | ![](conception/2026-12-06-audit-page-gp/img/d3-B-375-light.png) |
 
 Question du propriétaire (6 décembre) : la frise verticale « au tour près » ne risque-t-elle pas d'alourdir une page déjà très verticale ? Oui, elle prend ~340 px. Nouvelle piste :
-- **C · Verticale compacte** (désormais recommandée) : une ligne par fait (départ, neutralisations, faits, arrivée), sans vide, ~200 px pour 4 lignes, autant que B. Rien à relier ; on perd la durée entre deux faits, le numéro du tour situe.
+- **C · Verticale compacte** (retenue le 6 décembre) : une ligne par fait (départ, neutralisations, faits, arrivée), sans vide, ~200 px pour 4 lignes, autant que B. Rien à relier ; on perd la durée entre deux faits, le numéro du tour situe.
 
 Fiche de choix : `img/choix4b.png` (croquis `apercus.html?v=choix4b`).
 
@@ -122,6 +122,6 @@ Couleurs des pilotes et des pneus, palette indigo, police, fond à halo, mode so
 Maquettes grossières faites à la main, avec les vraies données de Qatar 2026 mais tracé, aperçus et frise simplifiés (l'aperçu « Stratégies » est indicatif). Elles montrent la composition, pas la finition. Une première version de l'aperçu du chapitre 01 contenait deux faits inventés ; corrigée avec les vrais faits (un seul moment retenu pour Qatar : la prise de tête au tour 38).
 
 ## 8. Suite prévue
-1. Trancher la décision 4 (A, B ou C), et fixer les règles des notes.
-2. Coder 1A + 2A + 3B + 5A (+ 4) sur une branche, aperçu local (1440 / 1100 / 375, clair et sombre, console sans erreur) avant tout envoi.
+1. Fixer les règles des notes (lesquelles, combien, dans quel ordre).
+2. Coder 1A + 2A + 3B + 4C + 5A sur une branche, aperçu local (1440 / 1100 / 375, clair et sombre, console sans erreur) avant tout envoi.
 3. Intégration selon l'ordre déjà prévu : la refonte attend la fin du nouveau jeu avant reconstruction d'`index.html` et PR.

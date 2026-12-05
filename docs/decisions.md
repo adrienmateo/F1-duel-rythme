@@ -2,6 +2,14 @@
 
 La plus récente en haut.
 
+## 2026-12-06 — Frise sur téléphone : verticale compacte
+
+**Contexte :** décision 4 de l'audit. La frise verticale « au tour près » (~340 px) alourdissait une page déjà très verticale.
+**Options étudiées :** A verticale au tour près ; B horizontale + liste ; C verticale compacte.
+**Décision :** C : une ligne par fait (départ, neutralisations, faits, arrivée), les unes sous les autres, sans vide, numéro du tour en face ; ~200 px pour 4 lignes. L'ordinateur garde la frise horizontale sur toute la largeur (décision 1A).
+**Raison :** même hauteur que B, rien à relier entre pastille et ligne.
+**Écarté :** A (trop haute, grands vides) ; B (pastilles à relier, bande serrée).
+
 ## 2026-12-06 — Aperçus des chapitres : vrai mini-graphique
 
 **Contexte :** décision 5 de l'audit. Les aperçus à droite des chapitres paraissaient trop effacés, « ancien temps ».
@@ -9,7 +17,6 @@ La plus récente en haut.
 **Décision :** A : le graphique du chapitre en petit, dans un cadre arrondi à ombre légère, couleurs franches, dégradé sous les courbes, petites voitures en bout de ligne, gommes en pilules. Valeurs tirées des données du GP.
 **Raison :** un vrai avant-goût du chapitre.
 **Écarté :** chiffre-clé (répète la phrase du chapitre, montre moins le graphique).
-**Décision 4 (frise sur téléphone) :** le propriétaire craint une frise verticale trop lourde ; nouvelle piste C « verticale compacte » (une ligne par fait, ~200 px, même hauteur que B), à trancher.
 
 ## 2026-12-06 — Notes au visiteur : « À noter » aux couleurs du site, qui se colle sur l'écran
 
