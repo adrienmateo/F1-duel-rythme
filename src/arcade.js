@@ -1,4 +1,3 @@
-
 /* ======================= Jeu caché « Bats le vainqueur » ======================= */
 // Un tour du vrai circuit du GP affiché, en 3D, contre le fantôme du vainqueur (son meilleur tour en course).
 // Déclencheur : 5 clics rapides sur la petite F1 du haut de page (un feu de départ par clic), ou le code Konami.
@@ -9,14 +8,17 @@ const ARC_ACTIONS = [["up", "Accélérer"], ["down", "Freiner"], ["left", "Tourn
 const ARC_DEFAULT_KEYS = { up: ["ArrowUp", "z", "w"], down: ["ArrowDown", "s"], left: ["ArrowLeft", "q", "a"], right: ["ArrowRight", "d"], view: ["c"] };
 const arcKeyName = (k) => ({ ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", " ": "Espace" })[k] || (k.length === 1 ? k.toUpperCase() : k);
 function arcLoadKeys() { try { const v = JSON.parse(localStorage.getItem(ARC.keysKey)); if (v && ARC_ACTIONS.every(([a]) => Array.isArray(v[a]))) return v; } catch {} return JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); }
-function arcLoadSet() { const d = { sens: 1, mode: "boutons", inv: false, lvl: 1, gfx: null }; try { const v = JSON.parse(localStorage.getItem(ARC.setKey)); if (v) return { sens: +v.sens || 1, mode: v.mode === "inclinaison" ? "inclinaison" : "boutons", inv: !!v.inv, lvl: [0, 1, 2].includes(+v.lvl) ? +v.lvl : 1, gfx: ["standard", "ultra"].includes(v.gfx) ? v.gfx : null }; } catch {} return d; }
+function arcLoadSet() { const d = { sens: 1, mode: "boutons", inv: false, lvl: 1, gfx: null, snd: false, line: 2 }; try { const v = JSON.parse(localStorage.getItem(ARC.setKey)); if (v) return { sens: +v.sens || 1, mode: v.mode === "inclinaison" ? "inclinaison" : "boutons", inv: !!v.inv, lvl: [0, 1, 2].includes(+v.lvl) ? +v.lvl : 1, gfx: ["standard", "ultra"].includes(v.gfx) ? v.gfx : null, snd: !!v.snd, line: [0, 1, 2].includes(+v.line) ? +v.line : 2 }; } catch {} return d; }
 // Niveaux, calés sur un pilote automatique à trajectoire parfaite : Rookie = vainqueur un peu ralenti,
 // Pilote = son vrai meilleur tour, Champion = plus rapide que lui (le pilote automatique fait à peine jeu égal)
 const ARC_LVLS = [["Rookie", 1.02], ["Pilote", 0.985], ["Champion", 0.95]];
+// Three.js récent (0.170, nov. 2024), chargé en module à la demande ; ses modules d'effets viennent de la même adresse et partagent la bibliothèque.
+// La gestion automatique des couleurs est coupée : le code convertit lui-même les couleurs en linéaire là où il le faut (comme avec l'ancienne r128).
+const ARC_V = "0.170.0", ARC_CDN = `https://cdn.jsdelivr.net/npm/three@${ARC_V}`;
 function arcThree() {
-  if (window.THREE) return Promise.resolve(window.THREE);
+  if (ARC.T) return Promise.resolve(ARC.T);
   if (ARC.three) return ARC.three;
-  ARC.three = new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"; s.onload = () => ok(window.THREE); s.onerror = () => { ARC.three = null; ko(new Error("three")); }; document.head.appendChild(s); });
+  ARC.three = import(`${ARC_CDN}/+esm`).then((m) => { const T = Object.assign({}, m); T.ColorManagement.enabled = false; ARC.T = T; return T; }).catch((e) => { ARC.three = null; throw e; });
   return ARC.three;
 }
 
@@ -43,8 +45,10 @@ function arcCar(THREE, main, accent, ghost, number) {
   function plate(pts, t) { const s = new THREE.Shape(); pts.forEach(([a, b], i) => (i ? s.lineTo(a, b) : s.moveTo(a, b))); const g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); g.translate(0, 0, -t / 2); g.rotateY(-Math.PI / 2); return g; } // points (z, y) : z reste z
   const rod = (a, b, r, mat) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 5), mat); m.position.copy(A).add(B).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); car.add(m); return m; };
 
+  // Silhouette « 2026 » : voiture plus courte (empattement 3,34 m) et plus étroite, nez raccourci, pneus avant plus fins,
+  // plus d'aileron de poutre, et ailerons mobiles avant et arrière (ouverts en ligne droite, fermés en virage et au freinage)
   // Monocoque, nez et capot moteur en un seul corps lissé
-  put(loft([[2.62, .1, .07, .2], [2.45, .18, .12, .19], [2.1, .27, .19, .18], [1.6, .38, .27, .16], [1.1, .5, .36, .13], [.55, .66, .46, .1], [.05, .76, .52, .08], [-.45, .8, .56, .08], [-.95, .76, .6, .08], [-1.45, .58, .5, .1], [-1.95, .36, .36, .13], [-2.35, .2, .22, .17], [-2.5, .1, .12, .2]], 22, 3), M.body);
+  put(loft([[2.5, .1, .07, .2], [2.36, .17, .12, .19], [2.05, .26, .19, .18], [1.6, .38, .27, .16], [1.1, .5, .36, .13], [.55, .66, .46, .1], [.05, .76, .52, .08], [-.45, .8, .56, .08], [-.95, .76, .6, .08], [-1.45, .58, .5, .1], [-1.95, .36, .36, .13], [-2.35, .2, .22, .17], [-2.5, .1, .12, .2]], 22, 3), M.body);
   // Prise d'air au-dessus du pilote, puis l'aileron de requin
   put(loft([[-.3, .3, .26, .56], [-.6, .3, .3, .58], [-1.1, .16, .22, .6], [-1.6, .06, .1, .58]], 16, 3), M.body);
   put(loft([[-.29, .2, .16, .6], [-.31, .2, .16, .6]], 16, 3), M.dark);
@@ -52,15 +56,16 @@ function arcCar(THREE, main, accent, ghost, number) {
   put(new THREE.BoxGeometry(.12, .05, .14), M.acc, 0, .9, -.48);                                    // caméra de bord
   // Pontons, avec entrée d'air noire et filet de couleur
   [-1, 1].forEach((s) => {
-    put(loft([[.55, .3, .34, .13], [.2, .4, .42, .1], [-.4, .42, .4, .1], [-1.0, .32, .3, .1], [-1.5, .18, .18, .11], [-1.8, .08, .1, .12]], 16, 3.5, s * .5), M.body);
+    put(loft([[.5, .27, .32, .13], [.2, .36, .4, .1], [-.4, .38, .38, .1], [-1.0, .28, .28, .1], [-1.45, .16, .17, .11], [-1.75, .08, .1, .12]], 16, 3.5, s * .48), M.body);
     put(loft([[.56, .24, .26, .17], [.54, .24, .26, .17]], 12, 3.5, s * .5), M.dark);
     put(new THREE.BoxGeometry(.02, .07, 1.3), M.acc, s * .715, .36, -.35);
   });
   // Fond plat et diffuseur
   // (pas d'ombre portée : vu de derrière, sa grande ombre rectangulaire donnait l'impression de rouler sur un carré)
-  { const s = new THREE.Shape([[-.3, 1.1], [.3, 1.1], [.52, .7], [.7, .2], [.72, -1.3], [.6, -1.9], [.45, -2.3], [-.45, -2.3], [-.6, -1.9], [-.72, -1.3], [-.7, .2], [-.52, .7]].map(([x, z]) => new THREE.Vector2(x, z)));
+  // Le fond s'arrête devant les roues arrière : il dépassait de 40 cm derrière elles et, vu de la caméra, faisait une barre grise sous la voiture
+  { const s = new THREE.Shape([[-.3, 1.1], [.3, 1.1], [.52, .7], [.7, .2], [.72, -1.3], [.55, -1.7], [-.55, -1.7], [-.72, -1.3], [-.7, .2], [-.52, .7]].map(([x, z]) => new THREE.Vector2(x, z)));
     const g = new THREE.ExtrudeGeometry(s, { depth: .02, bevelEnabled: false }); g.rotateX(Math.PI / 2); put(g, M.carbon, 0, .08, 0).castShadow = false; }
-  put(plate([[-2.05, .085], [-2.55, .2], [-2.55, .23], [-2.05, .105]], .62), M.carbon).castShadow = false;
+  // (diffuseur retiré : sa rampe plate dépassait derrière la boîte de vitesses et faisait une plaque vue de la caméra)
   // Cockpit, pilote et halo
   put(loft([[.35, .44, .08, .6], [-.5, .5, .08, .6]], 16, 4), M.dark);
   put(new THREE.SphereGeometry(.15, 18, 14), M.helm, 0, .77, -.28);
@@ -71,29 +76,35 @@ function arcCar(THREE, main, accent, ghost, number) {
   // Rétroviseurs sur bras
   [-1, 1].forEach((s) => { put(loft([[.06, .16, .07, .66], [-.04, .16, .07, .66]], 12, 3, s * .5), M.body); rod([s * .3, .62, .02], [s * .44, .69, .01], .01, M.carbon); });
   // Aileron avant : 3 éléments profilés, dérives, plaque du numéro sur le nez
-  [[.11, 2.78, .34, .05], [.16, 2.6, .26, .2], [.22, 2.46, .2, .38]].forEach(([y, z, ch, tilt], k) => put(wing(ch, .045, 1.9 - k * .1), k === 2 ? M.acc : M.carbon, 0, y, z, tilt));
-  [-1, 1].forEach((s) => put(plate([[2.85, .05], [2.35, .05], [2.3, .34], [2.5, .4], [2.85, .3]], .025), M.carbon, s * .97));
-  rod([.12, .22, 2.3], [.16, .14, 2.45], .02, M.carbon); rod([-.12, .22, 2.3], [-.16, .14, 2.45], .02, M.carbon);
+  // Aileron avant 2026 : plus étroit (1,7 m) ; les deux éléments du haut forment le volet mobile (pivot sur leur bord d'attaque)
+  put(wing(.34, .045, 1.7), M.carbon, 0, .11, 2.66, .05);
+  const fFlap = new THREE.Group(); fFlap.position.set(0, .15, 2.5); car.add(fFlap);
+  put(wing(.25, .04, 1.62), M.carbon, 0, 0, 0, 0, 0, 0, fFlap); put(wing(.19, .035, 1.56), M.acc, 0, .06, -.15, .18, 0, 0, fFlap); fFlap.rotation.x = .2;
+  [-1, 1].forEach((s) => put(plate([[2.72, .05], [2.24, .05], [2.2, .34], [2.4, .4], [2.72, .3]], .025), M.carbon, s * .87));
+  rod([.12, .22, 2.2], [.16, .14, 2.35], .02, M.carbon); rod([-.12, .22, 2.2], [-.16, .14, 2.35], .02, M.carbon);
   if (number && !ghost) {
     const c = document.createElement("canvas"); c.width = 128; c.height = 64; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.font = "bold 46px Archivo, Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(String(number), 64, 34);
     const t = new THREE.CanvasTexture(c), m = new THREE.Mesh(new THREE.PlaneGeometry(.22, .11), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
-    m.position.set(0, .375, 1.75); m.rotation.x = -Math.PI / 2 + .2; car.add(m);
+    m.position.set(0, .375, 1.65); m.rotation.x = -Math.PI / 2 + .2; car.add(m);
   }
   // Aileron arrière : plan principal, volet, dérives, aileron de poutre, mât central
-  put(wing(.36, .05, 1.0), M.carbon, 0, .9, -2.42, .1); put(wing(.24, .04, 1.0), M.body, 0, 1.03, -2.72, .45); put(new THREE.BoxGeometry(.98, .012, .02), M.acc, 0, 1.105, -2.95);
-  [-1, 1].forEach((s) => put(plate([[-2.35, .55], [-2.95, .55], [-3.0, 1.08], [-2.85, 1.16], [-2.35, 1.1]], .025), M.body, s * .51));
-  put(wing(.2, .03, .9), M.carbon, 0, .44, -2.45, .05); rod([0, .5, -2.45], [0, .95, -2.55], .03, M.carbon);
+  // Aileron arrière 2026 : plan principal fixe, volet mobile (pivot sur son bord d'attaque), plus d'aileron de poutre en dessous
+  put(wing(.36, .05, .96), M.carbon, 0, .9, -2.32, .1);
+  const rFlap = new THREE.Group(); rFlap.position.set(0, 1.0, -2.62); car.add(rFlap);
+  put(wing(.26, .04, .96), M.body, 0, 0, 0, 0, 0, 0, rFlap); put(new THREE.BoxGeometry(.94, .012, .02), M.acc, 0, .02, -.25, 0, 0, 0, rFlap); rFlap.rotation.x = .45;
+  [-1, 1].forEach((s) => put(plate([[-2.25, .55], [-2.85, .55], [-2.9, 1.08], [-2.75, 1.16], [-2.25, 1.1]], .025), M.body, s * .49));
+  rod([0, .5, -2.35], [0, .95, -2.45], .03, M.carbon);
+  car.userData.aero = { front: fFlap, rear: rFlap, open: 0 };
   // Arrière : boîte de vitesses et structure anti-choc, feu de pluie, échappement, diffuseur à ailettes, ailettes de frein
   put(loft([[-1.9, .3, .26, .16], [-2.3, .22, .2, .2], [-2.62, .14, .14, .26]], 14, 3), M.carbon);
   { const lamp = new THREE.Mesh(new THREE.BoxGeometry(.15, .055, .03), ghost ? ph(0) : new THREE.MeshBasicMaterial({ color: 0x4a0b0b })); lamp.position.set(0, .33, -2.64); car.add(lamp); car.userData.lamp = lamp; }
   put(new THREE.CylinderGeometry(.045, .055, .22, 12, 1, true), M.rim, 0, .56, -2.36, Math.PI / 2);
   put(new THREE.CylinderGeometry(.035, .035, .02, 12), M.dark, 0, .56, -2.47, Math.PI / 2);
-  for (let k = -1; k <= 1; k++) put(plate([[-2.1, .1], [-2.55, .2], [-2.55, .27], [-2.2, .14]], .012), M.carbon, k * .2).castShadow = false;
-  [-1, 1].forEach((s) => { put(new THREE.BoxGeometry(.05, .3, .42), M.carbon, s * .53, .38, -1.92); put(plate([[-2.38, .62], [-2.9, .62], [-2.9, .66], [-2.38, .66]], .03), M.carbon, s * .51); });
+  [-1, 1].forEach((s) => { put(new THREE.BoxGeometry(.05, .3, .42), M.carbon, s * .51, .38, -1.82); put(plate([[-2.38, .62], [-2.9, .62], [-2.9, .66], [-2.38, .66]], .03), M.carbon, s * .51); });
   // Roues : pneu arrondi, flanc jaune (medium), cache-jante de 18 pouces, triangles de suspension
   const wheels = [];
   const tyreGeo = (r, w) => { const pts = []; const h = w / 2; [[r * .66, -h], [r * .9, -h], [r * .97, -h * .9], [r, -h * .6], [r, h * .6], [r * .97, h * .9], [r * .9, h], [r * .66, h]].forEach(([a, b]) => pts.push(new THREE.Vector2(a, b))); const g = new THREE.LatheGeometry(pts, 28); g.rotateZ(Math.PI / 2); return g; };
-  [[.82, 1.62, .36, .32], [.8, -1.92, .36, .42]].forEach(([x, z, r, w], fi) => [-1, 1].forEach((s) => {
+  [[.78, 1.52, .36, .28], [.76, -1.82, .36, .4]].forEach(([x, z, r, w], fi) => [-1, 1].forEach((s) => {
     const wg = new THREE.Group(); wg.position.set(s * x, r, z); car.add(wg);
     const spin = new THREE.Group(); wg.add(spin);
     put(tyreGeo(r, w), M.tyre, 0, 0, 0, 0, 0, 0, spin);
@@ -120,20 +131,16 @@ function arcTrimLoop(t) {
   return tr.filter((p, i) => i === 0 || d(p, tr[i - 1]) > 10);
 }
 
-/* --- Graphismes réalistes : modules Three.js chargés à la demande (même version r128) --- */
-const ARC_EX_BASE = "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/";
-const ARC_EX_STD = ["objects/Sky.js", "shaders/CopyShader.js", "shaders/LuminosityHighPassShader.js", "postprocessing/EffectComposer.js", "postprocessing/RenderPass.js", "postprocessing/ShaderPass.js", "postprocessing/UnrealBloomPass.js"];
-const ARC_EX_ULTRA = ["math/SimplexNoise.js", "shaders/SSAOShader.js", "postprocessing/SSAOPass.js", "libs/fflate.min.js", "loaders/EXRLoader.js", "objects/Lensflare.js"];
-ARC.ex = {};
-function arcScript(src) {
-  if (ARC.ex[src]) return ARC.ex[src];
-  return (ARC.ex[src] = new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => { delete ARC.ex[src]; ko(new Error(src)); }; document.head.appendChild(s); }));
-}
-// Dans l'ordre (les passes dépendent des shaders) ; un échec n'empêche pas de jouer, le rendu reste simple
+/* --- Graphismes réalistes : modules Three.js chargés à la demande (même version que la bibliothèque) --- */
+const ARC_EX_STD = [["objects/Sky.js", ["Sky"]], ["postprocessing/EffectComposer.js", ["EffectComposer"]], ["postprocessing/RenderPass.js", ["RenderPass"]], ["postprocessing/ShaderPass.js", ["ShaderPass"]], ["postprocessing/UnrealBloomPass.js", ["UnrealBloomPass"]], ["postprocessing/OutputPass.js", ["OutputPass"]]];
+const ARC_EX_ULTRA = [["postprocessing/GTAOPass.js", ["GTAOPass"]], ["loaders/EXRLoader.js", ["EXRLoader"]], ["loaders/RGBELoader.js", ["RGBELoader"]], ["objects/Lensflare.js", ["Lensflare", "LensflareElement"]]];
+// Un échec n'empêche pas de jouer : le rendu reste simple
 async function arcExtras(ultra) {
-  try { for (const f of ARC_EX_STD) await arcScript(ARC_EX_BASE + f); } catch { return 0; }
+  const T = await arcThree();
+  const load = async (list) => { const mods = await Promise.all(list.map(([f]) => import(`${ARC_CDN}/examples/jsm/${f}/+esm`))); mods.forEach((m, k) => list[k][1].forEach((n) => (T[n] = m[n]))); };
+  try { await load(ARC_EX_STD); } catch { return 0; }
   if (!ultra) return 1;
-  try { for (const f of ARC_EX_ULTRA) await arcScript(ARC_EX_BASE + f); return 2; } catch { return 1; }
+  try { await load(ARC_EX_ULTRA); return 2; } catch { return 1; }
 }
 // Bruit de gradient 2D (déterministe) pour le relief des montagnes
 function arcNoise(seed) {
@@ -160,6 +167,54 @@ function arcMountains(THREE, { cx, cz, R0, base, seed, seg = 200, size = 11000, 
   return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
 }
 
+/* --- Effets légers : fumée de freinage, étincelles, traces de pneus ---
+   Réserves de taille fixe, réutilisées en boucle : aucune création d'objet pendant la course. */
+function arcFx(THREE, scene, touch) {
+  const VS = "attribute float aA; attribute float aS; uniform float uH; varying float vA; void main(){ vA = aA; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aS * uH / max(0.1, -mv.z); gl_Position = projectionMatrix * mv; }";
+  const pool = (n, frag, blending, fade, grav, grow, drag) => {
+    const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), a = new Float32Array(n), s = new Float32Array(n);
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("aA", new THREE.BufferAttribute(a, 1)); g.setAttribute("aS", new THREE.BufferAttribute(s, 1));
+    const m = new THREE.ShaderMaterial({ uniforms: { uH: { value: 500 } }, vertexShader: VS, fragmentShader: frag, transparent: true, depthWrite: false, blending });
+    const pts = new THREE.Points(g, m); pts.frustumCulled = false; scene.add(pts);
+    return { n, pos, a, s, g, m, pts, vel: new Float32Array(n * 3), life: new Float32Array(n), max: new Float32Array(n), head: 0, alive: 0, fade, grav, grow, drag };
+  };
+  const FR = (rgb) => `varying float vA; void main(){ vec2 c = gl_PointCoord - .5; float d = dot(c, c); if (d > .25) discard; gl_FragColor = vec4(${rgb}, vA * (1.0 - d * 4.0)); }`;
+  const smoke = pool(touch ? 90 : 160, FR("vec3(.6, .6, .62)"), THREE.NormalBlending, 0.4, -0.6, 2.4, 1.6);
+  const spark = pool(touch ? 60 : 120, FR("vec3(1.0, .55 + vA * .35, .18)"), THREE.AdditiveBlending, 1, 9.81, -0.1, 0.8);
+  const emit = (P, x, y, z, vx, vy, vz, life, size) => { const i = P.head, k = i * 3; P.head = (i + 1) % P.n;
+    P.pos[k] = x; P.pos[k + 1] = y; P.pos[k + 2] = z; P.vel[k] = vx; P.vel[k + 1] = vy; P.vel[k + 2] = vz; P.life[i] = P.max[i] = life; P.s[i] = size; P.a[i] = P.fade; P.alive = P.n; };
+  const run = (P, dt) => { if (!P.alive) return; let n = 0;
+    for (let i = 0; i < P.n; i++) { if (P.life[i] <= 0) { P.s[i] = 0; P.a[i] = 0; continue; } n++; const k = i * 3, f = Math.max(0, 1 - P.drag * dt);
+      P.life[i] -= dt; P.vel[k + 1] -= P.grav * dt; P.vel[k] *= f; P.vel[k + 1] *= f; P.vel[k + 2] *= f;
+      P.pos[k] += P.vel[k] * dt; P.pos[k + 1] += P.vel[k + 1] * dt; P.pos[k + 2] += P.vel[k + 2] * dt; P.s[i] = Math.max(0, P.s[i] + P.grow * dt); P.a[i] = P.fade * Math.max(0, P.life[i] / P.max[i]); }
+    P.alive = n; const at = P.g.attributes; at.position.needsUpdate = at.aA.needsUpdate = at.aS.needsUpdate = true; };
+  // Traces de pneus : un ruban par roue arrière, en anneau (les plus anciennes s'effacent d'elles-mêmes)
+  const SEG = touch ? 240 : 480, tp = new Float32Array(SEG * 12 * 3), tg = new THREE.BufferGeometry();
+  tg.setAttribute("position", new THREE.BufferAttribute(tp, 3)); tg.attributes.position.setUsage(THREE.DynamicDrawUsage);
+  const tm = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ color: 0x15161a, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  tm.frustumCulled = false; tm.renderOrder = 1; scene.add(tm);
+  const lastW = [new Float32Array(6), new Float32Array(6)], hasW = [false, false]; let th = 0;
+  const put = (o, x, y, z) => { tp[o] = x; tp[o + 1] = y; tp[o + 2] = z; };
+  return {
+    meshes: [smoke.pts, spark.pts, tm],
+    smoke: (x, y, z, vx, vz) => emit(smoke, x, y, z, vx, 0.6 + Math.random() * 0.6, vz, 0.9 + Math.random() * 0.5, 0.7 + Math.random() * 0.4),
+    spark: (x, y, z, vx, vy, vz) => emit(spark, x, y, z, vx, vy, vz, 0.25 + Math.random() * 0.25, 0.09 + Math.random() * 0.06),
+    track(w, on, x, y, z, lx, lz) {
+      if (!on) { hasW[w] = false; return; }
+      const L = lastW[w];
+      // Plus de 3 m depuis le dernier point (saut, nouveau départ) : on coupe la trace au lieu de tirer une bande jusque-là
+      const d2 = hasW[w] ? (x - L[0]) ** 2 + (z - L[2]) ** 2 : 0; if (d2 > 9) hasW[w] = false;
+      if (hasW[w]) { if (d2 < 0.36) return;
+        const o = (th * 2 + w) * 18; put(o, L[0] + L[3], L[1], L[2] + L[5]); put(o + 3, L[0] - L[3], L[1], L[2] - L[5]); put(o + 6, x + lx, y, z + lz);
+        put(o + 9, L[0] - L[3], L[1], L[2] - L[5]); put(o + 12, x - lx, y, z - lz); put(o + 15, x + lx, y, z + lz);
+        if (w === 1) th = (th + 1) % SEG; tg.attributes.position.needsUpdate = true; }
+      L[0] = x; L[1] = y; L[2] = z; L[3] = lx; L[4] = 0; L[5] = lz; hasW[w] = true;
+    },
+    clear() { tp.fill(0); tg.attributes.position.needsUpdate = true; hasW[0] = hasW[1] = false; [smoke, spark].forEach((P) => { P.life.fill(0); P.alive = P.n; }); },
+    update(dt, h) { smoke.m.uniforms.uH.value = spark.m.uniforms.uH.value = h; run(smoke, dt); run(spark, dt); },
+  };
+}
+
 /* --- Le jeu --- */
 async function arcOpen(cfg) {
   if (ARC.open) return;
@@ -177,13 +232,16 @@ async function arcOpen(cfg) {
   const esc2 = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   let best = null; try { best = +localStorage.getItem(cfg.recKey) || null; } catch {}
   root.innerHTML = `<canvas class="arc-gl" aria-label="Circuit en 3D"></canvas>
+  <div class="a-speedfx" aria-hidden="true"></div>
+  <div class="a-strip" aria-hidden="true"></div>
   <div class="a-pads" data-k="pads"></div>
-  <div class="a-hud a-time"><small>TOUR</small><b data-k="lap">0:00,000</b></div>
+  <div class="a-hud a-time"><small>TOUR</small><b data-k="lap">0:00,000</b><div class="a-secs" data-k="secs" aria-label="Secteurs"><i>S1</i><i>S2</i><i>S3</i></div></div>
   <div class="a-hud a-delta" hidden><small>ÉCART AU FANTÔME</small><b data-k="delta">+0,00 s</b></div>
   <div class="a-hud a-speed"><div><small>KM/H</small><b class="spd" data-k="spd">0</b></div><div><small>RAPPORT</small><b data-k="gear">N</b></div></div>
   <button class="a-pause" data-a="pause" aria-label="Pause"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></button>
   <canvas class="a-map" width="340" height="240" aria-hidden="true"></canvas>
   <div class="a-hud a-keys" data-k="keys"></div>
+  <div class="a-crash" hidden><b>ACCIDENT</b><span>Retour en piste…</span></div>
   <div class="a-lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
   <div class="a-screen" data-s="start"><div class="a-card">
     <p class="a-sub">DUEL DE RYTHME · ARCADE</p><h2 class="a-logo">BATS LE<br>VAINQUEUR</h2>
@@ -192,8 +250,9 @@ async function arcOpen(cfg) {
       <div class="a-tile"><small>TON RECORD</small><b data-k="rec">${best ? fmt(best) : "—"}</b><span>gardé dans ce navigateur</span></div></div>
     <div class="a-lvls" data-k="lvls" role="radiogroup" aria-label="Niveau"></div>
     <p class="a-sub" data-k="help"></p>
+    ${cfg.osm ? '<p class="a-hint">Bâtiments, port et tunnel : © les contributeurs d\'OpenStreetMap</p>' : cfg.osmTrack ? '<p class="a-hint">Tracé et décor : © les contributeurs d\'OpenStreetMap · trajectoire et télémétrie : OpenF1</p>' : ""}
     <p class="a-tip" data-k="tip" hidden>Astuce : les panneaux 3, 2, 1 au bord de la piste annoncent les gros freinages. Freine avant le virage, réaccélère à la sortie.</p>
-    <div class="a-row"><button class="a-btn" data-a="go">DÉPART</button><button class="a-btn ghost" data-a="set">Commandes</button><button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
+    <div class="a-row"><button class="a-btn" data-a="go">DÉPART</button><button class="a-btn ghost" data-a="board">Classement</button><button class="a-btn ghost" data-a="set">Commandes</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
   </div></div>
   <div class="a-screen" data-s="set" hidden><div class="a-set">
     <h3>COMMANDES</h3>
@@ -209,33 +268,72 @@ async function arcOpen(cfg) {
       <label class="a-opt"><input type="radio" name="arc-gfx" value="ultra" id="arc-g-u"><span><b>Ultra</b> Ombrage d'ambiance, herbe en brins, reflets d'un vrai panorama sur la voiture. Pour ordinateur.</span></label>
       <label class="a-opt"><input type="radio" name="arc-gfx" value="standard" id="arc-g-s"><span><b>Standard</b> Plus fluide, conseillé sur téléphone.</span></label>
       <p class="a-hint">S'applique au prochain lancement du jeu.</p></div>
-    <p class="a-note">Clavier : clique sur « + » puis appuie sur la touche voulue. Clique sur une touche pour la retirer.</p>
+    <div class="a-gfx"><h3>TRAJECTOIRE IDÉALE</h3>
+      <label class="a-opt"><input type="radio" name="arc-line" value="2" id="arc-l2"><span><b>Complète</b> Des flèches te guident vers la ligne du vainqueur : vertes à fond, jaunes quand il levait le pied, rouges où il freinait.</span></label>
+      <label class="a-opt"><input type="radio" name="arc-line" value="1" id="arc-l1"><span><b>Freinages seulement</b> Seules les zones où il faut freiner sont tracées.</span></label>
+      <label class="a-opt"><input type="radio" name="arc-line" value="0" id="arc-l0"><span><b>Aucune</b> Tu trouves ta ligne tout seul.</span></label></div>
+    <p class="a-note">Clavier : clique sur « + » puis appuie sur la touche voulue. Clique sur une touche pour la retirer. Autres touches : R pour rejouer, Échap pour la pause. Manette acceptée.</p>
+    <p class="a-hint">Frein maintenu à l'arrêt : marche arrière.</p>
     <div class="a-row"><button class="a-btn" data-a="setok">OK</button><button class="a-btn ghost" data-a="setreset">Touches par défaut</button></div>
   </div></div>
-  <div class="a-screen" data-s="pause" hidden><div class="a-card"><h2 class="a-logo">PAUSE</h2><div class="a-row"><button class="a-btn" data-a="resume">REPRENDRE</button><button class="a-btn ghost" data-a="restart">Recommencer</button><button class="a-btn ghost" data-a="set">Commandes</button><button class="a-btn ghost" data-a="quit">Retour au GP</button></div></div></div>
+  <div class="a-screen" data-s="board" hidden><div class="a-card"><div class="a-board" data-k="board2"></div><div class="a-row"><button class="a-btn" data-a="boardback">RETOUR</button></div></div></div>
+  <div class="a-screen" data-s="pause" hidden><div class="a-card"><h2 class="a-logo">PAUSE</h2><div class="a-row"><button class="a-btn" data-a="resume">REPRENDRE</button><button class="a-btn ghost" data-a="restart">Recommencer</button><button class="a-btn ghost" data-a="set">Commandes</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div></div></div>
   <div class="a-screen" data-s="end" hidden><div class="a-card">
     <h2 class="a-big" data-k="etitle"></h2>
     <div class="a-tiles"><div class="a-tile"><small>TON TOUR</small><b data-k="eyou"></b></div><div class="a-tile"><small data-k="eglab">${esc2(cfg.ghostName.toUpperCase())} (FANTÔME)</small><b data-k="eghost"></b></div></div>
     <div class="a-diff" data-k="ediff"></div>
+    <div class="a-esecs" data-k="esecs" hidden></div>
+    <div class="a-board" data-k="board"></div>
     <div class="a-unlock" data-k="unlock" hidden></div>
-    <div class="a-row"><button class="a-btn" data-a="restart">REJOUER</button><button class="a-btn ghost" data-a="menu">Changer de niveau</button><button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
+    <div class="a-row"><button class="a-btn" data-a="restart">REJOUER</button><button class="a-btn ghost" data-a="menu">Changer de niveau</button>${cfg.onPick ? '<button class="a-btn ghost" data-a="pick">Changer de circuit</button>' : ""}<button class="a-btn ghost" data-a="quit">Retour au GP</button></div>
   </div></div>
   <div class="a-rotate"><div><p>TOURNE TON<br>TÉLÉPHONE</p><span>Le jeu se joue à l'horizontale.</span></div></div>`;
   document.body.appendChild(root);
   const q = (k) => root.querySelector(`[data-k="${k}"]`), scr = (s) => root.querySelector(`[data-s="${s}"]`);
   const show = (s) => root.querySelectorAll(".a-screen").forEach((e) => (e.hidden = e.dataset.s !== s));
   let keys = arcLoadKeys(), set = arcLoadSet();
-  const keyHelp = () => { q("keys").innerHTML = `<span>${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER</span><span>${keys.left.map(arcKeyName).join(" ")} / ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE</span>`;
-    q("help").textContent = touch ? (set.mode === "inclinaison" ? "TOURNE LE TÉLÉPHONE POUR TOURNER · FREIN À GAUCHE, GAZ À DROITE" : "FLÈCHES À GAUCHE POUR TOURNER · GAZ ET FREIN À DROITE") : `${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER · ${keys.left.map(arcKeyName).join(" ")} ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE`; };
+  const keyHelp = () => { q("keys").innerHTML = `<span>${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER</span><span>${keys.left.map(arcKeyName).join(" ")} / ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE</span><span>FREIN MAINTENU À L'ARRÊT = MARCHE ARRIÈRE · R REJOUER</span>`;
+    q("help").textContent = touch ? (set.mode === "inclinaison" ? "TOURNE LE TÉLÉPHONE POUR TOURNER · FREIN À GAUCHE, GAZ À DROITE · FREIN MAINTENU = MARCHE ARRIÈRE" : "FLÈCHES À GAUCHE POUR TOURNER · GAZ ET FREIN À DROITE · FREIN MAINTENU = MARCHE ARRIÈRE") : `${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER · ${keys.left.map(arcKeyName).join(" ")} ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE`; };
   keyHelp();
 
   /* Piste : spline fermée rééchantillonnée tous les 3 m */
   // Le tour enregistré dépasse souvent un peu la ligne : on coupe ce qui revient sur le début du tracé,
   // sinon la courbe refermée fait un aller-retour au départ (voiture et fantôme dans le mauvais sens)
   const tr = arcTrimLoop(cfg.trace);
-  const W = 12.5, raw = tr.map(([x, y]) => [x / 10, -y / 10]);
+  // Identité de chaque circuit vitrine : Monza = parc de feuillus, Spa = forêt de sapins dense, Monaco = rues étroites entre murs et immeubles
+  const CID = cfg.circuitId || "", MON = CID === "monaco";
+  const TH = { monza: { trees: 1300, pine: 0.15, cell: 30 }, spa: { trees: 1700, pine: 0.85, cell: 25 }, monaco: { trees: 0, pine: 0, cell: 40 } }[CID] || { trees: 700, pine: 0.55, cell: 40 };
+  // Décor réel fourni (forêt OSM) : on ne sème plus d'arbres au hasard le long de la piste, la vraie forêt les remplace
+  const ODEC_DATA = !MON && cfg.osmTrack && Array.isArray(cfg.osmTrack.bs) ? cfg.osmTrack : null;
+  if (ODEC_DATA && (ODEC_DATA.forest || []).length) TH.trees = 0;
+  let OSMFIT = null;
+  const W = MON ? 10.5 : 12.5, raw = tr.map(([x, y]) => [x / 10, -y / 10]);
   const cx = raw.reduce((s, p) => s + p[0], 0) / raw.length, cz = raw.reduce((s, p) => s + p[1], 0) / raw.length;
-  const curve = new THREE.CatmullRomCurve3(raw.map(([x, z]) => new THREE.Vector3(x - cx, 0, z - cz)), true, "centripetal");
+  // Piste recollée sur l'axe réel du circuit (OpenStreetMap) quand il est fourni : le tracé GPS d'OpenF1, trop peu dense (un point tous
+  // les 12 à 18 m), arrondissait les virages serrés. On densifie le GPS, on cale la carte dessus, puis chaque point est ramené sur la vraie voie.
+  // Le chemin GPS d'origine est gardé : c'est la vraie trajectoire du vainqueur (écart à l'axe calculé plus bas).
+  let ctl = raw.map(([x, z]) => new THREE.Vector3(x - cx, 0, z - cz)), GPS = null;
+  if (cfg.osmTrack) {
+    const c0 = new THREE.CatmullRomCurve3(ctl, true, "centripetal"); c0.arcLengthDivisions = 8000; c0.updateArcLengths();
+    const dense = c0.getSpacedPoints(Math.round(c0.getLength() / 3)).slice(0, -1), fit = arcOsmFit(cfg.osmTrack, dense.map((p) => [p.x, p.z]));
+    if (fit && fit.err < 6) {
+      const segs = []; cfg.osmTrack.race.forEach((w) => { for (let k = 2; k + 1 < w.length; k += 2) segs.push([fit.tf(w[k - 2], w[k - 1]), fit.tf(w[k], w[k + 1])]); });
+      const snap = (x, z) => { let best = 225, bx = x, bz = z; for (const [a, b] of segs) { const vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / l2)), qx = a[0] + vx * t, qz = a[1] + vz * t, d = (qx - x) ** 2 + (qz - z) ** 2; if (d < best) { best = d; bx = qx; bz = qz; } } return [bx, bz]; };
+      // Recollage prudent : seulement si la rue est à moins de 6 m (mélange progressif entre 3 et 6 m), pour ne jamais être « aimanté » par une
+      // autre rue proche ; puis, partout où le tracé recollé tourne nettement plus sec que le vrai tracé GPS, on garde le GPS (±5 points)
+      let sn = dense.map((p) => { const q = snap(p.x, p.z), d = Math.hypot(q[0] - p.x, q[1] - p.z), w = d < 3 ? 1 : d > 6 ? 0 : 1 - (d - 3) / 3; return [p.x + (q[0] - p.x) * w, p.z + (q[1] - p.z) * w]; });
+      { const n = sn.length, hd = (A, i) => { const a = A[(i - 2 + n) % n], b = A[i], c = A[(i + 2) % n], h1 = Math.atan2(b[0] - a[0], b[1] - a[1]), h2 = Math.atan2(c[0] - b[0], c[1] - b[1]); let d = h2 - h1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d); };
+        const G0 = dense.map((p) => [p.x, p.z]), wG = new Float32Array(n);
+        for (let i = 0; i < n; i++) if (hd(sn, i) > hd(G0, i) + 0.3) for (let k = -8; k <= 8; k++) { const j = (i + k + n) % n; wG[j] = Math.max(wG[j], Math.min(1, (9 - Math.abs(k)) / 4)); }
+        let nb2 = 0; for (let i = 0; i < n; i++) if (wG[i] > 0) { nb2++; sn[i] = [sn[i][0] + (G0[i][0] - sn[i][0]) * wG[i], sn[i][1] + (G0[i][1] - sn[i][1]) * wG[i]]; }   // transition progressive vers le GPS
+        if (nb2) console.info(`${cfg.circuit} : ${nb2} points du recollage ramenés vers le vrai tracé (virage trop sec)`); }
+      // Petit lissage (raccords entre tronçons OSM), sans arrondir les virages
+      for (let pass = 0; pass < 2; pass++) { const c = sn.map((p) => p.slice()), n = c.length; sn = c.map((p, i) => [(c[(i - 1 + n) % n][0] + 2 * p[0] + c[(i + 1) % n][0]) / 4, (c[(i - 1 + n) % n][1] + 2 * p[1] + c[(i + 1) % n][1]) / 4]); }
+      GPS = dense.map((p) => [p.x, p.z]); ctl = sn.filter((_, i) => i % 2 === 0).map(([x, z]) => new THREE.Vector3(x, 0, z)); OSMFIT = fit;
+      console.info(`${cfg.circuit} : piste recollée sur l'axe OpenStreetMap (calage à ${fit.err.toFixed(1).replace(".", ",")} m)`);
+    }
+  }
+  const curve = new THREE.CatmullRomCurve3(ctl, true, "centripetal");
   // Abscisse curviligne fine : sinon la conversion distance → point est grossière et le fantôme avance par à-coups
   curve.arcLengthDivisions = 8000; curve.updateArcLengths();
   const LEN = curve.getLength(), N = Math.round(LEN / 3);
@@ -258,12 +356,27 @@ async function arcOpen(cfg) {
   const ELEV = Math.max(...H);
   const hS = (s) => { const f = (((s / DS) % N) + N) % N, i = Math.floor(f) % N, u = f - Math.floor(f); return H[i] + (H[(i + 1) % N] - H[i]) * u; };
   const grade = (i) => (H[(i + 1) % N] - H[(i - 1 + N) % N]) / (2 * DS);
+  // Mer (Monaco) : la vraie ligne de côte OSM, calée comme la piste. Un point est « en mer » s'il est du côté large du segment de côte le plus
+  // proche (côté opposé au circuit) ; le terrain y est creusé et une surface d'eau est posée à hauteur de la mer (un peu sous le point le plus bas de la piste).
+  let SEA = null, SEA_C = null; const SEA_Y = Math.min(...H) - 1.2;
+  if (MON && OSMFIT && Array.isArray(cfg.osm?.coast) && cfg.osm.coast.length) {
+    const u = cfg.osm.unit || 0.1, segs = [];
+    cfg.osm.coast.forEach((w) => { let pr = null; for (let k = 0; k + 1 < w.length; k += 2) { const p = OSMFIT.tf(w[k], w[k + 1]); if (pr) segs.push([pr, p]); pr = p; } });
+    const cx0 = P.reduce((s, p) => s + p.x, 0) / N, cz0 = P.reduce((s, p) => s + p.z, 0) / N;
+    // Centre de la surface d'eau : à 4,5 km au large de la côte moyenne (la surface fait 9 km de côté et ne déborde pas dans les terres)
+    if (segs.length) { let mx = 0, mz = 0; segs.forEach(([a]) => { mx += a[0] / segs.length; mz += a[1] / segs.length; }); const dx = mx - cx0, dz = mz - cz0, dl = Math.hypot(dx, dz) || 1; SEA_C = [mx + (dx / dl) * 4500, mz + (dz / dl) * 4500]; }
+    if (segs.length > 3) SEA = (x, z) => { let best = Infinity, bs = null, bq = null;
+      for (const sg of segs) { const [a, b] = sg, vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / l2)), qx = a[0] + vx * t, qz = a[1] + vz * t, d = (qx - x) ** 2 + (qz - z) ** 2; if (d < best) { best = d; bs = sg; bq = [qx, qz]; } }
+      if (!bs || best > 2500 * 2500) return false;
+      const [a, b] = bs; let nx = -(b[1] - a[1]), nz = b[0] - a[0]; if (nx * (bq[0] - cx0) + nz * (bq[1] - cz0) < 0) { nx = -nx; nz = -nz; }   // normale tournée vers le large
+      return (x - bq[0]) * nx + (z - bq[1]) * nz > 0; };
+  }
 
   /* Rendu */
   const canvas = root.querySelector(".arc-gl");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2));
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb9cde6, 350, 1700);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 4000);
   const hemi = new THREE.HemisphereLight(0xdbe8ff, 0x46603a, 0.8); scene.add(hemi);
@@ -274,11 +387,13 @@ async function arcOpen(cfg) {
   { const g = new THREE.SphereGeometry(3000, 24, 12), col = [], c1 = new THREE.Color(0x2f6fd1), c2 = new THREE.Color(0xcfe0f2);
     for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) / 3000; const c = c2.clone().lerp(c1, Math.max(0, Math.min(1, y * 2.2))); col.push(c.r, c.g, c.b); }
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); skyOld = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false })); scene.add(skyOld); }
-  const canvasTex = (w, h, draw, rep) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep[0], rep[1]); t.anisotropy = 8; t.encoding = THREE.sRGBEncoding; return t; };
+  const canvasTex = (w, h, draw, rep) => { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (rep) t.repeat.set(rep[0], rep[1]); t.anisotropy = 8; t.colorSpace = THREE.SRGBColorSpace; return t; };
   const noise = (c, w, h, base, amp, n) => { c.fillStyle = base; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = (Math.random() - .5) * amp; c.fillStyle = `rgba(${v > 0 ? "255,255,255" : "0,0,0"},${Math.abs(v)})`; c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2); } };
   const asphalt = canvasTex(256, 256, (c, w, h) => { noise(c, w, h, "#45484e", .22, 9000); c.fillStyle = "rgba(20,20,22,.25)"; c.fillRect(w * .42, 0, w * .16, h); });
   const grass = canvasTex(256, 256, (c, w, h) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? "#4f8f3a" : "#5a9c42"; c.fillRect(0, i * h / 8, w, h / 8); } for (let i = 0; i < 7000; i++) { c.fillStyle = `rgba(${Math.random() > .5 ? "30,70,20" : "140,190,90"},${Math.random() * .25})`; c.fillRect(Math.random() * w, Math.random() * h, 1, 2); } }, [120, 120]);
   const gravel = canvasTex(128, 128, (c, w, h) => noise(c, w, h, "#cdb98f", .35, 5000));
+  // Sol de ville (Monaco) : dalles claires, joints et grain
+  const pavement = canvasTex(256, 256, (c, w, h) => { noise(c, w, h, "#9a958c", .18, 7000); c.strokeStyle = "rgba(60,58,54,.35)"; c.lineWidth = 2; for (let k = 0; k <= w; k += 32) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k, h); c.stroke(); c.beginPath(); c.moveTo(0, k); c.lineTo(w, k); c.stroke(); } }, [160, 160]);
   const crowd = canvasTex(128, 64, (c, w, h) => { c.fillStyle = "#3a3f4a"; c.fillRect(0, 0, w, h); const cols = ["#8a3b3b", "#c9ccd2", "#3d5f94", "#a8902e", "#2f8a7c", "#9a5a2a"]; for (let i = 0; i < 500; i++) { c.fillStyle = cols[i % cols.length]; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
   // Terrain : collé sous la piste (un peu plus bas), puis il rejoint en douceur une moyenne des hauteurs, avec de légères ondulations au loin
   const SMP = []; for (let i = 0; i < N; i += 6) SMP.push([P[i].x, P[i].z, H[i]]);
@@ -289,6 +404,7 @@ async function arcOpen(cfg) {
     let dmin = Infinity, hn = 0, hmin = Infinity; const x0 = Math.floor(x / 60), z0 = Math.floor(z / 60);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const p of SG.get(`${x0 + a},${z0 + b}`) || []) { const d = Math.hypot(p[0] - x, p[1] - z); if (d < dmin) { dmin = d; hn = p[2]; } if (d < 45 && p[2] < hmin) hmin = p[2]; }
     if (dmin < 45) return hmin - 0.3;
+    if (SEA && dmin > 30 && SEA(x, z)) return SEA_Y - 6;   // fond de la mer, sous la surface d'eau
     let sw = 0, sh = 0; for (const p of FAR) { const w = 1 / ((p[0] - x) ** 2 + (p[1] - z) ** 2 + 400); sw += w; sh += w * p[2]; }
     const t = dmin === Infinity ? 1 : Math.min(1, (dmin - 45) / 150), far = sh / sw;
     const wave = (Math.sin(x * 0.004) + Math.sin(z * 0.0053 + 1.3) + Math.sin((x + z) * 0.0031 + 2)) * (5 + ELEV * 0.08) * (dmin === Infinity ? 1 : Math.max(0, Math.min(1, (dmin - 120) / 300)));
@@ -300,7 +416,7 @@ async function arcOpen(cfg) {
     const pa = g.attributes.position, ua = g.attributes.uv;
     for (let k = 0; k < pa.count; k++) { const x = pa.getX(k), z = pa.getZ(k), e = Math.min(x - (bx.min.x - M0), (bx.max.x + M0) - x, z - (bx.min.z - M0), (bx.max.z + M0) - z), te = Math.max(0, Math.min(1, e / 150));
       pa.setY(k, groundH(x, z) * te + (H0 - 1) * (1 - te)); ua.setXY(k, x / 50, z / 50); }
-    g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: grass })); m.receiveShadow = true; scene.add(m);
+    g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: MON ? pavement : grass })); m.receiveShadow = true; scene.add(m);
     grass.repeat.set(1, 1);
     // (plus de grand plan plat à la hauteur moyenne : il recouvrait les parties basses de la piste, comme le fond de l'Eau Rouge à Spa)
   }
@@ -315,21 +431,23 @@ async function arcOpen(cfg) {
     mat.side = THREE.DoubleSide; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
   }
   const sideOf = (i) => Math.sign(K[i]) || 1, hard = (i) => Math.abs(K[i]) > 0.012;
-  strip(-W / 2 - 3.5, W / 2 + 3.5, 0.0, new THREE.MeshLambertMaterial({ color: 0x5d6168 }));
+  const runoffMat = new THREE.MeshLambertMaterial({ color: 0x5d6168 }); strip(-W / 2 - 3.5, W / 2 + 3.5, 0.0, runoffMat).userData.runoff = true;
   const asphaltMat = strip(-W / 2, W / 2, 0.02, new THREE.MeshLambertMaterial({ map: asphalt }));
   strip(W / 2 - 0.55, W / 2 - 0.3, 0.04, new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
   strip(-W / 2 + 0.3, -W / 2 + 0.55, 0.04, new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
   const kerbMat = new THREE.MeshLambertMaterial({ map: canvasTex(4, 64, (c, w, h) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? "#f4f4f4" : "#d81f1f"; c.fillRect(0, i * h / 8, w, h / 8); } }) });
   strip((i) => sideOf(i) * (W / 2), (i) => sideOf(i) * (W / 2 + 1.4), 0.06, kerbMat, hard, 12);
   strip((i) => -sideOf(i) * (W / 2), (i) => -sideOf(i) * (W / 2 + 1.4), 0.06, kerbMat.clone(), (i) => Math.abs(K[i]) > 0.02, 12);
-  strip((i) => -sideOf(i) * (W / 2 + 3.5), (i) => -sideOf(i) * (W / 2 + 26), 0.01, new THREE.MeshLambertMaterial({ map: gravel }), (i) => Math.abs(K[i]) > 0.008, 6);
+  strip((i) => -sideOf(i) * (W / 2 + 3.5), (i) => -sideOf(i) * (W / 2 + 26), 0.01, new THREE.MeshLambertMaterial({ map: gravel }), (i) => !MON && Math.abs(K[i]) > 0.008, 6);
   // Rails : décalage lissé, jamais sur la piste (épingles, croisements)
   const G = new Map(), gk = (x, z) => `${Math.floor(x / 25)},${Math.floor(z / 25)}`;
   P.forEach((p, i) => { const k = gk(p.x, p.z); if (!G.has(k)) G.set(k, []); G.get(k).push(i); });
   const clear = (i, off) => { const qv = P[i].clone().addScaledVector(L[i], off), x0 = Math.floor(qv.x / 25), z0 = Math.floor(qv.z / 25);
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of G.get(`${x0 + a},${z0 + b}`) || []) if (P[j].distanceTo(qv) < W / 2 + 4) return false; return true; };
+    // Seuil réduit pour les murs posés tout près de la piste (Monaco), sinon chaque mur se jugerait « sur la piste »
+    const lim = Math.min(W / 2 + 4, Math.abs(off) - 0.3);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of G.get(`${x0 + a},${z0 + b}`) || []) if (P[j].distanceTo(qv) < lim) return false; return true; };
   const smooth = (f) => { const a = P.map((_, i) => f(i)), r = 10; return a.map((_, i) => { let s = 0; for (let k = -r; k <= r; k++) s += a[(i + k + N) % N]; return s / (2 * r + 1); }); };
-  const RO = smooth((i) => W / 2 + (Math.abs(K[i]) > 0.008 && sideOf(i) < 0 ? 28 : 9)), LO = smooth((i) => -W / 2 - (Math.abs(K[i]) > 0.008 && sideOf(i) > 0 ? 28 : 9));
+  const RO = MON ? P.map(() => W / 2 + 1.6) : smooth((i) => W / 2 + (Math.abs(K[i]) > 0.008 && sideOf(i) < 0 ? 28 : 9)), LO = MON ? P.map(() => -W / 2 - 1.6) : smooth((i) => -W / 2 - (Math.abs(K[i]) > 0.008 && sideOf(i) > 0 ? 28 : 9));
   function wall(off, h, mat, o = {}) {
     const y0 = o.y0 ?? -0.4, rep = o.rep || 4, pos = [], uv = [], idx = []; let open = false;
     for (let k = 0; k <= N; k++) { const i = k % N, ok = (!o.filter || o.filter(i)) && clear(i, off[i]), a = P[i].clone().addScaledVector(L[i], off[i]);
@@ -342,6 +460,10 @@ async function arcOpen(cfg) {
   const notPit = (i) => !inPit.has(i);
   const armco = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(64, 32, (c, w, h) => { c.fillStyle = "#c3c8d0"; c.fillRect(0, 0, w, h); c.fillStyle = "#9097a2"; c.fillRect(0, h * .2, w, 3); c.fillRect(0, h * .55, w, 3); c.fillStyle = "#5b616b"; c.fillRect(0, 0, 4, h); }) });
   wall(RO, 1.0, armco, { filter: notPit }); wall(LO, 1.0, armco);
+  // Barrières Tecpro (blocs bleus et blancs, bande rouge en haut) devant le rail, à l'extérieur des virages appuyés ; pas à Monaco (murs)
+  if (!MON) { const tecpro = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(64, 32, (c, w, h) => { c.fillStyle = "#1f4fa3"; c.fillRect(0, 0, w / 2, h); c.fillStyle = "#eef0f3"; c.fillRect(w / 2, 0, w / 2, h); c.fillStyle = "#c8102e"; c.fillRect(0, 0, w, h * 0.16); c.fillStyle = "rgba(0,0,0,.25)"; c.fillRect(w / 2 - 1, 0, 2, h); c.fillRect(w - 1, 0, 1, h); }) });
+    const outR = (i) => Math.abs(K[i]) > 0.008 && -sideOf(i) > 0, outL = (i) => Math.abs(K[i]) > 0.008 && -sideOf(i) < 0;
+    wall(RO.map((v) => v - 0.6), 1.25, tecpro, { filter: (i) => outR(i) && notPit(i), y0: -0.2, rep: 3 }); wall(LO.map((v) => v + 0.6), 1.25, tecpro, { filter: outL, y0: -0.2, rep: 3 }); }
   // Grillage de protection au-dessus des rails
   const fence = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, transparent: true, alphaTest: 0.35, map: canvasTex(64, 64, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = "rgba(205,210,220,.95)"; c.lineWidth = 2; for (let k = -w; k < w * 2; k += 16) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + h, h); c.stroke(); c.beginPath(); c.moveTo(k + h, 0); c.lineTo(k, h); c.stroke(); } c.fillStyle = "#6b717c"; c.fillRect(0, 0, 3, h); c.fillRect(0, 0, w, 3); }) });
   wall(RO, 4.2, fence, { y0: 1.0, rep: 2.5, filter: notPit, noShadow: true }); wall(LO, 4.2, fence, { y0: 1.0, rep: 2.5, noShadow: true });
@@ -352,7 +474,7 @@ async function arcOpen(cfg) {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(W + 4.5, 1.2, 0.8), steel); beam.position.y = 6.8; gantry.add(beam);
     gantry.position.copy(P[3]).y = H[3]; gantry.rotation.y = Math.atan2(T[3].x, T[3].z); scene.add(gantry); }
   { const mat = new THREE.MeshLambertMaterial({ map: crowd }), roof = new THREE.MeshLambertMaterial({ color: 0xe9ecf1 }), struct = new THREE.MeshLambertMaterial({ color: 0x8a9099 });
-    for (let k = -60; k <= 60; k += 20) {
+    for (let k = -60; k <= 60 && !(ODEC_DATA && OSMFIT); k += 20) {   // tribunes génériques, sauf si les vraies tribunes OSM sont posées
       const i = (k + N) % N, base = P[i].clone().addScaledVector(L[i], -(W / 2 + 26));
       if (!clear(i, -(W / 2 + 26)) || !clear(i, -(W / 2 + 40))) continue;
       const gs = new THREE.Group();
@@ -362,19 +484,21 @@ async function arcOpen(cfg) {
       gs.position.copy(base).y = H[i] - 0.3; gs.lookAt(P[i].x, H[i] - 0.3, P[i].z); gs.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(gs);
     } }
   let cloudsGrp = null;
-  { const cell = 40, grid = new Set(); P.forEach((p) => grid.add(`${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`));
+  { const cell = TH.cell, grid = new Set(); P.forEach((p) => grid.add(`${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`));
     const near = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid.has(`${Math.floor(x / cell) + a},${Math.floor(z / cell) + b}`)) return true; return false; };
-    const box = new THREE.Box3().setFromPoints(P), n = 700;
+    const box = new THREE.Box3().setFromPoints(P), n = Math.max(1, Math.round(TH.trees * (touch ? 0.6 : 1)));
     // Arbres : sapins (deux étages) et feuillus (boule irrégulière), teintes variées
     const pine1 = new THREE.InstancedMesh(new THREE.ConeGeometry(3.6, 7, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), n), pine2 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.5, 6, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
     const leafy = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.3, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), n);
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 3.4, 6), new THREE.MeshLambertMaterial({ color: 0x5b4330 }), n);
     const m = new THREE.Matrix4(), qq = new THREE.Quaternion(), s = new THREE.Vector3(), cc = new THREE.Color(); let c = 0, np = 0, nl = 0, tries = 0;
-    while (c < n && tries < 20000) { tries++;
-      const x = box.min.x - 250 + Math.random() * (box.max.x - box.min.x + 500), z = box.min.z - 250 + Math.random() * (box.max.z - box.min.z + 500);
+    while (c < n && TH.trees && tries < 30000) { tries++;
+      // Trois arbres sur quatre en bande le long de la piste (entre 20 et 110 m du bord) : une vraie forêt qui borde le circuit, pas des arbres éparpillés
+      let x, z; if (Math.random() < 0.75) { const i = Math.floor(Math.random() * N), off = (Math.random() < 0.5 ? -1 : 1) * (W / 2 + 20 + Math.random() * 90); x = P[i].x + L[i].x * off; z = P[i].z + L[i].z * off; }
+      else { x = box.min.x - 250 + Math.random() * (box.max.x - box.min.x + 500); z = box.min.z - 250 + Math.random() * (box.max.z - box.min.z + 500); }
       if (near(x, z)) continue; const k = 0.7 + Math.random() * 0.8, gy = groundH(x, z); qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6);
       m.compose(new THREE.Vector3(x, gy + 1.6, z), qq, new THREE.Vector3(k, k, k)); trunks.setMatrixAt(c, m);
-      if (Math.random() < .55) { s.set(k, k * (0.9 + Math.random() * .4), k); m.compose(new THREE.Vector3(x, gy + 3 + 3.5 * s.y, z), qq, s); pine1.setMatrixAt(np, m); m.compose(new THREE.Vector3(x, gy + 3 + 7.6 * s.y, z), qq, s); pine2.setMatrixAt(np, m);
+      if (Math.random() < TH.pine) { s.set(k, k * (0.9 + Math.random() * .4), k); m.compose(new THREE.Vector3(x, gy + 3 + 3.5 * s.y, z), qq, s); pine1.setMatrixAt(np, m); m.compose(new THREE.Vector3(x, gy + 3 + 7.6 * s.y, z), qq, s); pine2.setMatrixAt(np, m);
         cc.setHSL(.33 + Math.random() * .05, .45, .16 + Math.random() * .08); pine1.setColorAt(np, cc); pine2.setColorAt(np, cc); np++; }
       else { s.set(k * (0.9 + Math.random() * .4), k * (0.8 + Math.random() * .4), k * (0.9 + Math.random() * .4)); m.compose(new THREE.Vector3(x, gy + 3.4 + 3 * s.y, z), qq, s); leafy.setMatrixAt(nl, m); cc.setHSL(.22 + Math.random() * .1, .45 + Math.random() * .15, .2 + Math.random() * .1); leafy.setColorAt(nl, cc); nl++; }
       c++; }
@@ -387,6 +511,149 @@ async function arcOpen(cfg) {
     for (let k = 0; k < 16; k++) { const cg = new THREE.Group(), a = Math.random() * Math.PI * 2, r = 500 + Math.random() * 1700;
       for (let b = 0; b < 4; b++) { const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(40 + Math.random() * 40, 1), cloudMat); sp.position.set((b - 1.5) * 50 + Math.random() * 20, Math.random() * 15, Math.random() * 30); cg.add(sp); }
       cg.scale.set(1, 0.38, 0.7); cg.position.set(Math.cos(a) * r, H0 + 320 + Math.random() * 220, Math.sin(a) * r); cg.rotation.y = Math.random() * 3; cloudsGrp.add(cg); } }
+  /* Monaco réel : décor d'OpenStreetMap (© contributeurs OpenStreetMap, licence ODbL) calé sur le tracé du jeu.
+     Le circuit OSM est aligné sur le tracé OpenF1 par recherche de l'angle (au degré, puis affinée), du sens et du décalage
+     qui collent le mieux ; si le calage est mauvais (> 12 m en moyenne), on garde le décor généré. */
+  // Monaco : calage propre au décor ; Monza : même calage que la piste recollée sur l'axe OSM (décor fourni dans le même fichier)
+  const OSM = MON && cfg.osm ? osmAlign(cfg.osm) : ODEC_DATA && OSMFIT ? osmFromFit(OSMFIT) : null;
+  function osmFromFit(fit) {
+    const cell = 10, G3 = new Map(); P.forEach((p) => { const k = `${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`; if (!G3.has(k)) G3.set(k, []); G3.get(k).push(p); });
+    const near = (x, z) => { let best = 900; const gx = Math.floor(x / cell), gz = Math.floor(z / cell); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const p of G3.get(`${gx + a},${gz + b}`) || []) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) best = d; } return Math.sqrt(best); };
+    const pc = [0, 0]; P.forEach((p) => { pc[0] += p.x / N; pc[1] += p.z / N; });
+    return { tf: fit.tf, near, pc, err: fit.err };
+  }
+  function osmAlign(osm) {
+    const u = osm.unit || 0.1, R = []; (osm.race || []).forEach((w) => { for (let k = 0; k + 1 < w.length; k += 2) R.push([w[k] * u, w[k + 1] * u]); });
+    if (R.length < 30) return null;
+    const cell = 10, G2 = new Map(), key = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+    P.forEach((p) => { const k = key(p.x, p.z); if (!G2.has(k)) G2.set(k, []); G2.get(k).push(p); });
+    const near = (x, z) => { let best = 900; const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+      for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const p of G2.get(`${gx + a},${gz + b}`) || []) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) best = d; } return Math.sqrt(best); };
+    const step = Math.max(1, Math.floor(R.length / 250)), sub = R.filter((_, k) => k % step === 0);
+    const pc = [0, 0]; P.forEach((p) => { pc[0] += p.x / N; pc[1] += p.z / N; });
+    const rc = [0, 0]; sub.forEach((p) => { rc[0] += p[0] / sub.length; rc[1] += p[1] / sub.length; });
+    const err = (f, th, tx, tz, k = 1) => { const c = Math.cos(th) * k, s = Math.sin(th) * k;
+      const ds = sub.map(([e, n]) => { const ex = e - rc[0], ny = (n - rc[1]) * f; return near(c * ex - s * ny + tx, s * ex + c * ny + tz); }).sort((a, b) => a - b);
+      const m = Math.floor(ds.length * 0.8); let t = 0; for (let k = 0; k < m; k++) t += ds[k]; return t / m; };
+    // 1) Recherche grossière de l'angle (tous les 2°) pour chaque sens, on garde les 3 meilleurs départs de chaque sens
+    const starts = [];
+    for (const f of [1, -1]) { const c2 = []; for (let d = 0; d < 360; d += 2) { const th = (d * Math.PI) / 180; c2.push({ e: err(f, th, pc[0], pc[1]), f, th, tx: pc[0], tz: pc[1] }); } c2.sort((a, b) => a.e - b.e); starts.push(...c2.slice(0, 3)); }
+    // 2) Affinage par appariement au plus proche (ICP) : rotation et décalage optimaux recalculés 40 fois sur les 75 % de paires les plus proches
+    const nearP = (x, z) => { let best = Infinity, bp = null; const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+      for (let r = 2; r <= 8 && !bp; r += 3) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (const p of G2.get(`${gx + a},${gz + b}`) || []) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < best) { best = d; bp = p; } } return bp; };
+    let best = { e: 1e9 };
+    for (const s0 of starts) { let { f, th, tx, tz } = s0, k = 1;
+      for (let it = 0; it < 40; it++) { const c = Math.cos(th) * k, s = Math.sin(th) * k, pr = [];
+        for (const [e, n] of sub) { const ex = e - rc[0], ny = (n - rc[1]) * f, x = c * ex - s * ny + tx, z = s * ex + c * ny + tz, p = nearP(x, z); if (p) pr.push([ex, ny, p.x, p.z, (p.x - x) ** 2 + (p.z - z) ** 2]); }
+        pr.sort((a, b) => a[4] - b[4]); const kp = pr.slice(0, Math.max(10, Math.floor(pr.length * 0.75)));
+        let sx = 0, sy = 0, dx = 0, dz = 0; kp.forEach((q) => { sx += q[0] / kp.length; sy += q[1] / kp.length; dx += q[2] / kp.length; dz += q[3] / kp.length; });
+        let num = 0, den = 0, aa = 0; kp.forEach((q) => { const ax = q[0] - sx, ay = q[1] - sy, bx = q[2] - dx, bz = q[3] - dz; num += ax * bz - ay * bx; den += ax * bx + ay * bz; aa += ax * ax + ay * ay; });
+        th = Math.atan2(num, den); k = Math.min(1.05, Math.max(0.95, Math.hypot(num, den) / (aa || 1))); const c3 = Math.cos(th) * k, s3 = Math.sin(th) * k; tx = dx - (c3 * sx - s3 * sy); tz = dz - (s3 * sx + c3 * sy); }
+      const e = err(f, th, tx, tz, k); if (e < best.e) best = { e, f, th, tx, tz, k }; }
+    console.info(`Monaco : carte OpenStreetMap calée à ${best.e.toFixed(1).replace(".", ",")} m en moyenne du tracé (échelle ${best.k.toFixed(3)})`);
+    if (best.e > 12) return null;
+    const c = Math.cos(best.th) * best.k, s = Math.sin(best.th) * best.k;
+    return { err: best.e, near, pc, tf: (e, n) => { const ex = e * u - rc[0], ny = (n * u - rc[1]) * best.f; return [c * ex - s * ny + best.tx, s * ex + c * ny + best.tz]; } };
+  }
+  if (OSM) {
+    const o = cfg.osm || ODEC_DATA, lc = (h) => new THREE.Color(h).convertSRGBToLinear(), poly = (a) => { const pts = []; for (let k = 0; k + 1 < a.length; k += 2) pts.push(OSM.tf(a[k], a[k + 1])); if (pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.5) pts.pop(); return pts; };
+    // Bâtiments : murs extrudés à leur vraie hauteur, façades à fenêtres (un étage = 3,2 m), teintes de Monaco, toits plats
+    const win = canvasTex(64, 64, (c, w, h) => { c.fillStyle = "#ffffff"; c.fillRect(0, 0, w, h); c.fillStyle = "#3a414c"; c.fillRect(14, 16, 36, 30); c.fillStyle = "rgba(255,255,255,.8)"; c.fillRect(10, 46, 44, 4); c.fillStyle = "rgba(0,0,0,.08)"; c.fillRect(0, 58, w, 6); });
+    // Teintes : façades pastel à Monaco ; béton, enduit clair et brique en Lombardie (Monza) ; tribunes en gris béton avec toit clair
+    const pal = (MON ? ["#e8c99a", "#e3a989", "#f1e2c6", "#d9b26f", "#c97f63", "#efd9a8", "#e6e1d6", "#f0b9a0", "#cfc6b4", "#f4efe6"] : ["#d9d6cf", "#c9c5bc", "#e6e2da", "#b8b4ab", "#d8c3a5", "#c99a7a", "#ece8df"]).map(lc), roofs = ["#9b6a52", "#8f9399", "#b07a5a", "#c9c4ba"].map(lc), standC = lc("#9aa0a8"), standR = lc("#e9ecf1");
+    // Gradins : rangée de sièges sombre, marche claire, spectateurs en points de couleur
+    const seats = canvasTex(128, 64, (c, w, h) => { c.fillStyle = "#c9ccd2"; c.fillRect(0, 0, w, h); c.fillStyle = "#3b414c"; c.fillRect(0, 0, w, h * 0.62);
+      const cols = ["#c8102e", "#f2f2f2", "#1f4fa3", "#f2c200", "#2f8a7c", "#ff8000", "#14161b", "#9a5a2a"];
+      for (let i = 0; i < 70; i++) { c.fillStyle = cols[i % cols.length]; const x = Math.random() * (w - 4); c.fillRect(x, h * 0.12 + Math.random() * h * 0.3, 4, 7); } });
+    const white = lc("#ffffff"), sp = [], su = [], sc = [];
+    const wp = [], wu = [], wc = [], rp = [], rcol = []; let nb = 0, seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const blist = o.bs ? o.bs.map((a) => [a[0], a[1], a.slice(2)]) : (o.b || []).map((a) => [a[0], 0, a.slice(1)]);
+    for (const [h, isStand, ring] of blist) {
+      const pts = poly(ring); if (pts.length < 3) continue;
+      let cx = 0, cz = 0; pts.forEach((p) => { cx += p[0] / pts.length; cz += p[1] / pts.length; });
+      if (Math.hypot(cx - OSM.pc[0], cz - OSM.pc[1]) > 1100) continue;
+      let dmin = 1e9; for (const p of pts) dmin = Math.min(dmin, OSM.near(p[0], p[1])); if (dmin < W / 2 + 1.4) continue;   // empiète sur la piste (petit décalage de carte) : écarté
+      const base = groundH(cx, cz) - 1.5, top = base + 1.5 + h, col = isStand ? standC : pal[Math.floor(rnd() * pal.length)], rf = isStand ? standR : roofs[Math.floor(rnd() * roofs.length)];
+      // Les tribunes reçoivent une texture de gradins avec du public (une rangée tous les 0,9 m) au lieu des fenêtres
+      const [P_, U_, C_, pu, pv] = isStand ? [sp, su, sc, 3, 0.9] : [wp, wu, wc, 3.6, 3.2], cc = isStand ? white : col;
+      for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.3) continue;
+        P_.push(a[0], base, a[1], b[0], base, b[1], b[0], top, b[1], a[0], base, a[1], b[0], top, b[1], a[0], top, a[1]);
+        const uu = len / pu, vv = (top - base) / pv; U_.push(0, 0, uu, 0, uu, vv, 0, 0, uu, vv, 0, vv); for (let r = 0; r < 6; r++) C_.push(cc.r, cc.g, cc.b); }
+      THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []).forEach((t) => t.forEach((ix) => { rp.push(pts[ix][0], top, pts[ix][1]); rcol.push(rf.r, rf.g, rf.b); }));
+      nb++; }
+    const mk = (pos, colr, uvs, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(colr, 3)); if (uvs) g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+    if (nb) { if (wp.length) mk(wp, wc, wu, new THREE.MeshStandardMaterial({ map: win, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); mk(rp, rcol, null, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+      if (sp.length) mk(sp, sc, su, new THREE.MeshStandardMaterial({ map: seats, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })); }
+    // Eau (port Hercule, bassins) et parcs, posés à plat juste au-dessus du sol
+    const flat = (pts, y, mat) => { const tri = THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []), pos = []; tri.forEach((t) => t.forEach((ix) => pos.push(pts[ix][0], y, pts[ix][1])));
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); };
+    const waterM = new THREE.MeshStandardMaterial({ color: lc("#1f5f7c"), roughness: 0.12, metalness: 0.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
+    // Une zone qui contient un morceau de piste (le parc de Monza englobe tout le circuit) n'est pas posée : elle recouvrirait l'asphalte
+    const hasTrack = (pts) => { for (let i = 0; i < N; i += 15) { const x = P[i].x, z = P[i].z; let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } if (ins) return true; } return false; };
+    (o.water || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3 && !hasTrack(pts)) flat(pts, Math.max(SEA_Y + 0.05, Math.min(...pts.map((p) => groundH(p[0], p[1]))) + 0.15), waterM); });
+    // La mer : surface d'eau côté large, à hauteur de la mer ; visible là où le terrain a été creusé
+    if (SEA && SEA_C) { const g = new THREE.PlaneGeometry(9000, 9000); g.rotateX(-Math.PI / 2); const sea = new THREE.Mesh(g, waterM); sea.position.set(SEA_C[0], SEA_Y, SEA_C[1]); sea.receiveShadow = true; scene.add(sea); console.info("Monaco : mer posée le long de la vraie côte"); }
+    const parkM = new THREE.MeshStandardMaterial({ color: lc("#5e8f45"), roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }), parkPolys = [];
+    (o.park || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3 && !hasTrack(pts)) { let y = 0; pts.forEach((p) => (y += groundH(p[0], p[1]) / pts.length)); flat(pts, y + 0.08, parkM); parkPolys.push(pts); } });
+    // Arbres dans les parcs (pins parasols et feuillus en boule)
+    { const inside = (pts, x, z) => { let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } return ins; };
+      const nT = touch ? 260 : 520, tr2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.8, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), nT);
+      const tk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.35, 3, 6), new THREE.MeshStandardMaterial({ color: lc("#6a5040"), roughness: 1 }), nT), m4 = new THREE.Matrix4(), cl = new THREE.Color(); let n = 0;
+      for (let tries = 0; n < nT && tries < nT * 30 && parkPolys.length; tries++) { const pp = parkPolys[Math.floor(rnd() * parkPolys.length)], xs = pp.map((p) => p[0]), zs = pp.map((p) => p[1]);
+        const x = Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), z = Math.min(...zs) + rnd() * (Math.max(...zs) - Math.min(...zs)); if (!inside(pp, x, z) || OSM.near(x, z) < W / 2 + 4) continue;
+        const gy = groundH(x, z), k = 0.7 + rnd() * 0.6; m4.makeScale(k, k * 0.8, k).setPosition(x, gy + 4 * k, z); tr2.setMatrixAt(n, m4); m4.makeScale(k, k, k).setPosition(x, gy + 1.5 * k, z); tk.setMatrixAt(n, m4);
+        cl.setHSL(0.24 + rnd() * 0.08, 0.45, 0.22 + rnd() * 0.1); tr2.setColorAt(n, cl); n++; }
+      tr2.count = tk.count = n; tr2.castShadow = true; scene.add(tr2, tk); }
+    // Vraie forêt (zones boisées OSM, parc de Monza) : arbres plantés dans ces zones, à moins de 250 m de la piste (là où on les voit),
+    // jamais à moins de 12 m du bord ; surtout des feuillus à Monza, surtout des résineux à Spa (Ardennes)
+    if ((o.forest || []).length) {
+      const inside = (pts, x, z) => { let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } return ins; };
+      const cellF = 50, GF = new Set(); P.forEach((p) => GF.add(`${Math.floor(p.x / cellF)},${Math.floor(p.z / cellF)}`));
+      const close = (x, z) => { const gx = Math.floor(x / cellF), gz = Math.floor(z / cellF); for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) if (GF.has(`${gx + a},${gz + b}`)) return true; return false; };
+      const polys = o.forest.map(poly).filter((p) => p.length >= 3).map((pts) => { const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]); return { pts, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })
+        .filter((f) => close((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2) || close(f.x0, f.z0) || close(f.x1, f.z1));
+      const area = polys.map((f) => (f.x1 - f.x0) * (f.z1 - f.z0)), tot = area.reduce((a, b) => a + b, 0) || 1, nF = touch ? 1400 : 3200;
+      const leafG = new THREE.IcosahedronGeometry(3.4, 1), pineG = new THREE.ConeGeometry(3, 9, 7), trunkG = new THREE.CylinderGeometry(0.3, 0.45, 4, 6);
+      const leaf = new THREE.InstancedMesh(leafG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), nF), pine = new THREE.InstancedMesh(pineG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), nF);
+      const trunk = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: lc("#5b4330"), roughness: 1 }), nF), m4 = new THREE.Matrix4(), cl = new THREE.Color(); let nl = 0, np = 0, nt = 0;
+      for (let tries = 0; nt < nF && tries < nF * 12 && polys.length; tries++) {
+        let r = rnd() * tot, k = 0; while (k < polys.length - 1 && r > area[k]) { r -= area[k]; k++; }
+        const f = polys[k], x = f.x0 + rnd() * (f.x1 - f.x0), z = f.z0 + rnd() * (f.z1 - f.z0);
+        if (!inside(f.pts, x, z) || OSM.near(x, z) < W / 2 + 12 || !close(x, z)) continue;
+        const gy = groundH(x, z), s = 0.75 + rnd() * 0.7;
+        m4.makeScale(s, s, s).setPosition(x, gy + 2 * s, z); trunk.setMatrixAt(nt++, m4);
+        if (rnd() < (CID === "spa" ? 0.3 : 0.82)) { m4.makeScale(s * (0.9 + rnd() * 0.3), s * (0.85 + rnd() * 0.3), s * (0.9 + rnd() * 0.3)).setPosition(x, gy + 6.2 * s, z); leaf.setMatrixAt(nl, m4); cl.setHSL(0.22 + rnd() * 0.08, 0.42 + rnd() * 0.15, 0.2 + rnd() * 0.09); leaf.setColorAt(nl++, cl); }
+        else { m4.makeScale(s, s, s).setPosition(x, gy + 7.5 * s, z); pine.setMatrixAt(np, m4); cl.setHSL(0.33 + rnd() * 0.04, 0.45, 0.15 + rnd() * 0.06); pine.setColorAt(np++, cl); } }
+      leaf.count = nl; pine.count = np; trunk.count = nt; leaf.castShadow = pine.castShadow = true; scene.add(leaf, pine, trunk);
+      console.info(`${cfg.circuit} : ${nt} arbres dans les vraies zones boisées OpenStreetMap`);
+    }
+    // Tunnel : sur la portion du tracé marquée « tunnel » dans OSM, plafond à 6 m, murs pleins et rampe lumineuse
+    // Un point de piste est « en tunnel » s'il est à moins de 7 m d'un tronçon de rue en tunnel ; on ne garde que les suites d'au moins 60 m
+    // (les tunnels routiers qui passent sous le circuit en le croisant ne doivent pas mettre un plafond sur la piste)
+    const segs = []; (o.tunnel || []).forEach((a) => { const pts = poly(a); for (let k = 1; k < pts.length; k++) segs.push([pts[k - 1], pts[k]]); });
+    const dSeg = (x, z, [a, b]) => { const vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / l2)); return Math.hypot(a[0] + vx * t - x, a[1] + vz * t - z); };
+    const inTun = P.map((p) => segs.some((sg) => dSeg(p.x, p.z, sg) < 7)), TUN = new Set();
+    for (let i = 0; i < N; i++) { if (!inTun[i] || inTun[(i - 1 + N) % N]) continue; let j = i; while (inTun[j % N] && j - i < N) j++; if (j - i >= 20) for (let k = i; k < j; k++) TUN.add(k % N); }
+    if (TUN.size > 10) { const inT = (i) => TUN.has(i), conc = new THREE.MeshLambertMaterial({ color: 0x8d8a84 });
+      const roof = strip(-W / 2 - 2.2, W / 2 + 2.2, 6.2, conc, inT); roof.castShadow = true;
+      wall(P.map(() => W / 2 + 2.2), 6.3, conc, { filter: inT, y0: -0.4 }); wall(P.map(() => -W / 2 - 2.2), 6.3, conc, { filter: inT, y0: -0.4 });
+      strip(-0.5, 0.5, 6.15, new THREE.MeshBasicMaterial({ color: 0xfff1cf }), inT); }
+    console.info(`${cfg.circuit} : ${nb} bâtiments OpenStreetMap, tunnel sur ${Math.round(TUN.size * DS)} m`);
+  }
+  // Monaco sans données OSM : immeubles aux façades colorées des deux côtés, juste derrière les murs (jamais sur une autre portion de piste)
+  if (MON && !OSM) {
+    const facade = (base) => canvasTex(128, 256, (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h);
+      for (let y = 12; y < h - 10; y += 24) for (let x = 8; x < w - 10; x += 20) { c.fillStyle = "rgba(38,46,58,.78)"; c.fillRect(x, y, 11, 15); c.fillStyle = "rgba(255,255,255,.6)"; c.fillRect(x - 2, y + 15, 15, 2); }
+      c.fillStyle = "rgba(0,0,0,.12)"; c.fillRect(0, h - 22, w, 22); });
+    const mats = ["#e8c99a", "#e3a989", "#f1e2c6", "#d9b26f", "#c97f63", "#efd9a8", "#d8d2c4", "#f0b9a0"].map((cl) => new THREE.MeshLambertMaterial({ map: facade(cl) })), roofM = new THREE.MeshLambertMaterial({ color: 0x9b6a52 }), geo = new THREE.BoxGeometry(1, 1, 1);
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < N; i += 7) for (const s of [-1, 1]) {
+      const wd = 16 + rnd() * 12, dp = 12 + rnd() * 8, ht = 12 + rnd() * (rnd() < 0.2 ? 45 : 18), off = s * (W / 2 + 1.6 + 2.5 + dp / 2);
+      if (!clear(i, off) || !clear(i, off + s * dp / 2) || !clear(i, s * (W / 2 + 4.6))) continue;
+      const mf = mats[Math.floor(rnd() * mats.length)], b = new THREE.Mesh(geo, [mf, mf, roofM, roofM, mf, mf]), p = P[i].clone().addScaledVector(L[i], off);
+      b.scale.set(dp, ht, wd); b.position.set(p.x, H[i] + ht / 2 - 0.3, p.z); b.rotation.y = Math.atan2(T[i].x, T[i].z); b.castShadow = b.receiveShadow = true; scene.add(b); }
+  }
   // Stands : voie, muret et garages
   if (inPit.size) {
     const pf = PIT.filter((i) => inPit.has(i)), pitSet = (i) => inPit.has(i);
@@ -406,9 +673,9 @@ async function arcOpen(cfg) {
   { const straight = smooth((i) => (Math.abs(K[i]) < 0.003 ? 1 : 0)), offH = P.map((_, i) => (Math.floor(i / 70) % 2 ? 1 : -1) * (W / 2 + 7.2));
     const ads = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(512, 64, (c, w, h) => { const t = [["#c8102e", "DUEL DE RYTHME"], ["#14161b", "BATS LE VAINQUEUR"], ["#1f4fa3", "ARCADE GP"]];
       t.forEach(([bg, tx], k) => { c.fillStyle = bg; c.fillRect(k * w / 3, 0, w / 3, h); c.fillStyle = "#fff"; c.font = "bold 22px Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(tx, k * w / 3 + w / 6, h / 2 + 1); }); }) });
-    wall(offH, 1.1, ads, { y0: 0, rep: 24, filter: (i) => straight[i] > 0.97 && i % 70 < 45 && notPit(i) && i > 8 && i < N - 14 }); }
+    wall(offH, 1.1, ads, { y0: 0, rep: 24, filter: (i) => !MON && straight[i] > 0.97 && i % 70 < 45 && notPit(i) && i > 8 && i < N - 14 }); }
   // Murs de pneus à l'extérieur des gros virages, devant le rail
-  { const pos = []; for (let i = 0; i < N; i++) { if (Math.abs(K[i]) <= 0.008) continue; const s = -sideOf(i), off = s > 0 ? RO[i] - 1 : LO[i] + 1; if (!clear(i, off)) continue;
+  { const pos = []; for (let i = 0; i < N; i++) { if (MON || Math.abs(K[i]) <= 0.008) continue; const s = -sideOf(i), off = s > 0 ? RO[i] - 1 : LO[i] + 1; if (!clear(i, off)) continue;
       for (let a = 0; a < 2; a++) for (let r = 0; r < 2; r++) { const p = P[i].clone().lerp(P[(i + 1) % N], a / 2).addScaledVector(L[i], off - s * r * 0.7); pos.push([p.x, H[i] + 0.45, p.z]); } }
     const tyres = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.36, 0.9, 10), new THREE.MeshLambertMaterial({ color: 0x1b1c20 }), Math.max(1, pos.length)), mm = new THREE.Matrix4();
     pos.forEach((p, k) => { mm.makeTranslation(p[0], p[1], p[2]); tyres.setMatrixAt(k, mm); }); tyres.count = pos.length; tyres.castShadow = true; scene.add(tyres); }
@@ -432,16 +699,39 @@ async function arcOpen(cfg) {
     let v = 0; gT = new Float32Array(FIN + 1); for (let j = 0; j < FIN; j++) { const v1 = Math.min(gV[(START + j) % N], Math.sqrt(v * v + 2 * G_ACC * k * k * DS)); gT[j + 1] = gT[j] + 2 * DS / (v + v1 || 1); v = v1; }
     GHOST_TOTAL = gT[FIN];
   }
-  // Panneaux de freinage 3, 2, 1 (150, 100 et 50 m avant l'entrée des virages qui demandent un vrai freinage)
+  /* Trajectoire idéale : ligne de courbure minimale dans la largeur de la piste (extérieur, corde, extérieur),
+     puis vitesse conseillée : adhérence prudente en virage, moteur du joueur en accélération, freinage à 26 m/s² (marge sur les 34 réels) */
+  const RL = new Float32Array(N), RLW = W / 2 - 1.3, vRec = new Float32Array(N), RLC = new Float32Array(N);
+  // Vraie trajectoire : si la piste suit l'axe OSM, la ligne est l'écart réel entre le chemin GPS du vainqueur et cet axe (lissé sur ±12 m
+  // pour gommer le bruit du GPS). Sinon (pas d'axe OSM), ligne de courbure minimale calculée.
+  if (GPS) { const cellG = 15, GG = new Map(); GPS.forEach((p, k) => { const kk = `${Math.floor(p[0] / cellG)},${Math.floor(p[1] / cellG)}`; if (!GG.has(kk)) GG.set(kk, []); GG.get(kk).push(p); });
+    const raw2 = new Float32Array(N);
+    for (let i = 0; i < N; i++) { let best = Infinity, bp = null; const gx = Math.floor(P[i].x / cellG), gz = Math.floor(P[i].z / cellG);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const p of GG.get(`${gx + a},${gz + b}`) || []) { const d = (p[0] - P[i].x) ** 2 + (p[1] - P[i].z) ** 2; if (d < best) { best = d; bp = p; } }
+      raw2[i] = bp ? (bp[0] - P[i].x) * L[i].x + (bp[1] - P[i].z) * L[i].z : 0; }
+    for (let i = 0; i < N; i++) { let s = 0; for (let k = -4; k <= 4; k++) s += raw2[(i + k + N) % N]; RL[i] = Math.max(-RLW, Math.min(RLW, s / 9)); } }
+  { for (let it = 0; it < (GPS ? 0 : 420); it++) { const kk = it < 220 ? 6 : 3;
+      for (let i = 0; i < N; i++) { const a = (i - kk + N) % N, b = (i + kk) % N;
+        const tx = (P[a].x + L[a].x * RL[a] + P[b].x + L[b].x * RL[b]) / 2 - P[i].x, tz = (P[a].z + L[a].z * RL[a] + P[b].z + L[b].z * RL[b]) / 2 - P[i].z;
+        RL[i] += (Math.max(-RLW, Math.min(RLW, tx * L[i].x + tz * L[i].z)) - RL[i]) * 0.5; } }
+    const rx = (i) => P[i].x + L[i].x * RL[i], rz = (i) => P[i].z + L[i].z * RL[i];
+    for (let i = 0; i < N; i++) { const a = (i - 2 + N) % N, b = (i + 2) % N, h1 = Math.atan2(rx(i) - rx(a), rz(i) - rz(a)), h2 = Math.atan2(rx(b) - rx(i), rz(b) - rz(i));
+      let d = h2 - h1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; RLC[i] = Math.abs(d) / (4 * DS); }
+    for (let pass = 0; pass < 2; pass++) { const c = RLC.slice(); for (let i = 0; i < N; i++) RLC[i] = (c[(i - 1 + N) % N] + c[i] + c[(i + 1) % N]) / 3; }
+    for (let i = 0; i < N; i++) vRec[i] = Math.min(90, Math.sqrt(34 / Math.max(1e-4, RLC[i])));
+    for (let r = 0; r < 2; r++) {
+      for (let i = 1; i < N * 2; i++) { const a = i % N, b = (i - 1) % N, eng = 13 * Math.max(0.05, 1 - (vRec[b] / 93) ** 2); vRec[a] = Math.min(vRec[a], Math.sqrt(vRec[b] ** 2 + 2 * eng * DS)); }
+      for (let i = N * 2; i > 0; i--) { const a = i % N, b = (i + 1) % N; vRec[a] = Math.min(vRec[a], Math.sqrt(vRec[b] ** 2 + 2 * 26 * DS)); } } }
+  // Panneaux de freinage 3, 2, 1 (150, 100 et 50 m avant l'entrée des virages qui demandent un vrai freinage, chicanes comprises)
   { const board = (n) => new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(64, 64, (c, w, h) => { c.fillStyle = "#f4f4f4"; c.fillRect(0, 0, w, h); c.strokeStyle = "#14161b"; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6); c.fillStyle = "#14161b"; c.font = "bold 44px Arial, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(n), w / 2, h / 2 + 3); }) });
     const mats = [null, board(1), board(2), board(3)], postM = new THREE.MeshLambertMaterial({ color: 0x30343c }), panelG = new THREE.PlaneGeometry(1.3, 1.3), postG = new THREE.BoxGeometry(0.12, 1.6, 0.12);
     let lastApex = -999, nb = 0;
     for (let i = 0; i < N; i++) {
-      const v = gV0[i]; let isMin = v < 70; for (let k = -30; k <= 30 && isMin; k++) if (gV0[(i + k + N) % N] < v) isMin = false;
-      if (!isMin || i - lastApex < 40) continue; lastApex = i;
-      let t = i; while (gV0[(t - 1 + N) % N] < v * 1.08 && i - t < 80) t--;
-      let b = t; while (gV0[(b - 1 + N) % N] > gV0[(b + N) % N] && t - b < 200) b--;
-      if ((t - b) * DS < 45) continue;
+      const v = vRec[i]; let isMin = v < 75; for (let k = -20; k <= 20 && isMin; k++) if (vRec[(i + k + N) % N] < v) isMin = false;
+      if (!isMin || i - lastApex < 25) continue; lastApex = i;
+      let t = i; while (vRec[(t - 1 + N) % N] < v * 1.08 && i - t < 80) t--;
+      let b = t; while (vRec[(b - 1 + N) % N] > vRec[(b + N) % N] && t - b < 200) b--;
+      if ((t - b) * DS < 24 || vRec[(b + N) % N] - v < 10) continue;
       const s = -sideOf(i);
       [3, 2, 1].forEach((n) => { const j = (((t - Math.round((n * 50) / DS)) % N) + N) % N; if ((t - j + N) % N > (t - b) + 25 || !clear(j, s * (W / 2 + 4.5))) return;
         const g = new THREE.Group(), p = P[j].clone().addScaledVector(L[j], s * (W / 2 + 4.5));
@@ -449,6 +739,60 @@ async function arcOpen(cfg) {
         const pan = new THREE.Mesh(panelG, mats[n]); pan.position.y = 1.9; g.add(pan);
         g.position.set(p.x, H[j] - 0.1, p.z); g.rotation.y = Math.atan2(T[j].x, T[j].z) + Math.PI; g.traverse((o) => (o.castShadow = !!o.isMesh)); scene.add(g); nb++; }); }
     q("tip").hidden = !nb; }
+  // Trace de gomme : l'asphalte est plus sombre là où passent les voitures, c'est-à-dire sur la trajectoire idéale
+  strip((i) => RL[i] - 1.1, (i) => RL[i] + 1.1, 0.025, new THREE.MeshLambertMaterial({ color: 0x1c1d21, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), null, 8);
+  // Ligne au sol : verte = accélère, jaune = lève le pied, rouge = freine. Elle rougit plus tôt si tu arrives trop vite (freinage nécessaire > 22 m/s²).
+  // Affichage comme dans les jeux F1 récents : des flèches posées sur la trajectoire tous les 9 m, seulement sur les ~170 m devant la voiture,
+  // qui apparaissent en fondu devant elle et s'estompent au loin. Elles avancent avec la voiture.
+  const RLB = new Uint8Array(N), RL_C = [[0.16, 0.85, 0.36], [1.0, 0.78, 0.1], [1.0, 0.15, 0.1]];
+  for (let i = 0; i < N; i++) { const dv = (vRec[(i + 1) % N] ** 2 - vRec[i] ** 2) / (2 * DS); RLB[i] = dv < -6 ? 2 : dv < 0.5 && vRec[i] < 86 ? 1 : 0; }
+  // Couleurs réelles : télémétrie du meilleur tour du vainqueur (rouge = il freinait, jaune = gaz partiel, vert = pied au plancher).
+  // Chaque relevé est placé à sa fraction du tour ; chaque point de piste prend le relevé le plus proche.
+  if (Array.isArray(cfg.tel) && cfg.tel.length > 50) {
+    const tl = cfg.tel.slice().sort((a, b) => a[0] - b[0]); let k = 0;
+    for (let i = 0; i < N; i++) { const f = i / N; while (k < tl.length - 1 && Math.abs(tl[k + 1][0] - f) <= Math.abs(tl[k][0] - f)) k++; const s = tl[k]; RLB[i] = s[2] ? 2 : s[1] < 95 ? 1 : 0; }
+    console.info(`${cfg.circuit} : couleurs de la trajectoire tirées de la télémétrie réelle (${tl.length} relevés)`);
+  }
+  const CH = 3, M = Math.floor(N / CH), rlPos = new Float32Array(M * 18), rlCol = new Float32Array(M * 24), rlIdx = [], rlG = new THREE.BufferGeometry();
+  // Une flèche « ^ » longue : 2,2 m de large, 4,4 m dans le sens de la marche, bras de 1,6 m. Vue en rasant depuis la caméra,
+  // une flèche courte s'écrasait à quelques pixels ; la hauteur de chaque sommet suit le relief de la piste.
+  const SHAPE = [[-1.1, -1.6], [-1.1, -3.2], [0, 1.2], [0, -0.4], [1.1, -1.6], [1.1, -3.2]];
+  for (let c = 0; c < M; c++) { const i = c * CH, cx = P[i].x + L[i].x * RL[i], cz = P[i].z + L[i].z * RL[i];
+    SHAPE.forEach(([x, z], v) => rlPos.set([cx + L[i].x * x + T[i].x * z, hS(S[i] + z) + 0.05, cz + L[i].z * x + T[i].z * z], c * 18 + v * 3));
+    const o = c * 6; rlIdx.push(o, o + 1, o + 3, o, o + 3, o + 2, o + 2, o + 3, o + 5, o + 2, o + 5, o + 4); }
+  rlG.setAttribute("position", new THREE.BufferAttribute(rlPos, 3)); rlG.setAttribute("aC", new THREE.BufferAttribute(rlCol, 4)); rlG.setIndex(rlIdx); rlG.attributes.aC.setUsage(THREE.DynamicDrawUsage);
+  const rlMesh = new THREE.Mesh(rlG, new THREE.ShaderMaterial({ vertexShader: "attribute vec4 aC; varying vec4 vC; void main(){ vC = aC; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "varying vec4 vC; void main(){ if (vC.a < 0.01) discard; gl_FragColor = vC; }", transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  rlMesh.frustumCulled = false; rlMesh.renderOrder = 1; scene.add(rlMesh);
+  const rlSet = (c, kind, a) => { const col = RL_C[kind]; for (let v = 0; v < 6; v++) rlCol.set([col[0], col[1], col[2], a], c * 24 + v * 4); };
+  let rlLit = [];
+  function rlPaintAll() { rlCol.fill(0); rlLit = []; rlG.attributes.aC.needsUpdate = true; rlMesh.visible = set.line !== 0; }
+  // Guidage adouci (choix validé) : 7 flèches au plus, de 15 à 80 m devant ; elles partent d'un écart LISSÉ dans le temps (pas de saut d'une image
+  // à l'autre) et rejoignent la vraie ligne ; une couleur fixe par zone (télémétrie), sans clignotement ; fondu de sortie si la voiture quitte la
+  // piste, s'écarte de plus de 7 m de la ligne, recule ou est accidentée.
+  let rlOff = null, rlShow = 1, rlLast = performance.now();
+  function rlUpdate() {
+    const now = performance.now(), dt = Math.min(0.1, (now - rlLast) / 1000); rlLast = now;
+    rlLit.forEach((c) => rlSet(c, 0, 0)); rlLit = [];
+    const ci = car.i, off = (car.x - P[ci].x) * L[ci].x + (car.z - P[ci].z) * L[ci].z;
+    rlOff = rlOff == null ? off : rlOff + (off - rlOff) * Math.min(1, dt * 2.5);
+    const ok = Math.abs(off) < W / 2 + 0.5 && Math.abs(off - RL[ci]) < 7 && car.v > -0.3 && !(crash > 0);
+    rlShow += ((ok ? 1 : 0) - rlShow) * Math.min(1, dt * (ok ? 2 : 5)); if (rlShow < 0.02) { rlG.attributes.aC.needsUpdate = true; return; }
+    // Distance à la voiture mesurée en continu (et plus par crans de 3 m) : sinon, dans les virages, chaque cran décalait les flèches d'un coup (effet accordéon)
+    const along = ((car.x - P[ci].x) * T[ci].x + (car.z - P[ci].z) * T[ci].z) / DS;
+    const latAt = (k, dd) => { const w = Math.min(1, Math.max(0, (dd - 5) / 14)), ww = w * w * (3 - 2 * w); return rlOff * (1 - ww) + RL[(k + N) % N] * ww; };
+    for (let d = 5; d <= 27; d++) { const i = (ci + d) % N; if (i % CH) continue; const c = i / CH; if (c >= M) continue;
+      const kind = RLB[i]; if (set.line === 1 && kind !== 2) continue;
+      const dd = d - along, a = rlShow * (kind === 2 ? 0.8 : kind === 1 ? 0.7 : 0.6) * Math.max(0, Math.min(1, (dd - 4) / 3)) * Math.max(0, Math.min(1, (27 - dd) / 6));
+      if (a < 0.01) continue;
+      const lat = latAt(i, dd), px = P[i].x + L[i].x * lat, pz = P[i].z + L[i].z * lat;
+      // Chaque flèche suit la direction de la courbe qu'elle dessine (pente latérale), au lieu de rester dans l'axe de la piste
+      const slope = (latAt(i + 1, dd + 1) - latAt(i - 1, dd - 1)) / (2 * DS), fl = Math.hypot(1, slope);
+      const fx = (T[i].x + L[i].x * slope) / fl, fz = (T[i].z + L[i].z * slope) / fl, sx = (L[i].x - T[i].x * slope) / fl, sz = (L[i].z - T[i].z * slope) / fl;
+      SHAPE.forEach(([x, z], v) => rlPos.set([px + sx * x + fx * z, hS(S[i] + z) + 0.05, pz + sz * x + fz * z], c * 18 + v * 3));
+      rlSet(c, kind, a); rlLit.push(c); }
+    rlG.attributes.aC.needsUpdate = true; rlG.attributes.position.needsUpdate = true;
+  }
   // Position continue du fantôme à l'instant t (distance interpolée, pas de saut d'un point à l'autre)
   const ghostAt = (t) => { let lo = 0, hi = FIN; while (lo < hi) { const m = (lo + hi) >> 1; if (gT[m] < t) lo = m + 1; else hi = m; } const i = Math.max(0, Math.min(FIN - 1, lo - 1)), f = Math.max(0, Math.min(1, (t - gT[i]) / ((gT[i + 1] - gT[i]) || 1))); return (i + f) * LEN / N; };
 
@@ -460,13 +804,13 @@ async function arcOpen(cfg) {
     player.traverse((o) => o.isMesh && keep.add(o)); ghost.traverse((o) => o.isMesh && keep.add(o));
     const special = new Map([[armco, { metalness: .55, roughness: .42 }], [fence, { metalness: .6, roughness: .4 }], [kerbMat, { roughness: WET ? .25 : .55 }]]);
     const toStd = (m) => { if (!m || !(m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return m; if (conv.has(m)) return conv.get(m);
-      const n = new THREE.MeshStandardMaterial({ map: m.map, color: m.map ? m.color.clone() : lin(m.color), transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, flatShading: m.flatShading, vertexColors: m.vertexColors, fog: m.fog, emissive: lin(m.emissive || 0), roughness: .9, metalness: 0, depthWrite: m.depthWrite, envMapIntensity: .3 });
+      const n = new THREE.MeshStandardMaterial({ map: m.map, color: m.map ? m.color.clone() : lin(m.color), transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, flatShading: m.flatShading, vertexColors: m.vertexColors, fog: m.fog, emissive: lin(m.emissive || 0), roughness: .9, metalness: 0, depthWrite: m.depthWrite, envMapIntensity: .3, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits });
       Object.assign(n, special.get(m) || {}); if (WET && !m.map && m.color.getHex() === 0x5d6168) n.roughness = .3; conv.set(m, n); m.dispose(); return n; };
     scene.traverse((o) => { if (!o.isMesh || keep.has(o)) return; o.material = Array.isArray(o.material) ? o.material.map(toStd) : toStd(o.material); });
     // Asphalte : grain en relief, trace de gomme plus lisse ; sous la pluie, sombre et brillant
     const a2 = canvasTex(512, 512, (c, w, h) => { noise(c, w, h, "#3d4046", .32, 50000); const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(.3, "rgba(0,0,0,0)"); g.addColorStop(.42, "rgba(10,10,12,.35)"); g.addColorStop(.55, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(0, 0, w, h); });
-    const bump = canvasTex(256, 256, (c, w, h) => noise(c, w, h, "#808080", .9, 30000)); bump.encoding = THREE.LinearEncoding;
-    const rough = canvasTex(64, 64, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "#e6e6e6"); g.addColorStop(.42, "#8a8a8a"); g.addColorStop(.55, "#e6e6e6"); g.addColorStop(1, "#e6e6e6"); c.fillStyle = g; c.fillRect(0, 0, w, h); }); rough.encoding = THREE.LinearEncoding;
+    const bump = canvasTex(256, 256, (c, w, h) => noise(c, w, h, "#808080", .9, 30000)); bump.colorSpace = THREE.NoColorSpace;
+    const rough = canvasTex(64, 64, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, "#e6e6e6"); g.addColorStop(.42, "#8a8a8a"); g.addColorStop(.55, "#e6e6e6"); g.addColorStop(1, "#e6e6e6"); c.fillStyle = g; c.fillRect(0, 0, w, h); }); rough.colorSpace = THREE.NoColorSpace;
     asphaltMat.material = new THREE.MeshStandardMaterial({ map: a2, bumpMap: bump, bumpScale: WET ? .01 : .03, roughnessMap: WET ? null : rough, roughness: WET ? .24 : 1, color: WET ? new THREE.Color(.42, .44, .47) : new THREE.Color(1, 1, 1), envMapIntensity: WET ? .38 : .3, side: THREE.DoubleSide });
     a2.repeat.set(1, 1); bump.repeat.set(2, 2);
     // La voiture du joueur : carrosserie vernie, carbone tissé, pneus mats, jantes métal
@@ -484,11 +828,13 @@ async function arcOpen(cfg) {
     [-1, 1].forEach((s) => { const b = new THREE.Mesh(new THREE.PlaneGeometry(1.25, .13), band); b.position.set(s * .728, .33, -.35); b.rotation.y = s * Math.PI / 2; player.add(b);
       const t = new THREE.Mesh(new THREE.PlaneGeometry(1.2, .15), name); t.position.set(s * .732, .33, -.35); t.rotation.y = s * Math.PI / 2; player.add(t);
       const n = new THREE.Mesh(new THREE.PlaneGeometry(.3, .3), num); n.position.set(s * .015, .68, -1.72); n.rotation.y = s * Math.PI / 2; player.add(n); });
-    const sh = canvasTex(64, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); g.addColorStop(0, "rgba(0,0,0,.62)"); g.addColorStop(.5, "rgba(0,0,0,.4)"); g.addColorStop(.8, "rgba(0,0,0,.12)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.save(); c.translate(0, 0); c.scale(1, h / w); c.fillStyle = g; c.fillRect(0, 0, w, w); c.restore(); }); sh.wrapS = sh.wrapT = THREE.ClampToEdgeWrapping;
-    const cs = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 5.4), new THREE.MeshBasicMaterial({ map: sh, transparent: true, depthWrite: false })); cs.rotation.x = -Math.PI / 2; cs.position.set(0, .04, -.1); cs.renderOrder = 2; player.add(cs); }
+    const sh = canvasTex(64, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); g.addColorStop(0, "rgba(0,0,0,.78)"); g.addColorStop(.55, "rgba(0,0,0,.55)"); g.addColorStop(.82, "rgba(0,0,0,.16)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.save(); c.translate(0, 0); c.scale(1, h / w); c.fillStyle = g; c.fillRect(0, 0, w, w); c.restore(); }); sh.wrapS = sh.wrapT = THREE.ClampToEdgeWrapping;
+    const cs = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 5.4), new THREE.MeshBasicMaterial({ map: sh, transparent: true, depthWrite: false })); cs.rotation.x = -Math.PI / 2; cs.position.set(0, .04, -.1); cs.renderOrder = 2; player.add(cs); player.userData.cs = cs; }
   // Ciel calculé (atmosphère) : il sert aussi de reflet à toutes les matières ; couvert et gris s'il a plu pendant le GP
   const SUN = new THREE.Vector3(-60, 120, 40).normalize();
   sun.intensity = WET ? .7 : 1.9; sun.color.copy(lin(WET ? 0xdfe5ec : 0xffe2b8)); hemi.intensity = WET ? .9 : .45; hemi.color.copy(lin(WET ? 0xb8c0ca : 0xbcd2ff));
+  // Versions récentes : lumières en unités physiques ; soleil réglé à l'œil (×1,5) pour retrouver le contraste de l'ancienne version
+  sun.intensity *= 1.5;
   scene.fog = new THREE.Fog(lin(WET ? 0x8e979f : 0xb4c6db), WET ? 220 : 600, WET ? 2400 : 5200); camera.far = 7000; camera.updateProjectionMatrix();
   if (EXL >= 1 && THREE.Sky) {
     const mk = (sc) => { const s = new THREE.Sky(); s.scale.setScalar(sc); const u = s.material.uniforms; u.turbidity.value = WET ? 14 : 3; u.rayleigh.value = WET ? 3.8 : 1.1; u.mieCoefficient.value = WET ? .02 : .005; u.mieDirectionalG.value = WET ? .6 : .8; u.sunPosition.value.copy(SUN).multiplyScalar(WET ? .25 : 1); return s; };
@@ -505,19 +851,27 @@ async function arcOpen(cfg) {
   let grassF = null;
   if (ULTRA) {
     sun.shadow.mapSize.set(2048, 2048);
-    try { new THREE.EXRLoader().load(cfg.hdri || "assets/park.exr", (tex) => { const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(tex).texture; pm.dispose(); tex.dispose(); player.userData.paint.forEach((m) => { m.envMap = env; m.envMapIntensity *= 1.6; m.needsUpdate = true; }); }, undefined, () => {}); } catch {}
+    // Ciel réel du circuit (panorama HDR CC0, assets/hdri) : il éclaire toute la scène (lumière d'ambiance) et se reflète sur la voiture.
+    // Sans panorama propre au circuit, ancien reflet « parc » sur la voiture seulement.
+    const useEnv = (tex, all) => { const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(tex).texture; pm.dispose(); tex.dispose();
+      if (all) { scene.environment = env; if ("environmentIntensity" in scene) scene.environmentIntensity = WET ? 0.5 : 0.65; }
+      player.userData.paint.forEach((m) => { m.envMap = env; m.envMapIntensity *= 1.6; m.needsUpdate = true; }); };
+    try {
+      if (THREE.RGBELoader && ["monza", "spa", "monaco"].includes(CID)) new THREE.RGBELoader().load(`assets/hdri/${CID}.hdr`, (t) => useEnv(t, true), undefined, () => {});
+      else new THREE.EXRLoader().load(cfg.hdri || "assets/park.exr", (t) => useEnv(t, false), undefined, () => {});
+    } catch {}
     if (!WET && THREE.Lensflare) { const fl = (r, a) => { const t = canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, `rgba(255,244,220,${a})`); g.addColorStop(r, `rgba(255,214,160,${a * .35})`); g.addColorStop(1, "rgba(255,200,140,0)"); c.fillStyle = g; c.fillRect(0, 0, w, h); }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
       const lf = new THREE.Lensflare(); lf.addElement(new THREE.LensflareElement(fl(.2, 1), 380, 0)); [[.4, .22, 60, .5], [.5, .16, 90, .7], [.3, .12, 140, 1]].forEach(([r, a, s, d]) => lf.addElement(new THREE.LensflareElement(fl(r, a), s, d))); lf.userData.sun = true; scene.add(lf); lf.position.copy(SUN).multiplyScalar(4500); }
     // Herbe : tronçons de 60 m autour de la voiture, remplis de nouveau quand elle avance
     const CH = 20, nCh = Math.ceil(N / CH), PER = 2400, SHOW = 7;
     const bg = new THREE.PlaneGeometry(.05, .38, 1, 3); bg.translate(0, .19, 0); { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - p.getY(i) / .42)); }
     const gm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, side: THREE.DoubleSide }), gTime = { value: 0 };
-    gm.onBeforeCompile = (s) => { s.uniforms.uTime = gTime; s.vertexShader = "uniform float uTime;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n float hh = position.y; vec4 ip = instanceMatrix[3]; transformed.x += sin(uTime * 1.7 + ip.x * .35 + ip.z * .25) * .9 * hh * hh; transformed.z += cos(uTime * 1.3 + ip.z * .3) * .4 * hh * hh;"); };
+    gm.onBeforeCompile = (s) => { s.uniforms.uTime = gTime; s.vertexShader = "uniform float uTime;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n float hh = position.y; vec4 ip = instanceMatrix[3]; transformed.x += sin(uTime * .8 + ip.x * .35 + ip.z * .25) * .16 * hh * hh; transformed.z += cos(uTime * .6 + ip.z * .3) * .07 * hh * hh;"); };
     const im = new THREE.InstancedMesh(bg, gm, PER * SHOW); im.frustumCulled = false; im.receiveShadow = true; scene.add(im);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), cl = new THREE.Color(), v = new THREE.Vector3(), sc = new THREE.Vector3(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
     const fill = (slot, ch) => { let s = ch * 9973 + 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
       for (let j = 0; j < PER; j++) { const k = slot * PER + j, i = (ch * CH + Math.floor(r() * CH)) % N, side = j % 2 ? 1 : -1, off = side * (W / 2 + 3.6 + r() * 5.2);
-        const bad = (Math.abs(K[i]) > .008 && side === -sideOf(i)) || (side > 0 && inPit.has(i)) || !clear(i, off);
+        const bad = MON || (Math.abs(K[i]) > .008 && side === -sideOf(i)) || (side > 0 && inPit.has(i)) || !clear(i, off);
         if (bad) { im.setMatrixAt(k, zero); continue; }
         v.copy(P[i]).addScaledVector(L[i], off).addScaledVector(T[i], (r() - .5) * 3); v.y = H[i] - .25; const hk = .6 + r() * .9;
         e.set((r() - .5) * .5, r() * Math.PI, (r() - .5) * .5); q.setFromEuler(e); sc.set(1, hk, 1); m4.compose(v, q, sc); im.setMatrixAt(k, m4);
@@ -528,31 +882,81 @@ async function arcOpen(cfg) {
   }
   // Post-traitement sur ordinateur : (ombrage d'ambiance en Ultra), halo lumineux, puis conversion pour l'écran
   let composer = null;
-  if (EXL >= 1 && !touch && renderer.capabilities.isWebGL2 && THREE.EffectComposer) {
-    const rt = new THREE.WebGLMultisampleRenderTarget(16, 16, { format: THREE.RGBAFormat }); rt.samples = 4;
+  if (EXL >= 1 && !touch && renderer.capabilities.isWebGL2 !== false && THREE.EffectComposer) {
+    const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: 4 });
     composer = new THREE.EffectComposer(renderer, rt);
-    if (ULTRA && THREE.SSAOPass) { const ao = new THREE.SSAOPass(scene, camera, 16, 16); ao.kernelRadius = .5; ao.minDistance = .0000015; ao.maxDistance = .0002; composer.addPass(ao); }
-    else composer.addPass(new THREE.RenderPass(scene, camera));
+    // Image de base, puis (Ultra) ombrage d'ambiance GTAO, successeur du SSAO : l'ancien module SSAO donnait une image toute noire avec Three.js récent
+    composer.addPass(new THREE.RenderPass(scene, camera));
+    if (ULTRA && THREE.GTAOPass) { const ao = new THREE.GTAOPass(scene, camera, 16, 16); ao.updateGtaoMaterial?.({ radius: 2, distanceExponent: 1, thickness: 1, scale: 1 }); ao.blendIntensity = 0.8; composer.addPass(ao);
+      // L'ombrage d'ambiance prenait les surfaces transparentes (ombre douce sous la voiture, traces, fumée, pluie, fantôme) pour de vraies
+      // surfaces : il effaçait le relief du sol dessous, d'où un rectangle clair sous la voiture sur l'herbe et le gravier. On les cache pendant son calcul.
+      const rk = typeof ao._renderOverride === "function" ? "_renderOverride" : "renderOverride";   // renommée dans les versions récentes
+      if (typeof ao[rk] === "function") { const ro = ao[rk].bind(ao);
+        ao[rk] = (r, mat, ...rest) => { if (mat !== ao.normalMaterial) return ro(r, mat, ...rest);
+          const list = [player.userData.cs, ghost, rain, rlMesh, ...(fx ? fx.meshes : [])].filter(Boolean), vis = list.map((o) => o.visible);
+          list.forEach((o) => (o.visible = false)); ro(r, mat, ...rest); list.forEach((o, k) => (o.visible = vis[k])); }; } }
     composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(16, 16), .18, .4, .93));
-    composer.addPass(new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    // Passe finale : dans les versions récentes, tone mapping (ACES) et conversion pour l'écran se font ici, une seule fois
+    if (THREE.OutputPass) composer.addPass(new THREE.OutputPass());
+    else composer.addPass(new THREE.ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: "uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ gl_FragColor = vec4(pow(texture2D(tDiffuse, vUv).rgb * 1.05, vec3(1.0 / 2.2)), 1.0); }" }));
   }
   const draw = () => (composer ? composer.render() : renderer.render(scene, camera));
+  /* Textures photo (Poly Haven, CC0, assets/tex, 0,9 Mo en tout) : chargées après le démarrage, elles remplacent les textures dessinées en code
+     dès qu'elles arrivent (asphalte de circuit avec relief, herbe, gravier, béton des dégagements et du sol de ville). En cas d'échec, on garde les anciennes. */
+  { const loader = new THREE.TextureLoader(), aniso = renderer.capabilities.getMaxAnisotropy ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+    const load = (f, srgb, rx, ry) => new Promise((ok) => loader.load(`assets/tex/${f}.jpg`, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; ok(t); }, undefined, () => ok(null)));
+    // Remplace la texture « ancienne » partout où elle sert (matières déjà converties en physiques comprises)
+    const swap = (old, tex, extra = {}) => { if (!tex) return; scene.traverse((o) => { if (!o.isMesh) return; [].concat(o.material).forEach((m) => { if (m && m.map === old) { m.map = tex; Object.assign(m, extra); m.needsUpdate = true; } }); }); };
+    Promise.all([load("asphalt_track_diff", true, 3, 2), load("asphalt_track_nor_gl", false, 3, 2), load("sparse_grass_diff", true, grass.repeat.x * 4.5, grass.repeat.y * 4.5), load("gravel_floor_diff", true, 4, 1.5), load("concrete_floor_02_diff", true, 2, 1), load("concrete_floor_02_diff", true, pavement.repeat.x * 3, pavement.repeat.y * 3)])
+      .then(([asp, aspN, gr, gv, conc, pav]) => {
+        swap(asphalt, asp, aspN ? { normalMap: aspN, normalScale: new THREE.Vector2(0.6, 0.6), roughness: WET ? 0.35 : 0.85 } : {});
+        swap(grass, gr, { color: lin(0xa9dc86) }); swap(gravel, gv); swap(pavement, pav);   // herbe photo teintée vers le vert d'une pelouse de circuit
+        if (conc) scene.traverse((o) => { if (o.isMesh && o.userData.runoff && o.material && !o.material.map) { o.material.map = conc; o.material.needsUpdate = true; } });
+      }); }
+  const fx = arcFx(THREE, scene, touch);
+  // La « plaque » sombre qui suivait la voiture était son ombre portée par le soleil : la voiture ne projette plus d'ombre,
+  // seule l'ombre de contact douce (dessous) la pose sur la piste. La zone d'ombre du décor est agrandie et décalée vers l'avant.
+  player.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  const SH_HALF = touch ? 50 : 70, SH_AHEAD = SH_HALF * 0.6;
+  Object.assign(sun.shadow.camera, { left: -SH_HALF, right: SH_HALF, top: SH_HALF, bottom: -SH_HALF }); sun.shadow.camera.updateProjectionMatrix();
+  if (!touch) sun.shadow.mapSize.set(2048, 2048);
+  // Boîte de vitesses simulée : 8 rapports, régime de 5 200 à 12 000 tr/min, passages automatiques (montée à 11 800, descente au freinage)
+  const GR = [0.29, 0.40, 0.50, 0.59, 0.68, 0.77, 0.87, 1.0], RPM_MAX = 12000, RPM_IDLE = 5200;
+  const gb = { g: 1, rpm: RPM_IDLE, cool: 0, shift: 0 };
+  function gbUpdate(dt, thr) {
+    const v = Math.abs(car.v); gb.cool -= dt;
+    if (state !== "race" && state !== "pause") { gb.g = 1; const tg = state === "lights" && thr > 0 ? 11000 : RPM_IDLE; gb.rpm += (tg - gb.rpm) * Math.min(1, dt * (tg > gb.rpm ? 7 : 3)); return; }
+    if (car.v < -0.3) { gb.g = 0; gb.rpm = RPM_IDLE + (v / 8) * 4500; return; }
+    const at = (g) => (RPM_MAX * v) / (93 * GR[g - 1]);
+    if (gb.cool <= 0) {
+      if (gb.g < 8 && at(gb.g) > 11800) { gb.g++; gb.shift = 1; gb.cool = 0.12; }
+      else if (gb.g > 1 && at(gb.g - 1) < 10500) { gb.g--; gb.shift = -1; gb.cool = 0.12; }
+    }
+    const tg = Math.max(RPM_IDLE + thr * 1200, Math.min(12400, at(gb.g)));
+    gb.rpm = gb.shift ? tg : gb.rpm + (tg - gb.rpm) * Math.min(1, dt * 22);
+  }
 
   /* Mini-carte */
   const map = root.querySelector(".a-map"), mctx = map.getContext("2d"), bb = new THREE.Box3().setFromPoints(P);
   const msc = Math.min((map.width - 30) / (bb.max.x - bb.min.x), (map.height - 30) / (bb.max.z - bb.min.z));
   const mp = (p) => [15 + (p.x - bb.min.x) * msc + ((map.width - 30) - (bb.max.x - bb.min.x) * msc) / 2, 15 + (p.z - bb.min.z) * msc + ((map.height - 30) - (bb.max.z - bb.min.z) * msc) / 2];
-  const drawMap = (pp, gp) => { mctx.clearRect(0, 0, map.width, map.height); mctx.lineWidth = 6; mctx.strokeStyle = "#c9ccd2"; mctx.lineJoin = "round"; mctx.beginPath(); P.forEach((p, i) => { const [x, y] = mp(p); i ? mctx.lineTo(x, y) : mctx.moveTo(x, y); }); mctx.closePath(); mctx.stroke();
+  // Le tracé est dessiné une seule fois dans une image ; à chaque image on ne redessine que les deux points
+  const mapBg = document.createElement("canvas"); mapBg.width = map.width; mapBg.height = map.height;
+  { const c = mapBg.getContext("2d"); c.lineWidth = 6; c.strokeStyle = "#c9ccd2"; c.lineJoin = "round"; c.beginPath(); P.forEach((p, i) => { const [x, y] = mp(p); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.stroke(); }
+  const drawMap = (pp, gp) => { mctx.clearRect(0, 0, map.width, map.height); mctx.drawImage(mapBg, 0, 0);
     const dot = (p, c) => { const [x, y] = mp(p); mctx.fillStyle = c; mctx.beginPath(); mctx.arc(x, y, 7, 0, 7); mctx.fill(); }; dot(gp, cfg.ghostColor); dot(pp, "#e10600"); const [x, y] = mp(pp); mctx.lineWidth = 2; mctx.strokeStyle = "#fff"; mctx.beginPath(); mctx.arc(x, y, 7, 0, 7); mctx.stroke(); };
 
   /* Commandes */
   const down = new Set(); let capture = null;
   const actOf = (k) => ARC_ACTIONS.map(([a]) => a).filter((a) => keys[a].some((x) => x.toLowerCase() === k.toLowerCase()));
   const onKey = (e) => {
+    if (e.target && e.target.tagName === "INPUT" && e.target.type === "text") { if (e.key === "Enter") { e.preventDefault(); sendScore(); } return; }   // saisie du pseudo : les touches ne pilotent pas
     if (capture) { e.preventDefault(); e.stopPropagation(); if (e.key !== "Escape") { ARC_ACTIONS.forEach(([a]) => (keys[a] = keys[a].filter((x) => x.toLowerCase() !== e.key.toLowerCase()))); keys[capture].push(e.key.length === 1 ? e.key.toLowerCase() : e.key); saveKeys(); } capture = null; renderSet(); return; }
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (state === "race" || state === "lights") pause(); else if (!scr("set").hidden) closeSet(); else if (state !== "pause") quit(); return; }
-    const acts = actOf(e.key); if (!acts.length && e.key !== " ") return;
+    const acts = actOf(e.key), kl = e.key.toLowerCase();
+    if (!acts.length && !e.repeat && kl === "r") { e.preventDefault(); e.stopPropagation(); if (scr("set").hidden && state !== "menu") { tiltOn(); start(); } return; }
+    if (!acts.length && e.key !== " ") return;
     e.preventDefault(); e.stopPropagation();
     acts.forEach((a) => down.add(a)); if (acts.includes("view")) view = (view + 1) % 2;
     if (e.key === " " && state === "menu" && scr("set").hidden) start();
@@ -567,14 +971,30 @@ async function arcOpen(cfg) {
     const brk = pb("down", "brk", "Freiner", "<span>FREIN</span>"), gas = pb("up", "gas", "Accélérer", "<span>GAZ</span>");
     const arrow = (a, l) => pb(a, "dir", l, `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ICO[a]}</svg>`);
     q("pads").innerHTML = set.mode === "inclinaison" ? `<div class="a-side l">${brk}</div><div class="a-side r">${gas}</div>` : `<div class="a-side l">${arrow("left", "Tourner à gauche")}${arrow("right", "Tourner à droite")}</div><div class="a-side r">${brk}${gas}</div>`;
-    q("pads").querySelectorAll(".a-pb").forEach((b) => {
-      const on = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} pressed.set(e.pointerId, b.dataset.p); b.classList.add("on"); };
-      const off = (e) => { pressed.delete(e.pointerId); if (![...pressed.values()].includes(b.dataset.p)) b.classList.remove("on"); };
-      b.addEventListener("pointerdown", on); ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) => b.addEventListener(ev, off));
-      b.addEventListener("contextmenu", (e) => e.preventDefault());
-    });
+    pressed.clear(); syncPads();
   }
+  // Un doigt = une commande. Le doigt peut glisser d'un bouton à l'autre sans se lever (◀ vers ▶, frein vers gaz) :
+  // on regarde à chaque mouvement quel bouton est sous le doigt.
+  const pads = q("pads");
+  const padAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest && el.closest("#arc .a-pb"); };
+  function syncPads() { const on = new Set(pressed.values()); pads.querySelectorAll(".a-pb").forEach((b) => b.classList.toggle("on", on.has(b.dataset.p))); }
+  pads.addEventListener("pointerdown", (e) => { const b = e.target.closest(".a-pb"); if (!b) return; e.preventDefault(); try { pads.setPointerCapture(e.pointerId); } catch {} pressed.set(e.pointerId, b.dataset.p); syncPads(); });
+  pads.addEventListener("pointermove", (e) => { if (!pressed.has(e.pointerId)) return; const b = padAt(e.clientX, e.clientY), a = b ? b.dataset.p : null; if (a && a !== pressed.get(e.pointerId)) { pressed.set(e.pointerId, a); syncPads(); } });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) => pads.addEventListener(ev, (e) => { if (pressed.delete(e.pointerId)) syncPads(); }));
+  pads.addEventListener("contextmenu", (e) => e.preventDefault());
   renderPads();
+  // Bug de zoom sur téléphone : Safari ignore parfois touch-action (double toucher rapide, deux pouces qui s'écartent = pincement).
+  // Seule l'annulation des événements tactiles eux-mêmes bloque le zoom. Les boutons des menus gardent leur clic normal.
+  const noTouch = (e) => { if (e.cancelable) e.preventDefault(); };
+  ["touchstart", "touchmove", "touchend"].forEach((ev) => { pads.addEventListener(ev, noTouch, { passive: false }); canvas.addEventListener(ev, noTouch, { passive: false }); });
+  const noGesture = (e) => e.preventDefault();
+  ["gesturestart", "gesturechange", "gestureend"].forEach((ev) => document.addEventListener(ev, noGesture, { passive: false }));
+  root.addEventListener("dblclick", noGesture);
+  document.documentElement.classList.add("arc-lock");
+  // Commandes relâchées si on change d'appli ou d'onglet (sinon un bouton peut rester enfoncé au retour), et pause automatique
+  const release = () => { pressed.clear(); down.clear(); syncPads(); };
+  const onHide = () => { release(); if (document.hidden) pause(); };
+  addEventListener("blur", release); document.addEventListener("visibilitychange", onHide); addEventListener("pagehide", onHide);
   let tilt = 0, tiltZero = null;
   const onTilt = (e) => {
     const ang = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0;
@@ -592,14 +1012,26 @@ async function arcOpen(cfg) {
   const input = () => {
     let steer = 0, thr = 0, brk = 0;
     if (down.has("left")) steer += 1; if (down.has("right")) steer -= 1; if (down.has("up")) thr = 1; if (down.has("down")) brk = 1;
-    if (touch) { const acts = new Set(pressed.values()); if (acts.has("up")) thr = 1; if (acts.has("down")) brk = 1; if (acts.has("left")) steer += 1; if (acts.has("right")) steer -= 1; if (set.mode === "inclinaison") steer += tilt; }
+    if (touch) { for (const a of pressed.values()) { if (a === "up") thr = 1; else if (a === "down") brk = 1; else if (a === "left") steer += 1; else if (a === "right") steer -= 1; } if (set.mode === "inclinaison") steer += tilt; }
+    // Manette : stick gauche pour tourner, gâchettes droite / gauche (ou A / B) pour gaz / frein, Y = vue, Start = pause
+    const gp = pad();
+    if (gp) { const ax = gp.axes[0] || 0, bv = (n) => (gp.buttons[n] ? gp.buttons[n].value || (gp.buttons[n].pressed ? 1 : 0) : 0);
+      if (Math.abs(ax) > 0.12) steer -= Math.sign(ax) * (Math.abs(ax) - 0.12) / 0.88 * 1.3;
+      thr = Math.max(thr, bv(7), bv(0)); brk = Math.max(brk, bv(6), bv(1));
+      const edge = (n) => bv(n) > 0.5 && !(padPrev[n] > 0.5);
+      if (edge(3)) view = (view + 1) % 2;
+      if (edge(9)) { if (state === "race" || state === "lights") pause(); else if (state === "pause") resume(); }
+      if (edge(0) && (state === "menu" || state === "end") && scr("set").hidden && !root.querySelector(".a-reveal")) start();
+      gp.buttons.forEach((b, n) => (padPrev[n] = b.value || (b.pressed ? 1 : 0))); }
     return { steer: steer * set.sens, thr, brk };
   };
+  const padPrev = [];
+  const pad = () => { if (!navigator.getGamepads) return null; try { for (const g of navigator.getGamepads()) if (g && g.connected) return g; } catch {} return null; };
   function saveKeys() { try { localStorage.setItem(ARC.keysKey, JSON.stringify(keys)); } catch {} keyHelp(); }
   function renderSet() {
     q("acts").innerHTML = ARC_ACTIONS.map(([a, label]) => `<div class="a-act"><span>${label}</span><div class="a-chips">${keys[a].map((k, i) => `<button class="a-chip" data-rm="${a}:${i}" aria-label="Retirer ${esc2(arcKeyName(k))}">${esc2(arcKeyName(k))} <i>×</i></button>`).join("")}<button class="a-chip add ${capture === a ? "wait" : ""}" data-add="${a}">${capture === a ? "Appuie sur une touche…" : "+"}</button></div></div>`).join("");
     const r = root.querySelector("#arc-sens"); r.value = set.sens; q("sensv").textContent = `×${(+set.sens).toFixed(2).replace(".", ",")}`;
-    root.querySelector(set.mode === "inclinaison" ? "#arc-m-i" : "#arc-m-b").checked = true; root.querySelector("#arc-inv").checked = set.inv; root.querySelector(GFXS() === "ultra" ? "#arc-g-u" : "#arc-g-s").checked = true;
+    root.querySelector(set.mode === "inclinaison" ? "#arc-m-i" : "#arc-m-b").checked = true; root.querySelector("#arc-inv").checked = set.inv; root.querySelector(GFXS() === "ultra" ? "#arc-g-u" : "#arc-g-s").checked = true; root.querySelector(`#arc-l${set.line}`).checked = true;
   }
   function renderLvls() {
     q("lvls").innerHTML = ARC_LVLS.map(([n], l) => `<button class="a-lvl ${set.lvl === l ? "on" : ""}" role="radio" aria-checked="${set.lvl === l}" data-lvl="${l}"><b>${n.toUpperCase()}</b><span>fantôme en ${fmt(lvlLap(l))}</span></button>`).join("");
@@ -615,13 +1047,16 @@ async function arcOpen(cfg) {
   root.querySelector("#arc-inv").addEventListener("change", (e) => { set.inv = e.target.checked; saveSet(); });
   const GFXS = () => set.gfx || GFX;
   root.querySelectorAll('input[name="arc-gfx"]').forEach((r) => r.addEventListener("change", () => { set.gfx = r.value; saveSet(); }));
+  root.querySelectorAll('input[name="arc-line"]').forEach((r) => r.addEventListener("change", () => { set.line = +r.value; saveSet(); rlPaintAll(); }));
+  rlPaintAll();
   root.addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.add) { capture = b.dataset.add; renderSet(); return; }
     if (b.dataset.lvl) { set.lvl = +b.dataset.lvl; saveSet(); renderLvls(); return; }
     if (b.dataset.rm) { const [a, i] = b.dataset.rm.split(":"); if (keys[a].length > 1) { keys[a].splice(+i, 1); saveKeys(); } renderSet(); return; }
     if (b.dataset.a === "go" || b.dataset.a === "restart") tiltOn();
-    ({ menu: () => { timers.forEach(clearTimeout); reset(); state = "menu"; dEl.hidden = true; show("start"); }, go: start, restart: start, set: openSet, setok: closeSet, setreset: () => { keys = JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); saveKeys(); renderSet(); }, pause, resume, quit })[b.dataset.a]?.();
+    ({ menu: () => { timers.forEach(clearTimeout); reset(); state = "menu"; dEl.hidden = true; show("start"); }, go: start, restart: start, set: openSet, setok: closeSet, setreset: () => { keys = JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); saveKeys(); renderSet(); }, pause, resume, quit, pick: () => { quit(); cfg.onPick?.(); },
+      board: () => { show("board"); renderBoard(q("board2")); }, boardback: () => show("start"), boardsend: sendScore })[b.dataset.a]?.();
   });
 
   /* Partie */
@@ -631,7 +1066,10 @@ async function arcOpen(cfg) {
   const nearest = (x, z) => { let bi = idx, bd = Infinity; for (let k = -25; k <= 60; k++) { const i = (idx + k + N) % N, dx = P[i].x - x, dz = P[i].z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; bi = i; } } return [bi, (x - P[bi].x) * L[bi].x + (z - P[bi].z) * L[bi].z]; };
   const lights = root.querySelector(".a-lights"), dEl = root.querySelector(".a-delta");
   function start() {
-    timers.forEach(clearTimeout); timers = []; reset(); state = "lights"; show(null); lights.hidden = false; dEl.hidden = true; q("lap").textContent = fmt(0);
+    timers.forEach(clearTimeout); timers = []; reset(); resetSecs(); fx.clear(); state = "lights"; show(null);
+    lights.hidden = false; dEl.hidden = true; setT("lap", fmt(0));
+    // Nouveau départ : l'écart de la course précédente ne doit pas rester affiché
+    setT("delta", fmtD(0)); dCls = "a-hud a-delta"; dEl.className = dCls; revT = 0; acc = 0; thrS = 0; crash = 0; crashFx = false;
     const ls = [...lights.children]; ls.forEach((l) => l.classList.remove("on"));
     ls.forEach((l, k) => timers.push(setTimeout(() => l.classList.add("on"), 700 * (k + 1))));
     timers.push(setTimeout(() => { ls.forEach((l) => l.classList.remove("on")); lights.hidden = true; state = "race"; t0 = performance.now(); dEl.hidden = false; tiltZero = null; }, 700 * 5 + 500 + Math.random() * 900));
@@ -640,6 +1078,12 @@ async function arcOpen(cfg) {
   function resume() { if (state !== "pause") return; t0 += performance.now() - pausedAt; state = "race"; show(null); }
   function finish(t) {
     state = "end"; const d = t - GHOST_TOTAL, win = d < 0;
+    while (secI < 3) secDone(t);
+    // Où le temps s'est joué : les trois secteurs face au fantôme
+    const es = q("esecs"), loss = secT.map((s) => s.you - s.gh), wk = loss.indexOf(Math.max(...loss));
+    es.innerHTML = secT.map((s, k) => `<div class="a-es ${secEls[k].className}"><small>SECTEUR ${k + 1}</small><b>${fmtS(s.you)}</b><span>${fmtD(s.you - s.gh)}</span></div>`).join("")
+      + `<p class="a-tip">${loss[wk] > 0 ? `C'est dans le secteur ${wk + 1} que tu perds le plus : ${fmtD(loss[wk])}.` : `Devant ${esc2(cfg.ghostName)} dans les trois secteurs.`}</p>`;
+    es.hidden = false; renderBoard(q("board"), t);
     const lvlN = ARC_LVLS[set.lvl][0];
     q("etitle").textContent = win ? `TU BATS ${cfg.ghostName.toUpperCase()} !` : "PRESQUE !";
     q("eyou").textContent = fmt(t); q("eghost").textContent = fmt(GHOST_TOTAL); q("eglab").textContent = `${cfg.ghostName.toUpperCase()} · ${lvlN.toUpperCase()}`;
@@ -650,6 +1094,31 @@ async function arcOpen(cfg) {
     if (win && cfg.onWin) { const r = cfg.onWin(t, { lvl: set.lvl }); const html = typeof r === "string" ? r : r?.html; if (html) { u.innerHTML = html; u.hidden = false; } items = r?.reveal || []; }
     show("end"); root.querySelector('[data-s="end"] [data-a="restart"]').focus();
     if (items.length) reveal(items);
+  }
+  // Classement : top 10 du circuit et du niveau choisis ; à l'arrivée, on peut envoyer son temps avec un pseudo
+  let boardT = null, boardSent = false;
+  function fillTop(el, rows, hi) {
+    el.querySelector(".a-top").innerHTML = rows.length ? rows.map((r, k) => `<li class="${hi != null && r.ms === hi ? "me" : ""}"><span>${k + 1}</span><b>${esc2(r.name)}</b><em>${fmt(r.ms / 1000)}</em></li>`).join("")
+      : `<li class="a-load">Aucun temps pour l'instant : sois le premier.</li>`;
+  }
+  async function renderBoard(el, mine) {
+    const c = cfg.circuitId || "x", l = set.lvl;
+    if (mine != null) { boardT = mine; boardSent = false; }
+    el.innerHTML = `<h3>CLASSEMENT · ${esc2(cfg.circuit.toUpperCase())} · ${ARC_LVLS[l][0].toUpperCase()}</h3><ol class="a-top"><li class="a-load">Chargement…</li></ol>`
+      + (mine != null ? `<div class="a-send"><input type="text" maxlength="16" placeholder="Ton pseudo" aria-label="Ton pseudo" autocomplete="nickname"><button class="a-btn" data-a="boardsend">Envoyer mon temps</button></div>` : "") + `<p class="a-hint" data-k="bnote"></p>`;
+    const inp = el.querySelector("input"); if (inp) { try { inp.value = localStorage.getItem(ARC_PSEUDO) || ""; } catch {} }
+    try { const r = await arcBoardTop(c, l); fillTop(el, r.rows); el.querySelector('[data-k="bnote"]').textContent = r.online ? "Classement en ligne, tous joueurs confondus." : "Classement de ce navigateur : le classement en ligne n'est pas encore activé."; }
+    catch { el.querySelector(".a-top").innerHTML = `<li class="a-load">Classement indisponible pour le moment.</li>`; }
+  }
+  async function sendScore() {
+    const el = q("board"), inp = el.querySelector("input"); if (!inp || boardT == null || boardSent) return;
+    const name = arcCleanName(inp.value), note = el.querySelector('[data-k="bnote"]');
+    if (name.length < 2) { note.textContent = "Choisis un pseudo de 2 à 16 caractères."; inp.focus(); return; }
+    try { localStorage.setItem(ARC_PSEUDO, name); } catch {}
+    const btn = el.querySelector('[data-a="boardsend"]'), ms = Math.round(boardT * 1000); btn.disabled = true; boardSent = true;
+    try { const r = await arcBoardSend(cfg.circuitId || "x", set.lvl, name, ms), top = await arcBoardTop(cfg.circuitId || "x", set.lvl); fillTop(el, top.rows, ms);
+      note.textContent = r.rank ? `Temps enregistré : tu es ${r.rank === 1 ? "1er" : r.rank + "e"}${r.online ? " au classement en ligne" : " dans ce navigateur"}.` : "Temps enregistré."; el.querySelector(".a-send")?.remove(); }
+    catch { boardSent = false; btn.disabled = false; note.textContent = "Envoi impossible pour le moment. Réessaie dans un instant."; }
   }
   // Récompense : écran de révélation animé (rayons, confetti, objet qui jaillit), une étape par récompense
   function reveal(items) {
@@ -671,6 +1140,9 @@ async function arcOpen(cfg) {
   function quit() {
     cancelAnimationFrame(raf); timers.forEach(clearTimeout);
     removeEventListener("deviceorientation", onTilt); removeEventListener("keydown", onKey, true); removeEventListener("keyup", onKeyUp, true); removeEventListener("resize", resize);
+    removeEventListener("blur", release); document.removeEventListener("visibilitychange", onHide); removeEventListener("pagehide", onHide);
+    ["gesturestart", "gesturechange", "gestureend"].forEach((ev) => document.removeEventListener(ev, noGesture)); document.documentElement.classList.remove("arc-lock");
+
     renderer.dispose(); scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((m) => { m.map?.dispose(); m.dispose(); }); });
     root.remove(); ARC.open = false; window.ARC_ON = false; cfg.onClose?.();
   }
@@ -679,62 +1151,156 @@ async function arcOpen(cfg) {
   const VMAX = 93, A_LAT = 32, GRAV = 9.81, camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
   let last = performance.now(), raf = 0, ghostS = 0, camYaw = 0, camY = 0; const tmp2 = new THREE.Vector3();
   player.rotation.order = ghost.rotation.order = "YXZ";
+  let revT = 0, crash = 0, crashI = 0, crashFx = false, snapCam = false;
   function step(h, inp) {
+    // Après un accident : voiture immobile 1,8 s, puis replacée au milieu de la piste dans le sens de la course (le chrono continue)
+    if (crash > 0) {
+      crash -= h; car.v = 0;
+      if (crash <= 0) { const k = (crashI - 4 + N) % N; car.x = P[k].x; car.z = P[k].z; car.h = Math.atan2(T[k].x, T[k].z); steerS = 0; revT = 0; snapCam = true;
+        let d = k - idx; if (d < -N / 2) d += N; if (d > N / 2) d -= N; progress += d; idx = k; car.i = k; }
+      return;
+    }
     const [i, off] = nearest(car.x, car.z), onTrack = Math.abs(off) < W / 2 + 1.2, inGravel = Math.abs(off) > W / 2 + 3.5;
     const dir = Math.sin(car.h) * T[i].x + Math.cos(car.h) * T[i].z >= 0 ? 1 : -1, gr = grade(i) * dir;
     const vmax = onTrack ? VMAX : inGravel ? 24 : 45;
     // En montée la voiture perd de la vitesse, en descente elle en prend
     // Moteur : forte poussée à basse vitesse, qui s'annule à la vitesse de pointe ; sans gaz, frein moteur et air
-    const a = (inp.thr ? 13 * (1 - (car.v / vmax) ** 2) : -(1.5 + 0.0009 * car.v * car.v)) - inp.brk * 34 - (onTrack ? 0 : 0.6 * Math.max(0, car.v - vmax)) - GRAV * gr;
-    car.v = Math.max(0, car.v + a * h);
+    // Marche arrière : frein maintenu à l'arrêt plus de 0,4 s ; en recul, le frein fait reculer (29 km/h au plus) et le gaz freine
+    if (inp.brk > 0.5 && car.v < 0.5) revT += h; else if (inp.brk <= 0.5) revT = 0;
+    if (car.v < -0.05 || revT > 0.4) {
+      const a = -inp.brk * 7 * (1 - (car.v / -8) ** 2) + inp.thr * 20 + (car.v < 0 ? 1.5 + 0.0009 * car.v * car.v : 0) - GRAV * gr;
+      car.v = Math.min(0, Math.max(-8, car.v + a * h));
+    } else {
+      const a = (inp.thr > 0 ? 13 * inp.thr * (1 - (car.v / vmax) ** 2) : -(1.5 + 0.0009 * car.v * car.v)) - inp.brk * 34 - (onTrack ? 0 : 0.6 * Math.max(0, car.v - vmax)) - GRAV * gr;
+      car.v = Math.max(0, car.v + a * h);
+    }
     steerS += (Math.max(-1.5, Math.min(1.5, inp.steer)) - steerS) * Math.min(1, h * 7);
     car.h += steerS * Math.min(1.6, A_LAT / Math.max(car.v, 8)) * Math.min(1, car.v / 6) * h;
     car.x += Math.sin(car.h) * car.v * h; car.z += Math.cos(car.h) * car.v * h;
-    const lim = off > 0 ? RO[i] - 0.6 : -LO[i] - 0.6;
-    if (Math.abs(off) > lim) { car.x -= L[i].x * Math.sign(off) * 1.2; car.z -= L[i].z * Math.sign(off) * 1.2; car.v *= 0.55; }
+    // Rail infranchissable : on teste tout le gabarit de la voiture (largeur 2 m, nez à 2,7 m, arrière à 2,3 m),
+    // pas seulement son centre (avant, la moitié de la voiture et le nez passaient à travers le rail)
+    const [j, offJ] = nearest(car.x, car.z), ln = Math.sin(car.h) * L[j].x + Math.cos(car.h) * L[j].z;
+    const extR = offJ + 1.0 + Math.max(0, ln * 2.7, -ln * 2.3), extL = offJ - 1.0 + Math.min(0, ln * 2.7, -ln * 2.3);
+    const s = extR > RO[j] ? 1 : extL < LO[j] ? -1 : 0;
+    if (s) {
+      const pen = s > 0 ? extR - RO[j] : LO[j] - extL;
+      car.x -= L[j].x * s * pen; car.z -= L[j].z * s * pen;
+      const into = ln * s * (car.v < 0 ? -1 : 1), vn = Math.abs(car.v) * Math.max(0, into);   // into : 1 = de face, 0 = parallèle au rail
+      if (vn > 18) {
+        // Gros choc (plus de 65 km/h de face) : accident, la voiture s'arrête net
+        crash = 1.8; crashI = j; car.v = 0; hitV = 40; crashFx = true; hitX = car.x + L[j].x * s * 1.2; hitZ = car.z + L[j].z * s * 1.2;
+      } else {
+        if (into > 0.02) {
+          if (vn + 4 > hitV) { hitV = vn + 4; hitX = car.x + L[j].x * s * 1.0; hitZ = car.z + L[j].z * s * 1.0; }
+          car.v *= Math.max(0.3, 1 - into * 0.9);
+          const th = Math.atan2(T[j].x * dir, T[j].z * dir); let d = th - car.h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+          car.h += d * 0.7;   // la voiture se remet presque dans l'axe du rail
+        }
+        car.v *= 1 - 0.8 * h;  // frottement tant qu'elle touche
+      }
+    }
     let d = i - idx; if (d < -N / 2) d += N; if (d > N / 2) d -= N; progress += d; idx = i;
     if (progress > N / 2) halfway = true;
     car.i = i; car.gr = gr; car.dir = dir;
   }
+  // Vrai pas fixe : la physique avance toujours par tranches de 1/60 s (même conduite sur tous les appareils),
+  // l'image affiche une position interpolée entre les deux derniers pas (fluide aussi sur les écrans 90 / 120 Hz)
+  const STEP = 1 / 60, prev = { x: 0, z: 0, h: 0 }; let acc = 0, thrS = 0, hitV = 0, hitX = 0, hitZ = 0, lastBuzz = 0;
+  // Affichage : on n'écrit dans la page que si la valeur a changé
+  const hud = { lap: q("lap"), spd: q("spd"), gear: q("gear"), delta: q("delta") }, hudV = {};
+  const setT = (k, v) => { if (hudV[k] !== v) { hudV[k] = v; hud[k].textContent = v; } };
+  let dCls = "", fxO = -1, crashShown = false; const speedFx = root.querySelector(".a-speedfx"), crashEl = root.querySelector(".a-crash");
+  // Netteté adaptative : sous 50 images/s on baisse la résolution d'un cran, on la remonte après 4 s fluides
+  const PR_MAX = Math.min(devicePixelRatio, touch ? 1.5 : 2), PR_MIN = touch ? 0.75 : 1; let pr = PR_MAX, fpsN = 0, fpsT = 0, good = 0, warm = 90;
+  function adapt(el) {
+    if (document.hidden || el <= 0 || warm-- > 0) return; fpsN++; fpsT += el; if (fpsT < 1) return;
+    const fps = fpsN / fpsT; fpsN = 0; fpsT = 0;
+    if (fps < 50 && pr > PR_MIN) { pr = Math.max(PR_MIN, pr - 0.25); good = 0; renderer.setPixelRatio(pr); resize(); }
+    else if (fps > 57 && pr < PR_MAX) { if (++good >= 4) { pr = Math.min(PR_MAX, pr + 0.25); good = 0; renderer.setPixelRatio(pr); resize(); } }
+    else good = 0;
+  }
+  // Temps par secteur (3 secteurs égaux) : violet = plus rapide que le fantôme, vert = ton record, jaune = plus lent
+  const SB = [Math.round(FIN / 3), Math.round(FIN * 2 / 3), FIN], secEls = [...q("secs").children];
+  let secI = 0, secLast = 0, secT = [], bestSec = []; try { bestSec = JSON.parse(localStorage.getItem(cfg.recKey + ":s")) || []; } catch {}
+  const fmtS = (s) => `${s.toFixed(3).replace(".", ",")} s`;
+  function resetSecs() { secI = 0; secLast = 0; secT = []; secEls.forEach((e) => { e.className = ""; e.removeAttribute("title"); }); }
+  function secDone(t) {
+    const k = secI++, you = t - secLast, gh = gT[SB[k]] - (k ? gT[SB[k - 1]] : 0); secLast = t; secT[k] = { you, gh };
+    const pb = !bestSec[k] || you < bestSec[k]; secEls[k].className = you < gh ? "p" : pb ? "g" : "y";
+    secEls[k].title = `Secteur ${k + 1} : ${fmtS(you)} (${fmtD(you - gh)})`;
+    if (pb) { bestSec[k] = you; try { localStorage.setItem(cfg.recKey + ":s", JSON.stringify(bestSec)); } catch {} }
+  }
   function tick(now) {
     raf = requestAnimationFrame(tick);
-    const el = Math.min(0.5, Math.max(0, (now - last) / 1000)), dt = el; last = now;
-    if (state === "pause") { draw(); return; }
+    const el = Math.min(0.25, Math.max(0, (now - last) / 1000)), dt = el; last = now;
+    adapt(el);
+    if (state === "pause") { input(); draw(); return; }
     const inp = input();
+    // Gaz au doigt : montée en 0,12 s (plus doux qu'un tout-ou-rien), relâché d'un coup
+    if (touch) { thrS = inp.thr < thrS ? inp.thr : thrS + (inp.thr - thrS) * Math.min(1, el / 0.12); inp.thr = thrS; }
     if (state === "race") {
-      const n = Math.max(1, Math.ceil(el * 60)); for (let k = 0; k < n; k++) step(el / n, inp);
-      const t = (now - t0) / 1000; q("lap").textContent = fmt(t);
+      acc += el; let n = 0;
+      while (acc >= STEP && n < 15) { prev.x = car.x; prev.z = car.z; prev.h = car.h; step(STEP, inp); acc -= STEP; n++; }
+      const t = (now - t0) / 1000; setT("lap", fmt(t));
+      while (secI < 2 && progress >= SB[secI]) secDone(t);
       if (halfway && progress >= FIN) { finish(t); }
-      else if (progress > 30) { const pi = Math.max(0, Math.min(FIN, progress)), delta = t - gT[Math.floor(pi)]; q("delta").textContent = fmtD(delta); dEl.className = "a-hud a-delta " + (delta < 0 ? "ahead" : "behind"); }
-    }
+      else if (progress > 30) { const pi = Math.max(0, Math.min(FIN, progress)), delta = t - gT[Math.floor(pi)]; setT("delta", fmtD(delta)); const c = "a-hud a-delta " + (delta < 0 ? "ahead" : "behind"); if (c !== dCls) { dCls = c; dEl.className = c; } }
+    } else { acc = 0; prev.x = car.x; prev.z = car.z; prev.h = car.h; }
+    const al = state === "race" ? acc / STEP : 1; let dh = car.h - prev.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
+    const rx = prev.x + (car.x - prev.x) * al, rz = prev.z + (car.z - prev.z) * al, rh = prev.h + dh * al;
     // Hauteur de la voiture : le relief de la piste à sa position
-    car.y = hS(S[car.i] + (car.x - P[car.i].x) * T[car.i].x + (car.z - P[car.i].z) * T[car.i].z);
+    car.y = hS(S[car.i] + (rx - P[car.i].x) * T[car.i].x + (rz - P[car.i].z) * T[car.i].z);
     // Fantôme : sur la case voisine de la grille, il rejoint la trajectoire en douceur
     const tg = state === "race" ? (now - t0) / 1000 : state === "end" ? Infinity : 0;
     const sG = Math.min(FIN * DS, ghostS = tg === Infinity ? ghostS : ghostAt(tg)), sAbs = START * DS + sG, uG = (sAbs % LEN) / LEN;
-    const gp = curve.getPointAt(uG), gtan = curve.getTangentAt(uG), side = 2 * Math.max(0, 1 - sG / 150);
+    // Le fantôme suit la trajectoire idéale (il la rejoint en douceur depuis sa case de grille)
+    const gf = ((sAbs / DS) % N + N) % N, gi = Math.floor(gf) % N, rlo = RL[gi] + (RL[(gi + 1) % N] - RL[gi]) * (gf - Math.floor(gf));
+    const gp = curve.getPointAt(uG), gtan = curve.getTangentAt(uG), side = 2 * Math.max(0, 1 - sG / 150) + rlo * Math.min(1, sG / 150);
     ghost.position.set(gp.x - gtan.z * side, hS(sAbs), gp.z + gtan.x * side); ghost.rotation.set(-Math.atan(grade(Math.floor(sAbs / DS) % N)), Math.atan2(gtan.x, gtan.z), 0);
     ghost.visible = state !== "menu";
     // Voiture du joueur, inclinée dans les montées et descentes
-    player.position.set(car.x, car.y, car.z); player.rotation.set(-Math.atan(car.gr || 0), car.h, 0);
+    player.position.set(rx, car.y, rz); player.rotation.set(-Math.atan(car.gr || 0), rh, 0);
     const spin = car.v * dt / 0.36; player.userData.wheels.forEach((w) => { w.spin.rotation.x += spin; if (w.front) w.g.rotation.y = steerS * 0.3; });
+    // Ailerons mobiles 2026 : ouverts en ligne droite à pleine charge (moins de traînée), refermés au freinage et en virage
+    { const ae = player.userData.aero; if (ae) { const want = state === "race" && inp.thr > 0.9 && inp.brk < 0.1 && Math.abs(steerS) < 0.25 && car.v > 45 ? 1 : 0; ae.open += (want - ae.open) * Math.min(1, dt * (want ? 3 : 8)); ae.rear.rotation.x = 0.45 - 0.38 * ae.open; ae.front.rotation.x = 0.2 - 0.14 * ae.open; } }
     // Caméra
-    const fwd = tmp.set(Math.sin(car.h), 0, Math.cos(car.h));
-    if (state !== "race" && state !== "pause") { camYaw = car.h; camY = car.y + 2.3; }
-    if (state === "menu") { const a = now / 6000; camPos.set(car.x + Math.sin(a) * 8, car.y + 2.6, car.z + Math.cos(a) * 8); camLook.set(car.x, car.y + 0.5, car.z); }
+    const fwd = tmp.set(Math.sin(rh), 0, Math.cos(rh));
+    if ((state !== "race" && state !== "pause") || snapCam) { camYaw = rh; camY = car.y + 2.3; snapCam = false; }
+    if (state === "menu") { const a = now / 6000; camPos.set(rx + Math.sin(a) * 8, car.y + 2.6, rz + Math.cos(a) * 8); camLook.set(rx, car.y + 0.5, rz); }
     else if (view === 0) {
       // Caméra arrière à distance fixe : seul son angle suit la voiture avec un léger retard (avant, sa position traînait derrière et elle s'éloignait avec la vitesse)
-      let dy = car.h - camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; camYaw += dy * Math.min(1, dt * 8);
+      let dy = rh - camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; camYaw += dy * Math.min(1, dt * 8);
       const back = tmp2.set(Math.sin(camYaw), 0, Math.cos(camYaw));
       camY += (car.y + 2.3 - camY) * Math.min(1, dt * 10);
-      camPos.set(car.x, camY, car.z).addScaledVector(back, -6.6); camLook.set(car.x, car.y + 0.9 + (car.gr || 0) * 6, car.z).addScaledVector(back, 6); }
-    else { camPos.set(car.x, car.y + 1.12, car.z).addScaledVector(fwd, -0.55); camLook.copy(camPos).addScaledVector(fwd, 30).setY(H[(car.i + car.dir * 10 + N) % N] + 1.0); }
+      camPos.set(rx, camY, rz).addScaledVector(back, -6.6); camLook.set(rx, car.y + 0.9 + (car.gr || 0) * 6, rz).addScaledVector(back, 6); }
+    else { camPos.set(rx, car.y + 1.12, rz).addScaledVector(fwd, -0.55); camLook.copy(camPos).addScaledVector(fwd, 30).setY(H[(car.i + car.dir * 10 + N) % N] + 1.0); }
     camera.position.copy(camPos); camera.lookAt(camLook);
+    // Accident : secousse de caméra brève qui s'amortit, bandeau « ACCIDENT » le temps de l'arrêt
+    if (crash > 1.2) { const k = (crash - 1.2) * 0.5; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k * .6; }
+    const crOn = crash > 0 && (state === "race" || state === "pause"); if (crOn !== crashShown) { crashShown = crOn; crashEl.hidden = !crOn; }
     // Sensation de vitesse discrète : champ de vision +4° au plus, lissé
     const fovT = 62 + Math.min(4, car.v / 24); if (Math.abs(camera.fov - fovT) > 0.01) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
-    sun.position.set(car.x - 60, car.y + 120, car.z + 40); sun.target.position.set(car.x, car.y, car.z);
-    const kmh = Math.round(car.v * 3.6); q("spd").textContent = kmh; q("gear").textContent = car.v < 0.5 ? "N" : String(Math.min(8, 1 + Math.floor(kmh / 42)));
+    // Zone d'ombre calée devant la voiture (là où l'on regarde) : les ombres du décor apparaissent loin devant, plus sous nos yeux
+    const sx = rx + fwd.x * SH_AHEAD, sz = rz + fwd.z * SH_AHEAD; sun.position.set(sx - 60, car.y + 120, sz + 40); sun.target.position.set(sx, car.y, sz);
+    const kmh = Math.round(Math.abs(car.v) * 3.6); setT("spd", String(kmh)); gbUpdate(dt, inp.thr); setT("gear", car.v < -0.3 ? "R" : car.v < 0.5 ? "N" : String(gb.g));
     drawMap(player.position, ghost.position);
+    if (set.line) rlUpdate();
+    // Lignes de vitesse au-delà de 250 km/h, très discrètes
+    const o = state === "race" ? Math.round(Math.max(0, Math.min(1, (car.v - 69) / 20)) * 20) / 20 : 0; if (o !== fxO) { fxO = o; speedFx.style.opacity = o; }
+    // Fumée et traces au freinage fort, étincelles et vibration contre un rail
+    if (fx) {
+      const lx = fwd.z, lz = -fwd.x, skid = state === "race" && ((inp.brk > 0.5 && car.v > 18) || (Math.abs(steerS) > 1.15 && car.v > 45));
+      for (let w = -1; w <= 1; w += 2) { const wx = rx - fwd.x * 1.65 + lx * 0.78 * w, wz = rz - fwd.z * 1.65 + lz * 0.78 * w;
+        fx.track(w > 0 ? 1 : 0, skid, wx, car.y + 0.03, wz, lx * 0.17, lz * 0.17);
+        if (skid && Math.random() < el * 30) fx.smoke(wx, car.y + 0.25, wz, fwd.x * car.v * 0.25 + (Math.random() - .5), fwd.z * car.v * 0.25 + (Math.random() - .5)); }
+      if (crashFx) { crashFx = false; for (let k = 0; k < 18; k++) fx.smoke(hitX + (Math.random() - .5) * 2, car.y + 0.4, hitZ + (Math.random() - .5) * 2, (Math.random() - .5) * 4, (Math.random() - .5) * 4);
+        try { navigator.vibrate?.([0, 160, 60, 90]); } catch {} lastBuzz = now; }
+      if (hitV > 6) { const n = Math.min(26, 6 + hitV * 0.4); for (let k = 0; k < n; k++) fx.spark(hitX, car.y + 0.35, hitZ, fwd.x * hitV * 0.5 + (Math.random() - .5) * 9, 1.5 + Math.random() * 4, fwd.z * hitV * 0.5 + (Math.random() - .5) * 9);
+        if (hitV > 10 && now - lastBuzz > 350) { lastBuzz = now; try { navigator.vibrate?.(25); } catch {} } }
+      hitV = 0;
+      fx.update(dt, renderer.domElement.height * camera.projectionMatrix.elements[5] / 2);
+    }
+    gb.shift = 0;
     if (grassF) { grassF.t.value = now / 1000; grassF.update(car.i); }
     if (WET && player.userData.lamp) player.userData.lamp.material.color.setHex(Math.floor(now / 240) % 2 ? 0xff2a2a : 0x4a0b0b);
     if (rain) { const pa = rain.geometry.attributes.position.array, d = rain.userData.drop, n = d.length / 3, fall = 26 * dt;
@@ -760,22 +1326,122 @@ function arcTap() {
   if (ARC_TAP.n >= 5) { ARC_TAP.n = 0; ARC_TAP.timer = setTimeout(() => { lights.querySelectorAll("i").forEach((l) => l.classList.remove("lit")); setTimeout(() => lights.classList.remove("on"), 200); arcFromGP(); }, 450); }
   else ARC_TAP.timer = setTimeout(() => { ARC_TAP.n = 0; lights.querySelectorAll("i").forEach((l) => l.classList.remove("lit")); lights.classList.remove("on"); }, 1600);
 }
-async function arcFromGP() {
-  if (typeof RACE === "undefined" || !RACE || !finishers?.[0]) return;
-  const w = finishers[0];
-  let trace = null; try { trace = await hcTrace(w); } catch {}
-  // Tracé sans altitude (ancien cache ou archive) : on tente de le reprendre avec le relief, sinon on joue à plat
-  if (trace && !(trace[0]?.length >= 3)) try {
-    const bl = bestLapOf(w), fr = bl && (await Promise.race([fetchTrace(w, bl), new Promise((ok) => setTimeout(() => ok(null), 4000))]));
-    if (fr && fr.length >= 40 && fr.every((p) => p.z != null)) { trace = fr.map((p) => [Math.round(p.x), Math.round(p.y), Math.round(p.z)]); try { localStorage.setItem(`f1duel:v4:trace:${RACE.session_key}`, JSON.stringify(trace)); } catch {} }
-  } catch {}
-  let lap = null; w.laps.forEach((l) => { if (l && l.t && l.lap > 1 && (!lap || l.t < lap)) lap = l.t; });
-  if (!trace || trace.length < 40 || !lap) { toast("Ce circuit n'est pas encore prêt pour le jeu."); return; }
-  let len = 0; for (let i = 1; i < trace.length; i++) len += Math.hypot(trace[i][0] - trace[i - 1][0], trace[i][1] - trace[i - 1][1]) / 10;
-  // Météo du vrai GP : piste mouillée si la pluie a été relevée sur une part notable de la course
-  const wx = typeof PACK !== "undefined" && PACK?.data?.wx, wet = !!(wx && wx.n && wx.rain / wx.n >= .1);
-  arcOpen({ trace, wet, ghostLap: lap, ghostName: w.last, ghostColor: w.color, circuit: RACE.circuit_short_name || gpName(RACE), len, recKey: `f1duel:arcade:${RACE.session_key}`,
-    onWin: (t, o) => typeof pkArcadeWin === "function" ? pkArcadeWin(gpName(RACE) + " " + RACE.year, { sk: RACE.session_key, lvl: o.lvl, t, trace }) : "" });
+/* --- Classement des joueurs ---
+   En ligne : une table Supabase (voir supabase/GUIDE-CLASSEMENT.md). L'adresse et la clé « anon » ci-dessous sont publiques par nature
+   (elles ne permettent que lire et ajouter un temps, la base refuse le reste) ; tant qu'elles sont vides, classement local de ce navigateur. */
+const ARC_BOARD = { url: "", key: "" };
+const ARC_PSEUDO = "f1duel:arcade:pseudo";
+const arcOnline = () => !!(ARC_BOARD.url && ARC_BOARD.key);
+function arcLocal(c, l) { try { return JSON.parse(localStorage.getItem(`f1duel:arcade:scores:${c}:${l}`)) || []; } catch { return []; } }
+function arcLocalAdd(c, l, name, ms) { const a = arcLocal(c, l); a.push({ name, ms, at: Date.now() }); a.sort((x, y) => x.ms - y.ms); try { localStorage.setItem(`f1duel:arcade:scores:${c}:${l}`, JSON.stringify(a.slice(0, 20))); } catch {} }
+async function arcBoardTop(c, l) {
+  if (!arcOnline()) return { online: false, rows: arcLocal(c, l).slice(0, 10) };
+  const r = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=name,ms&circuit=eq.${c}&lvl=eq.${l}&order=ms.asc&limit=10`, { headers: { apikey: ARC_BOARD.key, Authorization: `Bearer ${ARC_BOARD.key}` } });
+  if (!r.ok) throw new Error("board"); return { online: true, rows: await r.json() };
+}
+async function arcBoardSend(c, l, name, ms) {
+  if (!arcOnline()) { arcLocalAdd(c, l, name, ms); return { online: false, rank: arcLocal(c, l).findIndex((e) => e.ms === ms) + 1 }; }
+  const h = { apikey: ARC_BOARD.key, Authorization: `Bearer ${ARC_BOARD.key}`, "Content-Type": "application/json" };
+  const r = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores`, { method: "POST", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify({ circuit: c, lvl: l, name, ms }) });
+  if (!r.ok) throw new Error("send");
+  const q2 = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=id&circuit=eq.${c}&lvl=eq.${l}&ms=lt.${ms}`, { headers: { ...h, Prefer: "count=exact", Range: "0-0" } });
+  const tot = +(q2.headers.get("content-range") || "").split("/")[1]; return { online: true, rank: Number.isFinite(tot) ? tot + 1 : null };
+}
+// Pseudo : 2 à 16 caractères, lettres, chiffres, espace, tiret, point
+const arcCleanName = (s) => String(s || "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 16);
+
+/* --- Calage d'une carte OpenStreetMap sur un tracé : angle (tous les 2°, pour les deux sens), puis appariement au plus proche (ICP)
+   avec rotation, échelle (0,95 à 1,05) et décalage recalculés 40 fois sur les 75 % de paires les plus proches.
+   Renvoie la transformation carte → jeu et l'écart moyen (m), ou null si la carte ne contient pas de tracé. --- */
+function arcOsmFit(osm, target) {
+  const u = osm.unit || 0.1, R = []; (osm.race || []).forEach((w) => { for (let k = 0; k + 1 < w.length; k += 2) R.push([w[k] * u, w[k + 1] * u]); });
+  if (R.length < 30 || target.length < 30) return null;
+  const cell = 10, G = new Map(), key = (x, z) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+  target.forEach((p) => { const k = key(p[0], p[1]); if (!G.has(k)) G.set(k, []); G.get(k).push(p); });
+  const near = (x, z) => { let best = 900; const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const p of G.get(`${gx + a},${gz + b}`) || []) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < best) best = d; } return Math.sqrt(best); };
+  const nearP = (x, z) => { let best = Infinity, bp = null; const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
+    for (let r = 2; r <= 8 && !bp; r += 3) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (const p of G.get(`${gx + a},${gz + b}`) || []) { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < best) { best = d; bp = p; } } return bp; };
+  const step = Math.max(1, Math.floor(R.length / 250)), sub = R.filter((_, k) => k % step === 0);
+  const pc = [0, 0]; target.forEach((p) => { pc[0] += p[0] / target.length; pc[1] += p[1] / target.length; });
+  const rc = [0, 0]; sub.forEach((p) => { rc[0] += p[0] / sub.length; rc[1] += p[1] / sub.length; });
+  const err = (f, th, tx, tz, k = 1) => { const c = Math.cos(th) * k, s = Math.sin(th) * k;
+    const ds = sub.map(([e, n]) => { const ex = e - rc[0], ny = (n - rc[1]) * f; return near(c * ex - s * ny + tx, s * ex + c * ny + tz); }).sort((a, b) => a - b);
+    const m = Math.floor(ds.length * 0.8); let t = 0; for (let i = 0; i < m; i++) t += ds[i]; return t / m; };
+  const starts = [];
+  for (const f of [1, -1]) { const c2 = []; for (let d = 0; d < 360; d += 2) { const th = (d * Math.PI) / 180; c2.push({ e: err(f, th, pc[0], pc[1]), f, th, tx: pc[0], tz: pc[1] }); } c2.sort((a, b) => a.e - b.e); starts.push(...c2.slice(0, 3)); }
+  let best = { e: 1e9 };
+  for (const s0 of starts) { let { f, th, tx, tz } = s0, k = 1;
+    for (let it = 0; it < 40; it++) { const c = Math.cos(th) * k, s = Math.sin(th) * k, pr = [];
+      for (const [e, n] of sub) { const ex = e - rc[0], ny = (n - rc[1]) * f, x = c * ex - s * ny + tx, z = s * ex + c * ny + tz, p = nearP(x, z); if (p) pr.push([ex, ny, p[0], p[1], (p[0] - x) ** 2 + (p[1] - z) ** 2]); }
+      pr.sort((a, b) => a[4] - b[4]); const kp = pr.slice(0, Math.max(10, Math.floor(pr.length * 0.75)));
+      let sx = 0, sy = 0, dx = 0, dz = 0; kp.forEach((q) => { sx += q[0] / kp.length; sy += q[1] / kp.length; dx += q[2] / kp.length; dz += q[3] / kp.length; });
+      let num = 0, den = 0, aa = 0; kp.forEach((q) => { const ax = q[0] - sx, ay = q[1] - sy, bx = q[2] - dx, bz = q[3] - dz; num += ax * bz - ay * bx; den += ax * bx + ay * bz; aa += ax * ax + ay * ay; });
+      th = Math.atan2(num, den); k = Math.min(1.05, Math.max(0.95, Math.hypot(num, den) / (aa || 1))); const c3 = Math.cos(th) * k, s3 = Math.sin(th) * k; tx = dx - (c3 * sx - s3 * sy); tz = dz - (s3 * sx + c3 * sy); }
+    const e = err(f, th, tx, tz, k); if (e < best.e) best = { e, f, th, tx, tz, k }; }
+  const c = Math.cos(best.th) * best.k, s = Math.sin(best.th) * best.k;
+  return { err: best.e, tf: (e, n) => { const ex = e * u - rc[0], ny = (n * u - rc[1]) * best.f; return [c * ex - s * ny + best.tx, s * ex + c * ny + best.tz]; } };
+}
+
+/* --- Circuits vitrine : on ne génère plus un circuit par GP. Trois tracés figés (assets/circuits/*.json, relief compris),
+   fantôme = meilleur tour en course 2026 du vainqueur. Ouverture inchangée (5 clics ou Konami), puis choix libre du tracé. --- */
+const ARC_CIRCUITS = [
+  { id: "monza", name: "Monza", where: "Italie", tag: "Le temple de la vitesse : longues lignes droites et chicanes à freinage violent.", gp: ["Monza"] },
+  { id: "spa", name: "Spa-Francorchamps", where: "Belgique", tag: "La forêt des Ardennes, l'Eau Rouge et un gros dénivelé.", gp: ["Spa-Francorchamps"] },
+  { id: "monaco", name: "Monaco", where: "Monaco", tag: "Des rues étroites, des murs partout : aucune erreur permise.", gp: ["Monte Carlo", "Monaco"] },
+];
+const ARC_CACHE = {};
+function arcCircuit(id) {
+  if (!ARC_CACHE[id]) ARC_CACHE[id] = fetch(`assets/circuits/${id}.json`).then((r) => { if (!r.ok) throw new Error("circuit"); return r.json(); }).catch((e) => { delete ARC_CACHE[id]; throw e; });
+  return ARC_CACHE[id];
+}
+function arcFont() { if (!document.querySelector("link[data-arc-font]")) { const f = document.createElement("link"); f.rel = "stylesheet"; f.href = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"; f.dataset.arcFont = "1"; document.head.appendChild(f); } }
+const arcLen = (tr) => { let l = 0; for (let i = 1; i < tr.length; i++) l += Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]) / 10; return l; };
+const arcTime = (s) => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(3).padStart(6, "0").replace(".", ",")}`; };
+function arcOutline(tr) {
+  const xs = tr.map((p) => p[0]), ys = tr.map((p) => -p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1, k = Math.min(92 / w, 62 / h);
+  const ox = (100 - w * k) / 2, oy = (70 - h * k) / 2;
+  return "M" + tr.map((p, i) => `${(ox + (xs[i] - x0) * k).toFixed(1)} ${(oy + (ys[i] - y0) * k).toFixed(1)}`).join("L") + "Z";
+}
+async function arcFromGP() { if (ARC.open || document.getElementById("arc-pick")) return; arcPick(); }
+function arcPick() {
+  if (ARC.open || document.getElementById("arc-pick")) return;
+  arcFont();
+  const cur = typeof RACE !== "undefined" && RACE ? RACE.circuit_short_name : "", pre = (ARC_CIRCUITS.find((c) => c.gp.includes(cur)) || {}).id;
+  const el = document.createElement("div"); el.id = "arc-pick"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Choisis ton circuit");
+  el.innerHTML = `<div class="ap-card"><p class="ap-sub">DUEL DE RYTHME · ARCADE</p><h2 class="ap-logo">CHOISIS TON CIRCUIT</h2>
+    <div class="ap-list">${ARC_CIRCUITS.map((c) => `<button class="ap-c${c.id === pre ? " pre" : ""}" data-c="${c.id}"><svg class="ap-tr" viewBox="0 0 100 70" aria-hidden="true"><path d=""/></svg>
+      <b>${c.name.toUpperCase()}</b><span class="ap-where">${c.where}${c.id === pre ? " · circuit du GP affiché" : ""}</span><span class="ap-tag">${c.tag}</span><span class="ap-meta">Chargement…</span></button>`).join("")}</div>
+    <button class="ap-back" data-x>Retour au GP</button></div>`;
+  document.body.appendChild(el); window.ARC_ON = true;
+  ARC_CIRCUITS.forEach(async (c) => {
+    const b = el.querySelector(`[data-c="${c.id}"]`);
+    try { const d = await arcCircuit(c.id); let rec = null; try { rec = +localStorage.getItem(`f1duel:arcade:c:${c.id}`) || null; } catch {}
+      b.querySelector("path").setAttribute("d", arcOutline(d.trace));
+      b.querySelector(".ap-meta").textContent = `${(arcLen(d.trace) / 1000).toFixed(1).replace(".", ",")} km · fantôme ${d.ghostCode} en ${arcTime(d.ghostLap)} · ton record ${rec ? arcTime(rec) : "—"}`;
+    } catch { b.disabled = true; b.querySelector(".ap-meta").textContent = "Indisponible pour le moment"; }
+  });
+  const close = () => { el.remove(); window.ARC_ON = false; removeEventListener("keydown", onK, true); };
+  const onK = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
+  addEventListener("keydown", onK, true);
+  el.addEventListener("click", async (e) => {
+    if (e.target === el || e.target.closest("[data-x]")) { close(); return; }
+    const b = e.target.closest("[data-c]"); if (!b || b.disabled || el.classList.contains("busy")) return;
+    el.classList.add("busy"); b.classList.add("wait");
+    try { const d = await arcCircuit(b.dataset.c); close(); arcStart(d); }
+    catch { el.classList.remove("busy"); b.classList.remove("wait"); (window.toast || console.warn)("Ce circuit n'a pas pu se charger. Vérifie ta connexion."); }
+  });
+  setTimeout(() => (el.querySelector(".ap-c.pre") || el.querySelector(".ap-c"))?.focus(), 50);
+}
+async function arcStart(d) {
+  const meta = ARC_CIRCUITS.find((c) => c.id === d.id) || { name: d.name };
+  // Décor réel tiré d'OpenStreetMap (bâtiments, port, parcs, tunnel) quand il existe pour ce circuit ; sinon décor généré
+  // Monaco : décor (bâtiments, port, tunnel) ; Monza : axe réel du circuit pour recoller la piste. Télémétrie réelle pour les couleurs de la trajectoire.
+  const osmData = ["monaco", "monza", "spa"].includes(d.id) ? await fetch(`assets/circuits/${d.id}-osm.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
+  const osm = d.id === "monaco" ? osmData : null, osmTrack = ["monza", "spa", "monaco"].includes(d.id) ? osmData : null;
+  arcOpen({ trace: d.trace, wet: false, osm, osmTrack, tel: d.tel || null, ghostLap: d.ghostLap, ghostName: d.ghostName, ghostColor: d.ghostColor, circuit: meta.name, circuitId: d.id, len: arcLen(d.trace), recKey: `f1duel:arcade:c:${d.id}`,
+    onPick: () => arcPick(),
+    onWin: (t, o) => typeof pkArcadeWin === "function" ? pkArcadeWin(meta.name, { sk: "c:" + d.id, lvl: o.lvl, t, trace: d.trace }) : "" });
 }
 if (typeof hcSvg === "function" && hcSvg()) hcSvg().addEventListener("click", arcTap);
 // Code Konami (ordinateur), seulement sur une page de GP

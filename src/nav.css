@@ -568,3 +568,11 @@ button.hs-dot:hover { transform: none; }
 .pick-go { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; background: var(--accent); color: #fff; border: 0; border-radius: 14px; padding: 12px; font: 700 15px var(--body); cursor: pointer; }
 @media (min-width: 700px) { .pick-in { grid-template-columns: auto 1fr auto; } .pick-go { grid-column: auto; padding: 12px 22px; } .home-row > div { flex-basis: 150px; } }
 @media (prefers-reduced-motion: reduce) { .pick-in { animation: none; } .gp { transition: none; } }
+/* Trophées chromés (jeu caché) */
+.pk-rank.r-trophy { background: linear-gradient(100deg, #9aa2b2, #f7f9ff 35%, #e6d4ff 50%, #c6f0ff 62%, #9aa2b2); color: #14161b; }
+.pk-trophies { background: radial-gradient(420px 220px at 30% 0%, rgba(198,240,255,.16), transparent 70%), linear-gradient(180deg, #1b1e24, #111318); color: #fff; border-radius: 22px; padding: 16px 18px 18px; }
+.pk-trophies > h3 small { color: #a3a8b0; }
+.pk-cell.trophy { background: rgba(255,255,255,.05); border: 1px solid rgba(230,212,255,.22); }
+.pk-cell.trophy b { color: #fff; font-size: 13px; } .pk-cell.trophy small { color: #a3a8b0; }
+.pk-trophy { width: 92px; height: 122px; display: block; }
+#arc .a-unlock .pk-trophy { width: 84px; height: 112px; flex: none; filter: drop-shadow(0 6px 14px rgba(198,240,255,.25)); }
