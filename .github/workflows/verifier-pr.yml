@@ -1,0 +1,66 @@
+# Vérifie chaque PR vers main : construction de index.html puis test du site dans Chromium
+# (OpenF1 simulé, aucun accès réseau aux vraies données). Ne met rien en ligne.
+name: Vérifier la PR
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verifier-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    name: Construction et test du site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Installer Playwright, Chromium et ECharts
+        run: |
+          python -m pip install --quiet playwright
+          python -m playwright install --with-deps chromium
+          npm i echarts@5 --no-save --no-audit --no-fund
+
+      - name: Construire index.html
+        run: python3 build.py
+
+      - name: index.html est à jour avec src/
+        run: |
+          if ! git diff --quiet -- index.html; then
+            echo "::error::index.html ne correspond pas à src/ : relancer « python3 build.py » et ajouter index.html à la PR."
+            git diff --stat -- index.html
+            exit 1
+          fi
+
+      - name: Tester le site (ordinateur clair + mobile sombre)
+        run: |
+          mkdir -p captures
+          python3 test/browser_test.py node_modules/echarts/dist/echarts.min.js captures 2>&1 | tee test.log
+          if ! tail -n 1 test.log | grep -q "Erreurs JS : aucune"; then
+            echo "::error::Le test ne finit pas par « Erreurs JS : aucune » (voir le journal ci-dessus)."
+            exit 1
+          fi
+
+      - name: Garder les captures d'écran
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-du-site
+          path: captures/*.png
+          if-no-files-found: ignore
+          retention-days: 14
