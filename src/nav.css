@@ -513,15 +513,16 @@ button.hs-dot:hover { transform: none; }
 @media (max-width: 760px) { .home-map, .home-map[hidden] { display: none; } }
 .map-wrap { position: relative; aspect-ratio: 1000 / 420; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
 .map-svg { display: block; width: 100%; height: 100%; }
-.map-land { fill: color-mix(in srgb, var(--ink) 10%, var(--surface)); stroke: none; }
+.map-land { fill: color-mix(in srgb, var(--ink) 10%, var(--surface)); stroke: var(--surface); stroke-width: .7; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .map-line { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 4; opacity: .55; vector-effect: non-scaling-stroke; }
 .map-svg .dot { outline: none; }
 .map-svg .dot .dv { fill: var(--ink); stroke: var(--surface); }
 .map-svg .dot.soon .dv { fill: var(--muted); opacity: .55; }
-.map-svg .dot.last .dv, .map-svg .dot.on .dv { fill: var(--accent); }
-.map-svg .dot .dh { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
+.map-svg .dot.on .dv { fill: var(--accent); }
+.map-svg .dot .dh { fill: color-mix(in srgb, var(--ink) 14%, transparent); }
+.map-svg .dot.on .dh { fill: color-mix(in srgb, var(--accent) 22%, transparent); }
 .map-svg .dot.run { cursor: pointer; }
-.map-svg .dot.run:focus-visible .dv { stroke: var(--accent); }
+.map-svg .dot.run:focus-visible .dv { stroke: var(--ink); }
 .map-tip { position: absolute; z-index: 2; transform: translate(-50%, -100%); padding: 6px 10px; border-radius: 10px; background: var(--ink); color: var(--surface); font: 600 12px/1.2 var(--display); white-space: nowrap; pointer-events: none; }
 .map-tip.below { transform: translate(-50%, 0); }
 .map-tip[hidden] { display: none; }
