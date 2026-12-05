@@ -2,6 +2,40 @@
 
 La plus récente en haut.
 
+## 2026-12-06 — Frise sur téléphone : verticale compacte
+
+**Contexte :** décision 4 de l'audit. La frise verticale « au tour près » (~340 px) alourdissait une page déjà très verticale.
+**Options étudiées :** A verticale au tour près ; B horizontale + liste ; C verticale compacte.
+**Décision :** C : une ligne par fait (départ, neutralisations, faits, arrivée), les unes sous les autres, sans vide, numéro du tour en face ; ~200 px pour 4 lignes. L'ordinateur garde la frise horizontale sur toute la largeur (décision 1A).
+**Raison :** même hauteur que B, rien à relier entre pastille et ligne.
+**Écarté :** A (trop haute, grands vides) ; B (pastilles à relier, bande serrée).
+
+## 2026-12-06 — Aperçus des chapitres : vrai mini-graphique
+
+**Contexte :** décision 5 de l'audit. Les aperçus à droite des chapitres paraissaient trop effacés, « ancien temps ».
+**Options étudiées :** A vrai mini-graphique ; B chiffre-clé + petit graphique.
+**Décision :** A : le graphique du chapitre en petit, dans un cadre arrondi à ombre légère, couleurs franches, dégradé sous les courbes, petites voitures en bout de ligne, gommes en pilules. Valeurs tirées des données du GP.
+**Raison :** un vrai avant-goût du chapitre.
+**Écarté :** chiffre-clé (répète la phrase du chapitre, montre moins le graphique).
+
+## 2026-12-06 — Notes au visiteur : « À noter » aux couleurs du site, qui se colle sur l'écran
+
+**Contexte :** décision 3 de l'audit de la page d'un GP (`docs/audit-ux-page-gp.md`). Il faut guider le visiteur sans texte écrit à la main.
+**Options étudiées :** A post-it jaune penché ; B note « À noter » droite, aux couleurs du site.
+**Décision :** B pour l'allure, avec le geste du post-it : la note arrive quand son bloc entre à l'écran, penchée, puis se colle d'un petit « tac », se redresse, trace un trait fin vers la donnée (qui clignote une fois) ; un × la décolle et elle ne revient plus. Mouvement réduit si l'appareil le demande. Sur téléphone, elle se place entre deux blocs. Le texte est toujours écrit par le site à partir des données du GP, avec des règles fixes, jamais inventé ni rédigé à la main.
+**Raison :** le post-it attire l'œil, mais le style « À noter » est plus joli et lisible en clair comme en sombre ; le jaune est déjà la couleur du VSC.
+**Écarté :** post-it jaune (confusion avec le VSC, jure en sombre).
+**À préciser :** les règles qui choisissent les notes (lesquelles, combien, dans quel ordre).
+**Nouveau point ouvert (décision 5) :** les aperçus de graphiques des chapitres paraissent trop effacés, « ancien temps » : à rendre plus beaux (croquis A mini-graphique / B chiffre-clé).
+
+## 2026-12-06 — Page du GP sans boîtes : haut « posé sur le fond », chapitres en sommaire
+
+**Contexte :** après la refonte, la page d'un GP restait une pile de huit boîtes blanches de même forme ; rien ne guidait l'œil après le titre (audit : `docs/conception/2026-12-06-audit-page-gp/`).
+**Options étudiées :** haut de page posé sur le fond ou réuni en un seul tableau ; chapitres en sommaire de magazine ou en grandes vignettes.
+**Décision :** haut posé sur le fond (podium en lignes fines comme à la télé, tracé agrandi, frise sur toute la largeur avec les faits écrits au-dessus) ; chapitres en sommaire (filets fins, grand numéro qui se remplit une fois lu, aperçus lisibles, dépliage sur place gardé) ; Explorer sort de la liste en bloc à part ; chapitre 01 annoncé par ses moments écrits (fin du doublon avec la frise).
+**Écarté :** un seul tableau (reste une boîte, tracé rapetissé) ; grandes vignettes (cartes identiques, et le chapitre s'ouvrirait en panneau).
+**À discuter :** notes de type « post-it » pour guider le visiteur ; la frise sur téléphone.
+
 ## 2026-12-01 — Mode sombre « nuit indigo », classement épuré, « La course en bref » retirée
 
 **Contexte :** le mode sombre gardait l'ancienne palette rouge ; le classement en barrettes coupées en biais paraissait inachevé ; le bloc « La course en bref » doublait d'autres informations.
