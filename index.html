@@ -4775,7 +4775,7 @@ function arcTrimLoop(t) {
 
 /* --- Graphismes réalistes : modules Three.js chargés à la demande (même version que la bibliothèque) --- */
 const ARC_EX_STD = [["objects/Sky.js", ["Sky"]], ["postprocessing/EffectComposer.js", ["EffectComposer"]], ["postprocessing/RenderPass.js", ["RenderPass"]], ["postprocessing/ShaderPass.js", ["ShaderPass"]], ["postprocessing/UnrealBloomPass.js", ["UnrealBloomPass"]], ["postprocessing/OutputPass.js", ["OutputPass"]]];
-const ARC_EX_ULTRA = [["postprocessing/GTAOPass.js", ["GTAOPass"]], ["loaders/EXRLoader.js", ["EXRLoader"]], ["objects/Lensflare.js", ["Lensflare", "LensflareElement"]]];
+const ARC_EX_ULTRA = [["postprocessing/GTAOPass.js", ["GTAOPass"]], ["loaders/EXRLoader.js", ["EXRLoader"]], ["loaders/RGBELoader.js", ["RGBELoader"]], ["objects/Lensflare.js", ["Lensflare", "LensflareElement"]]];
 // Un échec n'empêche pas de jouer : le rendu reste simple
 async function arcExtras(ultra) {
   const T = await arcThree();
@@ -5456,7 +5456,15 @@ async function arcOpen(cfg) {
   let grassF = null;
   if (ULTRA) {
     sun.shadow.mapSize.set(2048, 2048);
-    try { new THREE.EXRLoader().load(cfg.hdri || "assets/park.exr", (tex) => { const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(tex).texture; pm.dispose(); tex.dispose(); player.userData.paint.forEach((m) => { m.envMap = env; m.envMapIntensity *= 1.6; m.needsUpdate = true; }); }, undefined, () => {}); } catch {}
+    // Ciel réel du circuit (panorama HDR CC0, assets/hdri) : il éclaire toute la scène (lumière d'ambiance) et se reflète sur la voiture.
+    // Sans panorama propre au circuit, ancien reflet « parc » sur la voiture seulement.
+    const useEnv = (tex, all) => { const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(tex).texture; pm.dispose(); tex.dispose();
+      if (all) { scene.environment = env; if ("environmentIntensity" in scene) scene.environmentIntensity = WET ? 0.5 : 0.65; }
+      player.userData.paint.forEach((m) => { m.envMap = env; m.envMapIntensity *= 1.6; m.needsUpdate = true; }); };
+    try {
+      if (THREE.RGBELoader && ["monza", "spa", "monaco"].includes(CID)) new THREE.RGBELoader().load(`assets/hdri/${CID}.hdr`, (t) => useEnv(t, true), undefined, () => {});
+      else new THREE.EXRLoader().load(cfg.hdri || "assets/park.exr", (t) => useEnv(t, false), undefined, () => {});
+    } catch {}
     if (!WET && THREE.Lensflare) { const fl = (r, a) => { const t = canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, `rgba(255,244,220,${a})`); g.addColorStop(r, `rgba(255,214,160,${a * .35})`); g.addColorStop(1, "rgba(255,200,140,0)"); c.fillStyle = g; c.fillRect(0, 0, w, h); }); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
       const lf = new THREE.Lensflare(); lf.addElement(new THREE.LensflareElement(fl(.2, 1), 380, 0)); [[.4, .22, 60, .5], [.5, .16, 90, .7], [.3, .12, 140, 1]].forEach(([r, a, s, d]) => lf.addElement(new THREE.LensflareElement(fl(r, a), s, d))); lf.userData.sun = true; scene.add(lf); lf.position.copy(SUN).multiplyScalar(4500); }
     // Herbe : tronçons de 60 m autour de la voiture, remplis de nouveau quand elle avance
