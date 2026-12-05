@@ -84,9 +84,14 @@ Croquis : `apercus.html?v=notes`.
 |---|---|
 | ![](conception/2026-12-06-audit-page-gp/img/d3-A-375-light.png) | ![](conception/2026-12-06-audit-page-gp/img/d3-B-375-light.png) |
 
-### Décision 5 · Les aperçus de graphiques des chapitres (nouveau)
+Question du propriétaire (6 décembre) : la frise verticale « au tour près » ne risque-t-elle pas d'alourdir une page déjà très verticale ? Oui, elle prend ~340 px. Nouvelle piste :
+- **C · Verticale compacte** (désormais recommandée) : une ligne par fait (départ, neutralisations, faits, arrivée), sans vide, ~200 px pour 4 lignes, autant que B. Rien à relier ; on perd la durée entre deux faits, le numéro du tour situe.
+
+Fiche de choix : `img/choix4b.png` (croquis `apercus.html?v=choix4b`).
+
+### Décision 5 · Les aperçus de graphiques des chapitres → **piste A « vrai mini-graphique »** ✅
 Remarque du propriétaire : les aperçus à droite des chapitres paraissent trop effacés, « ancien temps ». Ils doivent donner envie, comme un avant-goût du graphique.
-- **A · Vrai mini-graphique** (recommandée) : le graphique du chapitre en petit, dans un cadre arrondi avec une légère ombre ; couleurs franches, dégradé sous la courbe, petites voitures en bout de ligne, gommes en pilules. Avant-goût fidèle du chapitre, mais plus chargé.
+- **A · Vrai mini-graphique** (retenue le 6 décembre) : le graphique du chapitre en petit, dans un cadre arrondi avec une légère ombre ; couleurs franches, dégradé sous la courbe, petites voitures en bout de ligne, gommes en pilules. Avant-goût fidèle du chapitre, mais plus chargé.
 - **B · Chiffre-clé + petit graphique** : un grand chiffre (« 22/57 », « +1,385 s ») avec un graphique minimal à côté. Très lisible d'un coup d'œil, mais on voit moins à quoi ressemblera le graphique, et le chiffre répète la phrase-clé.
 Données du croquis : vraies valeurs de Qatar 2026 (déjà utilisées), formes simplifiées.
 
@@ -117,6 +122,6 @@ Couleurs des pilotes et des pneus, palette indigo, police, fond à halo, mode so
 Maquettes grossières faites à la main, avec les vraies données de Qatar 2026 mais tracé, aperçus et frise simplifiés (l'aperçu « Stratégies » est indicatif). Elles montrent la composition, pas la finition. Une première version de l'aperçu du chapitre 01 contenait deux faits inventés ; corrigée avec les vrais faits (un seul moment retenu pour Qatar : la prise de tête au tour 38).
 
 ## 8. Suite prévue
-1. Trancher les décisions 4 et 5, et fixer les règles des notes.
-2. Coder 1A + 2A + 3B (+ 4 et 5) sur une branche, aperçu local (1440 / 1100 / 375, clair et sombre, console sans erreur) avant tout envoi.
+1. Trancher la décision 4 (A, B ou C), et fixer les règles des notes.
+2. Coder 1A + 2A + 3B + 5A (+ 4) sur une branche, aperçu local (1440 / 1100 / 375, clair et sombre, console sans erreur) avant tout envoi.
 3. Intégration selon l'ordre déjà prévu : la refonte attend la fin du nouveau jeu avant reconstruction d'`index.html` et PR.

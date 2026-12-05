@@ -2,6 +2,15 @@
 
 La plus récente en haut.
 
+## 2026-12-06 — Aperçus des chapitres : vrai mini-graphique
+
+**Contexte :** décision 5 de l'audit. Les aperçus à droite des chapitres paraissaient trop effacés, « ancien temps ».
+**Options étudiées :** A vrai mini-graphique ; B chiffre-clé + petit graphique.
+**Décision :** A : le graphique du chapitre en petit, dans un cadre arrondi à ombre légère, couleurs franches, dégradé sous les courbes, petites voitures en bout de ligne, gommes en pilules. Valeurs tirées des données du GP.
+**Raison :** un vrai avant-goût du chapitre.
+**Écarté :** chiffre-clé (répète la phrase du chapitre, montre moins le graphique).
+**Décision 4 (frise sur téléphone) :** le propriétaire craint une frise verticale trop lourde ; nouvelle piste C « verticale compacte » (une ligne par fait, ~200 px, même hauteur que B), à trancher.
+
 ## 2026-12-06 — Notes au visiteur : « À noter » aux couleurs du site, qui se colle sur l'écran
 
 **Contexte :** décision 3 de l'audit de la page d'un GP (`docs/audit-ux-page-gp.md`). Il faut guider le visiteur sans texte écrit à la main.

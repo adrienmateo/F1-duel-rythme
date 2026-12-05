@@ -171,4 +171,25 @@ if(V==='choix4'||V==='choix5'){
  const O=(k,o,rec)=>`<div class="opt ${rec?'rec':''}"><div class="L"><b>${k}</b><span>${rec?'<em>Ma recommandation</em>':''}${o[0]}</span></div><img src="img/${o[1].includes('-ch02')?'recap/':(V==='choix4'?'recap/':'')}${o[1]}.png"><ul>${o[2].map(x=>`<li class="p">${x}</li>`).join('')}${o[3].map(x=>`<li class="m">${x}</li>`).join('')}</ul></div>`;
  m.innerHTML=`<div class="ch4"><div class="kick">Décision ${C.n} · à trancher</div><h1>${C.t}</h1><p class="q">${C.q}</p>${O('A',C.A,1)}${O('B',C.B,0)}<div class="ans">Ta réponse : <b>« ${C.n}A »</b> ou <b>« ${C.n}B »</b> (ou ce que tu veux changer).</div></div>`;
 }
+
+if(V==='choix4b'){
+ const chk='background:conic-gradient(#000 25%,#fff 0 50%,#000 0 75%,#fff 0) 0 0/8px 8px';
+ const vsc='background:repeating-linear-gradient(45deg,#FFD12E 0 4px,#b38f00 4px 8px)';
+ const row=(ic,t,txt,sub)=>`<div style="display:grid;grid-template-columns:28px 40px 1fr;gap:8px;align-items:center;position:relative;min-height:40px;font-size:14px">${ic}<span class="mono">${t}</span><span>${txt}${sub?`<br><span style="color:var(--ink-2);font-size:13px">${sub}</span>`:''}</span></div>`;
+ const compact=`<div id="cpt" style="position:relative;padding:10px 12px;background:var(--surface-2)">
+  <div class="lbl" style="font:700 12px var(--display);font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);margin-bottom:8px">La course en un coup d’œil</div>
+  <div style="position:absolute;left:24px;top:46px;bottom:26px;width:6px;border-radius:3px;background:#26222f"></div>
+  ${row(`<span style="width:16px;height:16px;border-radius:50%;background:#26222f;margin-left:6px;position:relative"></span>`,'T1','Départ','Antonelli 2<sup>e</sup> sur la grille')}
+  ${row(`<span style="width:18px;height:18px;${vsc};margin-left:5px;position:relative"></span>`,'T11','<b>VSC</b> jusqu’au T13','')}
+  ${row(`<span class="dot" style="width:24px;height:24px;line-height:24px;border-radius:50%;background:var(--merc);text-align:center;font:800 12px/24px var(--display);color:#06231d;margin-left:2px;position:relative">1</span>`,'T38','<b>Antonelli</b> prend la tête à Russell','')}
+  ${row(`<span style="width:22px;height:22px;${chk};margin-left:3px;border-radius:3px;position:relative"></span>`,'T57','<b>Antonelli</b> gagne devant Russell','')}
+ </div>`;
+ const o=(k,rec,name,h,body,plus,minus)=>`<div class="opt ${rec?'rec':''}"><div class="L"><b>${k}</b><span>${rec?'<em>Ma recommandation</em>':''}${name}</span></div><div style="font:800 13px var(--mono);color:var(--accent);margin-top:10px">Hauteur sur téléphone : ${h}</div>${body}<ul>${plus.map(x=>`<li class="p">${x}</li>`).join('')}${minus.map(x=>`<li class="m">${x}</li>`).join('')}</ul></div>`;
+ m.innerHTML=`<div class="ch4"><div class="kick">Décision 4 · ta question</div><h1>Trop lourd en vertical ?</h1>
+ <p class="q">Tu as raison : la frise verticale « au tour près » prend près d’un demi-écran, et la page empile déjà beaucoup de choses. Voici une 3<sup>e</sup> piste : la même idée, mais compacte.</p>
+ ${o('A',0,'Verticale au tour près','~340 px',`<img src="img/recap/d3-A-375-light.png">`,['La place de chaque fait montre quand il arrive.'],['Lourd : grands vides entre les faits.'])}
+ ${o('C',1,'Verticale compacte (nouvelle)','~200 px pour 4 lignes',compact,['Une ligne par fait, sans vide : rien à relier.','Même hauteur que B ; le numéro du tour suffit à situer.'],['On ne voit plus d’un coup d’œil la durée de la course entre deux faits.'])}
+ ${o('B',0,'Horizontale + liste','~200 px',`<img src="img/recap/d3-B-375-light.png">`,['Bande qui montre toute la course, comme sur ordinateur.'],['Pastilles à relier à la liste ; serrée avec beaucoup de faits.'])}
+ <div class="ans">Ta réponse : <b>« 4C »</b>, <b>« 4B »</b> ou <b>« 4A »</b>.</div></div>`;
+}
 </script></body></html>
