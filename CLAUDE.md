@@ -73,6 +73,7 @@ Dépôt : https://github.com/adrienmateo/F1-duel-rythme. L'ancienne adresse Netl
 
 ## Tests
 - `npm i echarts@5 --no-save` puis `python3 test/browser_test.py` (Playwright, OpenF1 simulé par `test/fixture_data.py`, ordinateur clair 1300 px + mobile sombre 390 px). Captures dans `/tmp`. Doit finir par « Erreurs JS : aucune » (hors polices Google bloquées).
+- Sessions cloud (téléphone, web) : `.claude/hooks/session-start.sh` (déclaré dans `.claude/settings.json`) installe Playwright Python à la version du Chromium préinstallé et ECharts ; ne fait rien hors cloud. Chaque PR vers `main` est vérifiée par `.github/workflows/verifier-pr.yml` (build, `index.html` à jour, test, captures gardées 14 jours), sans mise en ligne. Pour montrer le rendu au téléphone : `python3 test/browser_test.py node_modules/echarts/dist/echarts.min.js <dossier>` puis envoyer les captures dans la conversation. Guide : `docs/travailler-depuis-le-telephone.md`.
 - `archive.mjs` se teste contre une fausse API avec `OPENF1_API=http://localhost:8765/v1`, puis `rm -rf data`.
 
 ## À faire / en attente
