@@ -2,6 +2,15 @@
 
 La plus récente en haut.
 
+## 2026-12-06 — Clarté des sections : panneaux (A)
+
+**Contexte :** sur la nouvelle page d'un GP, les sections ne se détachent pas assez ; le classement et le bas de page se perdent dans le fond. Le violet n'est pas en cause.
+**Options étudiées :** A, chaque section posée sur un panneau clair (contour, coins arrondis, ombre douce) ; B, sections sans boîtes ouvertes par un gros filet et un titre.
+**Décision :** A, sur le podium, la frise, le sommaire des chapitres, la méthode et le pied de page. Violet et halo gardés tels quels.
+**Raison :** le classement et la frise sont des données à lire ; un panneau les isole le mieux.
+**Écarté :** B (contenu encore posé sur le violet, moins détaché). Piste « fond neutre sans violet » écartée : le violet n'était pas le problème.
+**Trace :** `docs/conception/2026-12-07-clarte-sections/` (fiche, comparaisons, CSS d'essai de la piste A).
+
 ## 2026-12-06 — Jeu caché : refonte graphique
 
 **Contexte :** le jeu « Bats le vainqueur » donnait l'impression d'un jeu d'arcade des années 2000 (lumière plate, arbres en boules, tribunes plaquées) ; audit complet (bugs, poids, charge).

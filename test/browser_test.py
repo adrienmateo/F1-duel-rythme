@@ -90,7 +90,7 @@ with sync_playwright() as p:
             print("Chapitres vus avant :", page.locator("#ch-seen").inner_text())
             page.click("#chh-course"); page.wait_for_timeout(2500)
             print("Chapitres vus après :", page.locator("#ch-seen").inner_text())
-            assert "2/4 chapitres vus" in page.locator("#ch-seen").inner_text()
+            assert "2/4 lus" in page.locator("#ch-seen").inner_text()
             print("Panneau ouvert :", page.evaluate("location.hash"), page.evaluate("!!document.querySelector('.ch-row.open #course')"))
             page.click("#play"); page.wait_for_timeout(2500); page.click("#play")
             print("Replay arrêté au tour", page.evaluate("replayLap"))
