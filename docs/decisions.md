@@ -2,12 +2,21 @@
 
 La plus récente en haut.
 
+## 2026-12-06 — Chapitres sur téléphone : le graphique d'abord
+
+**Contexte :** sur téléphone, un chapitre ouvert montre environ un écran de texte et de réglages avant le graphique (titre, phrase, onglets, paragraphe, « Comment lire », replay, pilotes, encore des onglets), avec beaucoup de styles de boutons et de cadres, et la même phrase deux fois. Captures et croquis : `docs/conception/2026-12-06-chapitres-mobile/`.
+**Options étudiées :** A le graphique d'abord ; B une idée par carte (suite de cartes phrase + petit graphique).
+**Décision :** A : titre court, une phrase-clé, puis le graphique tout de suite et en grand ; vues en sélecteur simple au-dessus ; commandes sur une ligne sous le graphique (lecture, curseur, tour) ; pilotes en pastilles ; « Comment lire » devient un bouton « ? » qui ouvre une note « À noter » ; le détail reste dans « Pour aller plus loin », replié ; un seul style de bouton ; « Chapitre suivant » en bas.
+**Raison :** moins de texte et de cadres, tout reste disponible, cohérent avec les notes.
+**Écarté :** une idée par carte (graphique complet relégué en fin de chapitre, règles en plus à écrire).
+
 ## 2026-12-06 — Notes « À noter » : elles s'ouvrent au toucher d'un repère
 
 **Contexte :** comment déclencher les notes (décision 3B).
 **Options étudiées :** A note qui arrive toute seule quand son bloc entre à l'écran ; B repère « ! » indigo qui bat à côté de la donnée, la note s'ouvre quand on le touche.
 **Décision :** B : on touche le repère et « paf », la note se pose (petite onde au toucher, légère vibration si le téléphone le permet). Elle doit faire beaucoup plus « vraie vie », comme un post-it qu'on pose sur l'écran et qui s'y intègre (la page s'écarte pour lui faire place).
-**À trancher :** le geste : 1 « posée à la main » (arrive de loin, se pose, un pouce appuie) ou 2 « collée par le haut » (la bande colle, le bas retombe, un doigt lisse). Prototype : `docs/conception/2026-12-06-audit-page-gp/notes-anim.html`.
+**Geste retenu :** « posée à la main » : la note part du repère, grande comme si elle était près de l'œil, descend sur l'écran, se pose (l'ombre se resserre), un pouce appuie, elle garde une légère inclinaison et un coin relevé. Prototype : `docs/conception/2026-12-06-audit-page-gp/notes-anim.html` (geste 1).
+**Écarté aussi :** « collée par le haut » (la bande colle, le bas retombe).
 **Écarté :** note qui arrive toute seule (bouge sans qu'on le demande).
 
 ## 2026-12-06 — Frise sur téléphone : verticale compacte

@@ -76,6 +76,8 @@ Reste à préciser : les règles qui choisissent les notes (lesquelles, combien,
 
 Croquis : `apercus.html?v=notes`.
 
+Précisions du 6 décembre : la note s'ouvre **au toucher d'un repère « ! »** qui bat à côté de la donnée (onde au toucher, légère vibration), la page s'écarte pour elle ; geste **« posée à la main »** (arrive de loin, se pose, un pouce appuie, garde une légère inclinaison). Prototype : `notes-anim.html` (geste 1).
+
 ### Décision 4 · « La course en un coup d'œil » sur téléphone → **piste C « verticale compacte »** ✅
 - **A · Frise verticale au tour près** : la course descend du départ au damier, chaque fait écrit à hauteur de son tour. Se lit en défilant, rien à toucher ; plus haute (~300 px).
 - **B · Frise horizontale + liste dessous** : compacte, proche de l'actuel ; il faut relier pastille et ligne, bande serrée avec beaucoup de faits.
@@ -101,6 +103,10 @@ Données du croquis : vraies valeurs de Qatar 2026 (déjà utilisées), formes s
 
 Téléphone : `img/d5-A-375-light.png`, `img/d5-B-375-light.png` ; sombre : `img/d5-A-375-dark.png`. Croquis : `apercus.html?v=A|B`.
 
+### Décision 6 · Les chapitres sur téléphone → **piste A « le graphique d'abord »** ✅
+Constat : environ un écran de texte et de réglages avant le graphique, beaucoup de styles de cadres et de boutons, phrase répétée. Choix : phrase-clé puis graphique en grand, commandes sur une ligne, pilotes en pastilles, « ? » qui ouvre une note « À noter », détail replié dans « Pour aller plus loin ». Écartée : B « une idée par carte ».
+Fiche : `conception/2026-12-06-chapitres-mobile/img/choix6.png` ; croquis `croquis.html?v=A|B`.
+
 ### Plus tard
 - L'intérieur des chapitres (graphique plus haut, pilotes épinglés, etc. : tableau « Pour plus tard » de `conception/2026-11-14-refonte-ux.md`).
 - La page d'accueil changera aussi (annoncé par le propriétaire, à voir plus tard).
@@ -123,5 +129,5 @@ Maquettes grossières faites à la main, avec les vraies données de Qatar 2026 
 
 ## 8. Suite prévue
 1. Fixer les règles des notes (lesquelles, combien, dans quel ordre).
-2. Coder 1A + 2A + 3B + 4C + 5A sur une branche, aperçu local (1440 / 1100 / 375, clair et sombre, console sans erreur) avant tout envoi.
+2. Coder 1A + 2A + 3B (repère + « posée à la main ») + 4C + 5A + 6A sur une branche, aperçu local (1440 / 1100 / 375, clair et sombre, console sans erreur) avant tout envoi.
 3. Intégration selon l'ordre déjà prévu : la refonte attend la fin du nouveau jeu avant reconstruction d'`index.html` et PR.
