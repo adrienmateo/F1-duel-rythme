@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Croquis : chapitres sur téléphone</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,700;100,800;112,800;125,800&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<!-- Croquis grossier. ?v=A | B | choix -->
+<style>
+:root{--page:#F4F1F6;--surface:#FCFBFD;--surface2:#EEE9F4;--ink:#1F1A2B;--ink2:#5C5470;--muted:#857D98;--line:#E2DCEA;--accent:#5B3FC4;--merc:#00D7B6;--mcl:#FF8000;--med:#FFD12E;
+--display:"Archivo","Arial Narrow",sans-serif;--body:"IBM Plex Sans",sans-serif;--mono:"JetBrains Mono",monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.5 var(--body);color:var(--ink);background:var(--page);background-image:radial-gradient(70% 40% at 10% 0%,rgba(91,63,196,.16),transparent 70%)}
+.ph{width:390px;margin:0 auto;padding:0 16px 30px}
+.top{height:56px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);margin:0 -16px 0;padding:0 16px}
+.top .x{font:700 22px var(--body);color:var(--ink2);width:36px}
+.top .t{font:800 14px var(--display);font-stretch:112%}
+.kick{font:800 11px var(--display);font-stretch:125%;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+h2{font:800 26px/1.05 var(--display);font-stretch:112%;margin:4px 0 6px}
+.key{font:500 16px/1.4 var(--body);color:var(--ink2)} .key b{color:var(--ink)}
+.seg{display:flex;background:var(--surface2);padding:3px;border-radius:10px;margin:14px 0 8px}
+.seg span{flex:1;text-align:center;font:700 13px var(--body);padding:7px 0;border-radius:8px;color:var(--ink2)}
+.seg span.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(30,20,60,.12)}
+.chart{position:relative;background:var(--surface);border-radius:14px;box-shadow:0 1px 2px rgba(30,20,60,.06),0 8px 24px rgba(30,20,60,.07);padding:10px 8px 6px}
+.ctl{display:flex;align-items:center;gap:10px;margin-top:10px}
+.play{width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:15px;flex:none}
+.rng{flex:1;height:4px;background:var(--line);border-radius:2px;position:relative}.rng i{position:absolute;inset:0 30% 0 0;background:var(--accent);border-radius:2px}.rng b{position:absolute;left:70%;top:-7px;width:18px;height:18px;border-radius:50%;background:var(--accent);margin-left:-9px}
+.lap{font:700 13px var(--mono);white-space:nowrap}
+.chips{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.chip{font:700 13px var(--mono);padding:6px 10px;border-radius:16px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;gap:6px}
+.chip i{width:9px;height:9px;border-radius:50%}
+.chip.add{color:var(--accent)}
+.q{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:var(--surface2);color:var(--accent);font:800 15px/30px var(--display);text-align:center}
+.more{margin-top:18px;border-top:1px solid var(--line);padding:14px 0;display:flex;justify-content:space-between;font:700 15px var(--display);font-stretch:112%}
+.more span{color:var(--muted);font:500 13px var(--body)}
+.next{margin-top:8px;background:var(--ink);color:var(--page);padding:14px 16px;display:flex;justify-content:space-between;font:800 15px var(--display);font-stretch:112%}
+.badge{display:inline-block;font:800 12px var(--display);font-stretch:125%;letter-spacing:.08em;background:var(--ink);color:var(--page);padding:3px 9px;margin:14px 0 2px}
+/* B : cartes */
+.card{background:var(--surface);border-radius:16px;box-shadow:0 1px 2px rgba(30,20,60,.06),0 8px 24px rgba(30,20,60,.07);padding:16px;margin-top:14px}
+.card .n{font:800 12px var(--mono);color:var(--muted)}
+.card h3{font:800 21px/1.1 var(--display);font-stretch:112%;margin:4px 0 10px}
+.dots{display:flex;gap:5px;justify-content:center;margin-top:10px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--accent);width:16px;border-radius:3px}
+/* fiche de choix */
+.ch4{width:390px;margin:0 auto;padding:22px 16px}
+.ch4 h1{font:800 26px/1.05 var(--display);font-stretch:125%;text-transform:uppercase;margin:6px 0 8px}
+.ch4 .qq{font:600 16px/1.4 var(--body);margin-bottom:6px}
+.opt{margin-top:18px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);padding:14px}
+.opt.rec{box-shadow:inset 0 0 0 3px var(--accent)}.opt.now{box-shadow:inset 0 0 0 2px #d1402c}
+.opt .L{display:flex;align-items:center;gap:10px}
+.opt .L b{font:800 26px var(--display);color:#fff;background:var(--ink);min-width:44px;height:44px;display:grid;place-items:center;padding:0 6px}
+.opt.rec .L b{background:var(--accent)}.opt.now .L b{background:#d1402c;font-size:13px}
+.opt .L span{font:800 18px/1.15 var(--display);font-stretch:112%}
+.opt .L em{display:block;font:800 11px var(--display);font-stretch:125%;letter-spacing:.08em;color:var(--accent);font-style:normal}
+.opt img{width:100%;display:block;margin:12px 0;box-shadow:inset 0 0 0 1px var(--line)}
+.opt ul{list-style:none;font:500 15px/1.45 var(--body)}
+.opt li{padding-left:22px;position:relative;margin-top:4px}
+.opt li::before{position:absolute;left:0;font-weight:800}
+.opt li.p::before{content:"+";color:#1a9a55}.opt li.m::before{content:"–";color:#d1402c}.opt li.o::before{content:"•";color:var(--muted)}
+.ans{margin-top:18px;padding:14px;background:var(--ink);color:var(--page);font:700 16px/1.4 var(--body)}.ans b{color:var(--med)}
+</style></head><body><main id="m"></main>
+<script>
+const V=new URLSearchParams(location.search).get('v')||'A', m=document.getElementById('m');
+const car=(x,y,c)=>`<rect x="${x-9}" y="${y-3.5}" width="18" height="7" rx="3.5" fill="${c}"/>`;
+const chart=(h)=>`<svg viewBox="0 0 340 ${h}" style="width:100%;display:block">
+ ${[0,1,2,3,4].map(i=>`<line x1="26" x2="300" y1="${18+i*(h-40)/4}" y2="${18+i*(h-40)/4}" stroke="#E2DCEA"/><text x="2" y="${22+i*(h-40)/4}" font-family="JetBrains Mono" font-size="9" fill="#857D98">P${i+1}</text>`).join('')}
+ <rect x="70" y="10" width="14" height="${h-30}" fill="#FFD12E" opacity=".25"/>
+ <path d="M26 ${18+(h-40)/4} H150 L165 18 H220 L230 ${18+(h-40)/4} L240 18 H300" stroke="#00D7B6" stroke-width="3" fill="none"/>
+ <path d="M26 18 H150 L165 ${18+(h-40)/4} H220 L230 18 L240 ${18+(h-40)/4} H300" stroke="#00D7B6" stroke-width="2.5" stroke-dasharray="6 4" fill="none"/>
+ <path d="M26 ${18+2*(h-40)/4} H120 L135 ${18+3*(h-40)/4} L150 ${18+2*(h-40)/4} H300" stroke="#FF8000" stroke-width="3" fill="none"/>
+ ${car(300,18,'#00D7B6')}${car(300,18+(h-40)/4,'#00D7B6')}${car(300,18+2*(h-40)/4,'#FF8000')}
+ <text x="312" y="22" font-family="JetBrains Mono" font-weight="700" font-size="10" fill="#1F1A2B">ANT</text><text x="312" y="${22+(h-40)/4}" font-family="JetBrains Mono" font-size="10" fill="#5C5470">RUS</text><text x="312" y="${22+2*(h-40)/4}" font-family="JetBrains Mono" font-size="10" fill="#5C5470">PIA</text>
+ ${[1,10,20,30,40,50,57].map((l,i)=>`<text x="${26+(l-1)/56*274}" y="${h-4}" text-anchor="middle" font-family="JetBrains Mono" font-size="9" fill="#857D98">${l}</text>`).join('')}</svg>`;
+const TOP=`<div class="top"><span class="x">←</span><span class="t">Qatar 2026 · La course</span></div>`;
+if(V==='A') m.innerHTML=`<div class="ph">${TOP}
+ <div style="margin-top:14px" class="kick">02 · La course</div><h2>Comment la course s’est jouée</h2>
+ <p class="key"><b>Antonelli</b>, parti 2<sup>e</sup>, mène 22 tours sur 57.</p>
+ <div class="seg"><span class="on">Positions</span><span>Écart</span><span>Classement</span></div>
+ <div class="chart"><span class="q">?</span>${chart(260)}</div>
+ <div class="ctl"><span class="play">▶</span><span class="rng"><i></i><b></b></span><span class="lap">T40/57</span></div>
+ <div class="chips"><span class="chip"><i style="background:#00D7B6"></i>ANT</span><span class="chip"><i style="background:#00D7B6"></i>RUS</span><span class="chip"><i style="background:#FF8000"></i>PIA</span><span class="chip add">+ pilote</span></div>
+ <div class="more">Pour aller plus loin <span>Les batailles à moins d’1 s ⌄</span></div>
+ <div class="next">Chapitre suivant : Les duels <span>›</span></div></div>`;
+if(V==='B') m.innerHTML=`<div class="ph">${TOP}
+ <div style="margin-top:14px" class="kick">02 · La course · 1/3</div>
+ <div class="card"><div class="n">1 / 3</div><h3>Antonelli mène 22 tours sur 57</h3>${chart(190)}<p class="key" style="font-size:14px;margin-top:6px">Parti 2<sup>e</sup>, il passe devant Russell pour de bon au tour 38.</p></div>
+ <div class="dots"><i class="on"></i><i></i><i></i></div>
+ <div class="card" style="opacity:.55"><div class="n">2 / 3</div><h3>Le VSC du tour 11 rebat les cartes</h3><div style="height:60px;background:#EEE9F4;border-radius:10px"></div></div>
+ <p class="key" style="text-align:center;font-size:13px;margin-top:10px">Glisser ↓ pour la carte suivante · à la fin : « Le graphique complet »</p></div>`;
+if(V==='choix'){
+ const O=(k,cls,name,em,img,li)=>`<div class="opt ${cls}"><div class="L"><b>${k}</b><span>${em?`<em>${em}</em>`:''}${name}</span></div><img src="img/${img}.png">${'<ul>'+li.map(x=>`<li class="${x[0]}">${x.slice(2)}</li>`).join('')+'</ul>'}</div>`;
+ m.innerHTML=`<div class="ch4"><div class="kick">Décision 6 · à trancher</div><h1>Les chapitres sur téléphone</h1>
+ <p class="qq">Exemple : le chapitre « La course ». Comment le rendre plus lisible et plus joli ?</p>
+ ${O('Auj.','now','Aujourd’hui','',`aujourdhui-course-375`,['o Il faut faire défiler environ un écran entier avant de voir le graphique : titre, phrase, onglets, paragraphe, « Comment lire », replay, pilotes, encore des onglets.','o Beaucoup de styles de boutons et de cadres différents (coupés en biais, arrondis, filet à gauche…), cadres dans des cadres.','o La même phrase écrite deux fois (« Antonelli, parti P2… »).'])}
+ ${O('A','rec','Le graphique d’abord','Ma recommandation',`A-375`,['p Une phrase-clé, puis le graphique tout de suite, en grand.','p « Comment lire » devient un bouton « ? » qui ouvre une note « À noter ».','p Commandes en une ligne sous le graphique, pilotes en pastilles ; un seul style de bouton.','p Le détail reste dans « Pour aller plus loin », replié.','m Il faut toucher « ? » pour l’explication.'])}
+ ${O('B','','Une idée par carte','',`B-375`,['p Se lit comme une histoire : une carte = une phrase + un petit graphique.','p Très peu de texte par écran.','m Le graphique complet (et le choix des pilotes) passe en fin de chapitre.','m Plus de travail : il faut des règles pour choisir les 3 idées de chaque chapitre.'])}
+ <div class="ans">Ta réponse : <b>« 6A »</b> ou <b>« 6B »</b> (ou ce que tu veux changer).</div></div>`;}
+</script></body></html>
