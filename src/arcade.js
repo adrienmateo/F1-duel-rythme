@@ -1051,7 +1051,8 @@ async function arcOpen(cfg) {
   // Après-midi clair (choix validé) : soleil à environ 40° de hauteur, venant de côté
   const LUM = { sun: [-0.62, 0.64, 0.45], col: 0xfff2e0, I: 3.5, hemi: .22, hcol: 0xbcd2ff, env: .32, exp: .58, turb: 2.4, ray: 1, mie: .004, fog: 0xb9cbe0 };
   const SUN = new THREE.Vector3(...LUM.sun).normalize();
-  const SPD = window.ARC_SPD === "b" ? { blur: 1, fov: 10, roll: 0.055, shake: 0.12 } : { blur: 0.45, fov: 6, roll: 0.025, shake: 0.05 };
+  // Sensation de vitesse, dosage discret (choix validé) : flou léger sur les bords, champ de vision +6° au plus, caméra inclinée de 1,4° au plus
+  const SPD = { blur: 0.45, fov: 6, roll: 0.025, shake: 0.05 };
   sun.intensity = WET ? 1.05 : LUM.I; sun.color.copy(lin(WET ? 0xdfe5ec : LUM.col)); hemi.intensity = WET ? .9 : LUM.hemi; hemi.color.copy(lin(WET ? 0xb8c0ca : LUM.hcol));
   if (!WET) renderer.toneMappingExposure = LUM.exp;
   scene.fog = new THREE.Fog(lin(WET ? 0x8e979f : LUM.fog), WET ? 220 : 700, WET ? 2400 : 5200); camera.far = 7000; camera.updateProjectionMatrix();

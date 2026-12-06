@@ -2,6 +2,12 @@
 
 La plus récente en haut.
 
+## 2026-12-06 — Jeu caché : refonte graphique
+
+**Contexte :** le jeu « Bats le vainqueur » donnait l'impression d'un jeu d'arcade des années 2000 (lumière plate, arbres en boules, tribunes plaquées) ; audit complet (bugs, poids, charge).
+**Décision :** plan complet en 6 étapes (fiabilité, lumière, arbres, tribunes et bâtiments, voiture, vitesse) ; même jeu réglé tout seul sur téléphone ; Monza comme circuit pilote ; lumière « après-midi clair » ; livrée rouge et blanche ; sensation de vitesse discrète.
+**Écarté :** gains rapides seuls (effet années 2000 seulement à moitié corrigé) ; version téléphone simplifiée ; fin de journée dorée (piste moins lisible) ; livrée noire (se détache mal de la piste) ; vitesse intense (décor trop flou, fatigant).
+
 ## 2026-12-06 — Règles des notes « À noter »
 
 **Contexte :** les notes sont écrites par le site à partir des données du GP ; il fallait fixer lesquelles, combien et dans quel ordre. Fiche : `docs/conception/2026-12-06-audit-page-gp/img/choix7-regles-notes.png` (`regles-notes.html`).
