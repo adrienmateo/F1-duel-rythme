@@ -5720,12 +5720,12 @@ function arcMergeGeo(THREE, list) {
   return out;
 }
 // Plantation par carrés de 300 m ; chaque carré a sa version proche (modèle, ombres) et sa version lointaine (images), échangées selon la distance
-function arcTreeBatch(THREE, scene, A, { cell = 300 } = {}) {
+function arcTreeBatch(THREE, scene, A, { cell = 300, aoList = null } = {}) {
   const cells = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
   const list = [];
   return {
     add(kind, x, y, z, s, yaw, col) { const k = `${Math.floor(x / cell)},${Math.floor(z / cell)}`; let c = cells.get(k); if (!c) cells.set(k, (c = { x: 0, z: 0, n: 0, items: {} }));
-      (c.items[kind] || (c.items[kind] = [])).push([x, y, z, s, yaw, col ? col.clone() : null]); c.x += x; c.z += z; c.n++; },
+      (c.items[kind] || (c.items[kind] = [])).push([x, y, z, s, yaw, col ? col.clone() : null]); c.x += x; c.z += z; c.n++; if (aoList) aoList.push([x, z, kind === "sapin_a" ? 4.5 * s : 6 * s, 0.35]); },
     done() {
       for (const c of cells.values()) { c.x /= c.n; c.z /= c.n; c.nearG = new THREE.Group(); c.farG = new THREE.Group();
         for (const [kind, its] of Object.entries(c.items)) { const K = A.kinds[kind]; if (!K) continue;
@@ -6135,6 +6135,7 @@ async function arcOpen(cfg) {
   const crowd = canvasTex(128, 64, (c, w, h) => { c.fillStyle = "#3a3f4a"; c.fillRect(0, 0, w, h); const cols = ["#8a3b3b", "#c9ccd2", "#3d5f94", "#a8902e", "#2f8a7c", "#9a5a2a"]; for (let i = 0; i < 500; i++) { c.fillStyle = cols[i % cols.length]; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
   // Terrain : collé sous la piste (un peu plus bas), puis il rejoint en douceur une moyenne des hauteurs, avec de légères ondulations au loin
   const SMP = []; for (let i = 0; i < N; i += 6) SMP.push([P[i].x, P[i].z, H[i]]);
+  let TERR = null; const AO_PTS = [];   // terrain, et objets qui assombrissent le sol autour d'eux (arbres, bâtiments) : lumière douce précalculée
   const FAR = SMP.filter((_, k) => k % 3 === 0), SG = new Map(), sgk = (x, z) => `${Math.floor(x / 60)},${Math.floor(z / 60)}`;
   SMP.forEach((p) => { const k = sgk(p[0], p[1]); if (!SG.has(k)) SG.set(k, []); SG.get(k).push(p); });
   const H0 = H.reduce((a, b) => a + b, 0) / N;
@@ -6154,7 +6155,7 @@ async function arcOpen(cfg) {
     const pa = g.attributes.position, ua = g.attributes.uv;
     for (let k = 0; k < pa.count; k++) { const x = pa.getX(k), z = pa.getZ(k), e = Math.min(x - (bx.min.x - M0), (bx.max.x + M0) - x, z - (bx.min.z - M0), (bx.max.z + M0) - z), te = Math.max(0, Math.min(1, e / 150));
       pa.setY(k, groundH(x, z) * te + (H0 - 1) * (1 - te)); ua.setXY(k, x / 50, z / 50); }
-    g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: MON ? pavement : grass })); m.receiveShadow = true; scene.add(m);
+    g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: MON ? pavement : grass })); m.receiveShadow = true; scene.add(m); TERR = m;
     grass.repeat.set(1, 1);
     // (plus de grand plan plat à la hauteur moyenne : il recouvrait les parties basses de la piste, comme le fond de l'Eau Rouge à Spa)
   }
@@ -6232,7 +6233,7 @@ async function arcOpen(cfg) {
     const leafy = arcInstBatch(THREE, scene, new THREE.IcosahedronGeometry(3.3, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), { shadow: true });
     const trunks = arcInstBatch(THREE, scene, new THREE.CylinderGeometry(0.35, 0.5, 3.4, 6), new THREE.MeshLambertMaterial({ color: 0x5b4330 }));
     const m = new THREE.Matrix4(), qq = new THREE.Quaternion(), s = new THREE.Vector3(), cc = new THREE.Color(); let c = 0, np = 0, nl = 0, tries = 0;
-    const TB = TREES && TH.trees ? arcTreeBatch(THREE, scene, TREES) : null; if (TB) treeLods.push(TB);
+    const TB = TREES && TH.trees ? arcTreeBatch(THREE, scene, TREES, { aoList: AO_PTS }) : null; if (TB) treeLods.push(TB);
     while (c < n && TH.trees && tries < 30000) { tries++;
       // Trois arbres sur quatre en bande le long de la piste (entre 20 et 110 m du bord) : une vraie forêt qui borde le circuit, pas des arbres éparpillés
       let x, z; if (Math.random() < 0.75) { const i = Math.floor(Math.random() * N), off = (Math.random() < 0.5 ? -1 : 1) * (W / 2 + 20 + Math.random() * 90); x = P[i].x + L[i].x * off; z = P[i].z + L[i].z * off; }
@@ -6327,14 +6328,18 @@ async function arcOpen(cfg) {
       let dmin = 1e9; for (const p of pts) dmin = Math.min(dmin, OSM.near(p[0], p[1])); if (dmin < W / 2 + 1.4) continue;   // empiète sur la piste (petit décalage de carte) : écarté
       const base = groundH(cx, cz) - 1.5, top = base + 1.5 + h, col = isStand ? standC : pal[Math.floor(rnd() * pal.length)], rf = isStand ? standR : roofs[Math.floor(rnd() * roofs.length)];
       // Les tribunes reçoivent une texture de gradins avec du public (une rangée tous les 0,9 m) au lieu des fenêtres
+      { let rr = 0; pts.forEach((p) => (rr = Math.max(rr, Math.hypot(p[0] - cx, p[1] - cz)))); AO_PTS.push([cx, cz, rr + 7, 0.5]); }
       if (isStand) { standList.push({ pts, base, h }); nb++; continue; }   // tribunes : vrais gradins, construits plus bas
       const fs = isStand ? null : facStyle(h), F = fs ? FAC[fs] || (FAC[fs] = { p: [], u: [], c: [] }) : null;
       const [P_, U_, C_, pu, pv] = isStand ? [sp, su, sc, 3, 0.9] : [F.p, F.u, F.c, 3.6, 3.2], cc = isStand ? white : col;
       // Étages calés sur le sol (le mur commence 1,5 m sous terre) ; petit acrotère au-dessus du toit, couleur du mur un peu assombrie
       const v0 = isStand ? 0 : -1.5 / pv, par = isStand ? 0 : 0.7, pc = cc.clone().multiplyScalar(0.82);
       for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < 0.3) continue;
-        P_.push(a[0], base, a[1], b[0], base, b[1], b[0], top, b[1], a[0], base, a[1], b[0], top, b[1], a[0], top, a[1]);
-        const uu = len / pu, vv = (top - base) / pv + v0; U_.push(0, v0, uu, v0, uu, vv, 0, v0, uu, vv, 0, vv); for (let r = 0; r < 6; r++) C_.push(cc.r, cc.g, cc.b);
+        // Lumière douce précalculée : le pied des murs est assombri (lumière du ciel masquée par le sol et la rue), dégradé sur 4 m
+        const uu = len / pu, vv = (top - base) / pv + v0, y1 = Math.min(top, base + 5.5), vm = (y1 - base) / pv + v0, dk = isStand ? 1 : 0.55;
+        P_.push(a[0], base, a[1], b[0], base, b[1], b[0], y1, b[1], a[0], base, a[1], b[0], y1, b[1], a[0], y1, a[1]); U_.push(0, v0, uu, v0, uu, vm, 0, v0, uu, vm, 0, vm);
+        [dk, dk, 1, dk, 1, 1].forEach((f) => C_.push(cc.r * f, cc.g * f, cc.b * f));
+        if (top > y1 + 0.01) { P_.push(a[0], y1, a[1], b[0], y1, b[1], b[0], top, b[1], a[0], y1, a[1], b[0], top, b[1], a[0], top, a[1]); U_.push(0, vm, uu, vm, uu, vv, 0, vm, uu, vv, 0, vv); for (let r = 0; r < 6; r++) C_.push(cc.r, cc.g, cc.b); }
         if (par) { rp.push(a[0], top, a[1], b[0], top, b[1], b[0], top + par, b[1], a[0], top, a[1], b[0], top + par, b[1], a[0], top + par, a[1]); for (let r = 0; r < 6; r++) rcol.push(pc.r, pc.g, pc.b); } }
       THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []).forEach((t) => t.forEach((ix) => { rp.push(pts[ix][0], top, pts[ix][1]); rcol.push(rf.r, rf.g, rf.b); }));
       // Équipements de toit (climatisation, cages d'ascenseur) sur les grands toits : petits blocs gris, comme sur les vrais immeubles
@@ -6371,7 +6376,7 @@ async function arcOpen(cfg) {
     // Arbres dans les parcs (pins parasols et feuillus en boule)
     { const inside = (pts, x, z) => { let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } return ins; };
       const nT = touch ? 260 : 520, tr2 = arcInstBatch(THREE, scene, new THREE.IcosahedronGeometry(2.8, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), { shadow: true });
-      const PB = TREES ? arcTreeBatch(THREE, scene, TREES) : null; if (PB) treeLods.push(PB);
+      const PB = TREES ? arcTreeBatch(THREE, scene, TREES, { aoList: AO_PTS }) : null; if (PB) treeLods.push(PB);
       const tk = arcInstBatch(THREE, scene, new THREE.CylinderGeometry(0.25, 0.35, 3, 6), new THREE.MeshStandardMaterial({ color: lc("#6a5040"), roughness: 1 })), m4 = new THREE.Matrix4(), cl = new THREE.Color(); let n = 0;
       for (let tries = 0; n < nT && tries < nT * 30 && parkPolys.length; tries++) { const pp = parkPolys[Math.floor(rnd() * parkPolys.length)], xs = pp.map((p) => p[0]), zs = pp.map((p) => p[1]);
         const x = Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), z = Math.min(...zs) + rnd() * (Math.max(...zs) - Math.min(...zs)); if (!inside(pp, x, z) || OSM.near(x, z) < W / 2 + 4) continue;
@@ -6392,7 +6397,7 @@ async function arcOpen(cfg) {
       const leafG = new THREE.IcosahedronGeometry(3.4, 1), pineG = new THREE.ConeGeometry(3, 9, 7), trunkG = new THREE.CylinderGeometry(0.3, 0.45, 4, 6);
       const leaf = arcInstBatch(THREE, scene, leafG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), { shadow: true }), pine = arcInstBatch(THREE, scene, pineG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), { shadow: true });
       const trunk = arcInstBatch(THREE, scene, trunkG, new THREE.MeshStandardMaterial({ color: lc("#5b4330"), roughness: 1 })), m4 = new THREE.Matrix4(), cl = new THREE.Color(); let nl = 0, np = 0, nt = 0;
-      const FB = TREES ? arcTreeBatch(THREE, scene, TREES) : null; if (FB) treeLods.push(FB);
+      const FB = TREES ? arcTreeBatch(THREE, scene, TREES, { aoList: AO_PTS }) : null; if (FB) treeLods.push(FB);
       for (let tries = 0; nt < nF && tries < nF * 12 && polys.length; tries++) {
         let r = rnd() * tot, k = 0; while (k < polys.length - 1 && r > area[k]) { r -= area[k]; k++; }
         const f = polys[k], x = f.x0 + rnd() * (f.x1 - f.x0), z = f.z0 + rnd() * (f.z1 - f.z0);
@@ -6593,6 +6598,13 @@ async function arcOpen(cfg) {
   // Position continue du fantôme à l'instant t (distance interpolée, pas de saut d'un point à l'autre)
   const ghostAt = (t) => { let lo = 0, hi = FIN; while (lo < hi) { const m = (lo + hi) >> 1; if (gT[m] < t) lo = m + 1; else hi = m; } const i = Math.max(0, Math.min(FIN - 1, lo - 1)), f = Math.max(0, Math.min(1, (t - gT[i]) / ((gT[i + 1] - gT[i]) || 1))); return (i + f) * LEN / N; };
 
+  // Lumière douce précalculée sur le sol : plus sombre sous les arbres (sous-bois) et au pied des bâtiments, une seule fois au chargement
+  if (TERR && AO_PTS.length) { const g = TERR.geometry, pa = g.attributes.position, col = new Float32Array(pa.count * 3), cs = 30, GA = new Map();
+    AO_PTS.forEach((q) => { const k = `${Math.floor(q[0] / cs)},${Math.floor(q[1] / cs)}`; if (!GA.has(k)) GA.set(k, []); GA.get(k).push(q); });
+    for (let k = 0; k < pa.count; k++) { const x = pa.getX(k), z = pa.getZ(k), gx = Math.floor(x / cs), gz = Math.floor(z / cs); let occ = 0;
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [qx, qz, r, st] of GA.get(`${gx + a},${gz + b}`) || []) { const d = Math.hypot(qx - x, qz - z); if (d < r * 2) occ += st * (1 - d / (r * 2)) ** 1.5; }
+      const f = Math.max(0.5, 1 - occ * 0.5); col[k * 3] = f * 0.96; col[k * 3 + 1] = f; col[k * 3 + 2] = f * 0.92; }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3)); TERR.material.vertexColors = true; }
   await ld.step(84, "Lumière et matières…");
   /* Réalisme : matières physiques, ciel calculé, météo du vrai GP, effets (Ultra sur ordinateur) */
   const WET = !!cfg.wet, ULTRA = GFX === "ultra" && EXL >= 2, lin = (c) => new THREE.Color(c).convertSRGBToLinear();
