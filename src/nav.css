@@ -54,7 +54,7 @@ body.at-home .ch-row.open .ch-body, body.gp-wait .ch-row.open .ch-body { visibil
 .ch-btn:hover .ch-chev { color: var(--accent); }
 .ch-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .45s cubic-bezier(.22, 1, .36, 1), visibility 0s .45s; }
 .ch-row.open .ch-body { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .45s cubic-bezier(.22, 1, .36, 1), visibility 0s; }
-.ch-in { min-height: 0; overflow: hidden; }
+.ch-in { min-height: 0; min-width: 0; overflow: hidden; }
 .ch-row.settled .ch-in { overflow: visible; }
 .ch-in > section { margin: 0; border: 0; box-shadow: none; background: none; border-radius: 0; }
 .ch-in > section > .sec-head > div:first-child:not(.sec-tools) { display: none; }
