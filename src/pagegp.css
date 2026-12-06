@@ -203,3 +203,22 @@ details.method > summary { display: inline-flex; gap: 6px; padding: 10px 0; font
 details.method[open] { padding-bottom: 12px; }
 details.method ul { font-size: 13px; color: var(--ink-2); }
 details.method::before, details.method::after { display: none; }
+
+/* ---------- Clarté des sections (décision du 7 décembre 2026, piste A) ----------
+   Violet et halo gardés ; chaque section posée sur un panneau clair : contour, coins arrondis, ombre douce. */
+#gp-section .tower, #gp-section #log, #mchaps, details.method, footer {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(40, 20, 90, .06), 0 10px 28px -14px rgba(40, 20, 90, .22); }
+#gp-section .tower { padding: 6px 18px 10px; }
+#gp-section #log { padding: 20px 22px 18px; }
+#mchaps { padding: 22px 24px 6px; }
+details.method { padding: 4px 18px; margin-top: 16px; }
+footer { padding: 16px 20px; margin-top: 16px; }
+:root[data-theme="dark"] #gp-section .tower, :root[data-theme="dark"] #gp-section #log, :root[data-theme="dark"] #mchaps,
+:root[data-theme="dark"] details.method, :root[data-theme="dark"] footer {
+  background: color-mix(in srgb, var(--surface) 92%, #fff); box-shadow: 0 12px 30px -16px rgba(0, 0, 0, .7); }
+@media (max-width: 640px) {
+  #gp-section .tower { padding: 2px 12px 8px; }
+  #gp-section #log { padding: 14px 12px !important; }
+  #mchaps { padding: 16px 14px 4px; }
+}
