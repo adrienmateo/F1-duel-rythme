@@ -712,7 +712,14 @@ async function arcOpen(cfg) {
     [trunks, pine1, pine2, leafy].forEach((b) => b.done()); if (TB) TB.done();
     // Montagnes : vrai relief bruité autour du circuit (fini les pyramides), même relief à chaque partie sur un circuit donné
     { const bx = new THREE.Box3().setFromPoints(P), R0 = Math.hypot(bx.max.x - bx.min.x, bx.max.z - bx.min.z) / 2 + 750;
-      scene.add(arcMountains(THREE, { cx: (bx.min.x + bx.max.x) / 2, cz: (bx.min.z + bx.max.z) / 2, R0, base: H0, hole: [bx.min.x - 600, bx.max.x + 600, bx.min.z - 600, bx.max.z + 600], low: -20, seed: Math.round(LEN * 7) % 100000 + 1, seg: touch ? 140 : 220 })); }
+      const MTN = arcMountains(THREE, { cx: (bx.min.x + bx.max.x) / 2, cz: (bx.min.z + bx.max.z) / 2, R0, base: H0, hole: [bx.min.x - 600, bx.max.x + 600, bx.min.z - 600, bx.max.z + 600], low: -20, seed: Math.round(LEN * 7) % 100000 + 1, seg: touch ? 140 : 220 }); scene.add(MTN);
+      // Graphisme 2.0 : vrai paysage photo à l'horizon (panorama Poly Haven CC0 « Ludwikowice Farmland » : collines et campagne ; pas à Monaco, ville et mer), sur un grand
+      // cylindre au-delà de tout ; les montagnes calculées sont alors abaissées en collines douces au premier plan, la photo prend le relais au loin.
+      if (EXL >= 1 && !MON) { const hzF = "monza", R = 6200, deg = Math.PI / 180, hTop = R * Math.tan(20 * deg), hBot = R * Math.tan(5 * deg);   // bande étirée en hauteur : collines plus présentes
+        new THREE.TextureLoader().load(`assets/tex/horizon_${hzF}.webp`, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1;
+          const g = new THREE.CylinderGeometry(R, R, hTop + hBot, 160, 1, true), m = new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false, color: new THREE.Color(0.95, 0.97, 1) });
+          const cyl = new THREE.Mesh(g, m); cyl.position.set((bx.min.x + bx.max.x) / 2, H0 + (hTop - hBot) / 2, (bx.min.z + bx.max.z) / 2); cyl.rotation.y = (LEN % 360) * deg; cyl.renderOrder = -2; scene.add(cyl);
+          MTN.scale.y = 0.3; MTN.position.y = H0 * 0.7; }, undefined, () => {}); } }
     // Nuages
     // Nuages : de grands voiles doux (images de nuage dessinées en code, bruit fractal) au lieu des boules à facettes.
     // Toujours tournés vers la caméra, très loin, sans brume : légers à dessiner (une quarantaine d'images transparentes).
@@ -1009,9 +1016,9 @@ async function arcOpen(cfg) {
     streak.wrapS = THREE.ClampToEdgeWrapping;
     for (let i = 0; i < N; i++) { if (RLB[i] !== 2 || RLB[(i - 1 + N) % N] === 2) continue;
       let j = i; while (RLB[j % N] === 2 && j - i < 60) j++; const n = j - i; if (n < 4) continue;
-      for (let pass = 0; pass < 3; pass++) { const jit = (pass - 1) * 0.35 + (Math.random() - 0.5) * 0.2;
-        for (const side of [-0.8, 0.8]) for (let k = 0; k < n; k++) { const a = (i + k) % N, b = (i + k + 1) % N, fa = Math.min(1, (k + 0.5) / n) * 0.55, fb = Math.min(1, (k + 1.5) / n) * 0.55;
-          const la = RL[a] + side + jit, lb = RL[b] + side + jit, w = 0.18, A = (l, ii, d) => [P[ii].x + L[ii].x * (l + d), H[ii] + 0.032, P[ii].z + L[ii].z * (l + d)];
+      for (let pass = 0; pass < 2; pass++) { const jit = (pass - 0.5) * 0.45 + (Math.random() - 0.5) * 0.2, k0 = Math.floor(n * 0.4);
+        for (const side of [-0.8, 0.8]) for (let k = k0; k < n; k++) { const a = (i + k) % N, b = (i + k + 1) % N, fa = Math.min(1, (k - k0 + 0.5) / (n - k0)) * 0.22, fb = Math.min(1, (k - k0 + 1.5) / (n - k0)) * 0.22;
+          const la = RL[a] + side + jit, lb = RL[b] + side + jit, w = 0.13, A = (l, ii, d) => [P[ii].x + L[ii].x * (l + d), H[ii] + 0.032, P[ii].z + L[ii].z * (l + d)];
           pos.push(...A(la, a, -w), ...A(la, a, w), ...A(lb, b, w), ...A(la, a, -w), ...A(lb, b, w), ...A(lb, b, -w));
           const v0 = k / n, v1 = (k + 1) / n; uv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1); al.push(fa, fa, fb, fa, fb, fb); } } }
     if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("aA", new THREE.Float32BufferAttribute(al, 1));
