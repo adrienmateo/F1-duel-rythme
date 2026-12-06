@@ -6532,6 +6532,24 @@ async function arcOpen(cfg) {
     for (let i = 0; i < N; i++) { const f = i / N; while (k < tl.length - 1 && Math.abs(tl[k + 1][0] - f) <= Math.abs(tl[k][0] - f)) k++; const s = tl[k]; RLB[i] = s[2] ? 2 : s[1] < 95 ? 1 : 0; }
     console.info(`${cfg.circuit} : couleurs de la trajectoire tirées de la télémétrie réelle (${tl.length} relevés)`);
   }
+  // Graphisme 2.0 : traces de freinage noires sur la trajectoire, dans chaque zone de freinage (plus marquées en approchant du virage),
+  // en plusieurs passages un peu décalés comme sur une vraie piste après une course
+  { const pos = [], uv = [], al = [];
+    const streak = canvasTex(64, 256, (c, w, h) => { c.clearRect(0, 0, w, h); for (let k = 0; k < 26; k++) { const x = 4 + Math.random() * (w - 8), a = 0.25 + Math.random() * 0.6, g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, "rgba(10,10,12,0)"); g.addColorStop(0.15 + Math.random() * 0.3, `rgba(10,10,12,${a})`); g.addColorStop(0.85, `rgba(10,10,12,${a})`); g.addColorStop(1, "rgba(10,10,12,0)"); c.fillStyle = g; c.fillRect(x, 0, 1 + Math.random() * 3, h); } });
+    streak.wrapS = THREE.ClampToEdgeWrapping;
+    for (let i = 0; i < N; i++) { if (RLB[i] !== 2 || RLB[(i - 1 + N) % N] === 2) continue;
+      let j = i; while (RLB[j % N] === 2 && j - i < 60) j++; const n = j - i; if (n < 4) continue;
+      for (let pass = 0; pass < 3; pass++) { const jit = (pass - 1) * 0.35 + (Math.random() - 0.5) * 0.2;
+        for (const side of [-0.8, 0.8]) for (let k = 0; k < n; k++) { const a = (i + k) % N, b = (i + k + 1) % N, fa = Math.min(1, (k + 0.5) / n) * 0.55, fb = Math.min(1, (k + 1.5) / n) * 0.55;
+          const la = RL[a] + side + jit, lb = RL[b] + side + jit, w = 0.18, A = (l, ii, d) => [P[ii].x + L[ii].x * (l + d), H[ii] + 0.032, P[ii].z + L[ii].z * (l + d)];
+          pos.push(...A(la, a, -w), ...A(la, a, w), ...A(lb, b, w), ...A(la, a, -w), ...A(lb, b, w), ...A(lb, b, -w));
+          const v0 = k / n, v1 = (k + 1) / n; uv.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1); al.push(fa, fa, fb, fa, fb, fb); } } }
+    if (pos.length) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("aA", new THREE.Float32BufferAttribute(al, 1));
+      const m = new THREE.ShaderMaterial({ uniforms: { map: { value: streak } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+        vertexShader: "attribute float aA; varying float vA; varying vec2 vU; void main(){ vA = aA; vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        fragmentShader: "uniform sampler2D map; varying float vA; varying vec2 vU; void main(){ vec4 t = texture2D(map, vU); gl_FragColor = vec4(t.rgb, t.a * vA); }" });
+      const sm = new THREE.Mesh(g, m); sm.renderOrder = 1; scene.add(sm); } }
   const CH = 3, M = Math.floor(N / CH), rlPos = new Float32Array(M * 18), rlCol = new Float32Array(M * 24), rlIdx = [], rlG = new THREE.BufferGeometry();
   // Une flèche « ^ » longue : 2,2 m de large, 4,4 m dans le sens de la marche, bras de 1,6 m. Vue en rasant depuis la caméra,
   // une flèche courte s'écrasait à quelques pixels ; la hauteur de chaque sommet suit le relief de la piste.
@@ -6613,7 +6631,7 @@ async function arcOpen(cfg) {
   // Ciel calculé (atmosphère) : il sert aussi de reflet à toutes les matières ; couvert et gris s'il a plu pendant le GP
   // Lumière : soleil franc qui domine (ombres nettes et contrastées), lumière d'ambiance et reflets du ciel en retrait
   // Après-midi clair (choix validé) : soleil à environ 40° de hauteur, venant de côté
-  const LUM = { sun: [-0.62, 0.64, 0.45], col: 0xfff2e0, I: 3.5, hemi: .22, hcol: 0xbcd2ff, env: .32, exp: .58, turb: 2.4, ray: 1, mie: .004, fog: 0xb9cbe0 };
+  const LUM = { sun: [-0.62, 0.64, 0.45], col: 0xfff2e0, I: 3.5, hemi: .28, hcol: 0xbcd2ff, env: .42, exp: .58, turb: 2.4, ray: 1, mie: .004, fog: 0xb9cbe0 };
   const SUN = new THREE.Vector3(...LUM.sun).normalize();
   // Sensation de vitesse, dosage discret (choix validé) : flou léger sur les bords, champ de vision +6° au plus, caméra inclinée de 1,4° au plus
   const SPD = { blur: 0.45, fov: 6, roll: 0.025, shake: 0.05 };
@@ -6699,9 +6717,15 @@ async function arcOpen(cfg) {
     // Graphisme 2.0 : herbe et gravier Poly Haven avec relief (normale) et rugosité, et sol qui ne se répète plus (arcMacro)
     const GS = 4.5, gRep = [grass.repeat.x * GS, grass.repeat.y * GS];
     Promise.all([load("asphalt_track_diff", true, 3, 2), load("asphalt_track_nor_gl", false, 3, 2), load("ph_grass_ground_diff", true, ...gRep), load("ph_gravel_ground_01_diff", true, 4, 1.5), load("concrete_floor_02_diff", true, 2, 1), load("concrete_floor_02_diff", true, pavement.repeat.x * 3, pavement.repeat.y * 3),
-      load("ph_grass_ground_nor_gl", false, ...gRep), load("ph_gravel_ground_01_nor_gl", false, 4, 1.5), load("ph_gravel_ground_01_rough", false, 4, 1.5)])
-      .then(([asp, aspN, gr, gv, conc, pav, grN, gvN, gvR]) => {
+      load("ph_grass_ground_nor_gl", false, ...gRep), load("ph_gravel_ground_01_nor_gl", false, 4, 1.5), load("ph_gravel_ground_01_rough", false, 4, 1.5),
+      load("ph_asphalt_diff", true, 3, 2), load("ph_asphalt_nor_gl", false, 3, 2), load("ph_asphalt_arm", false, 3, 2)])
+      .then(([asp, aspN, gr, gv, conc, pav, grN, gvN, gvR, pa, paN, paA]) => {
         swap(asphalt, asp, aspN ? { normalMap: aspN, normalScale: new THREE.Vector2(0.6, 0.6), roughness: WET ? 0.35 : 0.85 } : {});
+        // Asphalte 2.0 : vrai asphalte de circuit (Poly Haven, 2k réduit à 1k) avec relief, rugosité et ombrage des creux, sans répétition visible
+        if (pa) { const am = asphaltMat.material; am.map = pa; am.color.setScalar(WET ? 1.5 : 2.7); am.bumpMap = null;   // texture très sombre (albédo réel d'un asphalte de piste) : éclaircie pour notre exposition
+          if (paN) { am.normalMap = paN; am.normalScale = new THREE.Vector2(WET ? 0.4 : 0.9, WET ? 0.4 : 0.9); }
+          if (paA && !WET) { am.roughnessMap = paA; am.roughness = 1; am.aoMap = paA; am.aoMapIntensity = 0.8; }
+          arcMacro(THREE, am, { amp: 0.1, mix2: 0.35, scale: 2 }); am.needsUpdate = true; }
         swap(grass, gr, { color: lin(0xb8d98f), ...(grN ? { normalMap: grN, normalScale: new THREE.Vector2(0.8, 0.8) } : {}) }); swap(gravel, gv, { color: lin(0xf2e6cf), ...(gvN ? { normalMap: gvN, roughnessMap: gvR, roughness: 1 } : {}) }); swap(pavement, pav);
         scene.traverse((o) => { if (!o.isMesh || o.isInstancedMesh) return; const m = o.material; if (m && !Array.isArray(m) && (m.map === gr || m.map === gv || m.map === pav || o.userData.runoff)) arcMacro(THREE, m, { amp: m.map === gr ? 0.22 : 0.14 }); });
         if (conc) scene.traverse((o) => { if (o.isMesh && o.userData.runoff && o.material && !o.material.map) { o.material.map = conc; o.material.needsUpdate = true; } });
