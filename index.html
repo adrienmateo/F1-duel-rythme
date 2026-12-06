@@ -7202,19 +7202,21 @@ function arcTap() {
 /* --- Classement des joueurs ---
    En ligne : une table Supabase (voir supabase/GUIDE-CLASSEMENT.md). L'adresse et la clé « anon » ci-dessous sont publiques par nature
    (elles ne permettent que lire et ajouter un temps, la base refuse le reste) ; tant qu'elles sont vides, classement local de ce navigateur. */
-const ARC_BOARD = { url: "", key: "" };
+const ARC_BOARD = { url: "https://hlaifwkuubwpdydxdcge.supabase.co", key: "sb_publishable__J-eSSf2765Cd9vTSYGYPA_zg-muK6t" };
+// En-têtes : les nouvelles clés publiables (sb_publishable_…) passent seulement dans « apikey » ; les anciennes clés « anon » (jeton eyJ…) aussi dans Authorization
+const arcBoardHeaders = () => (ARC_BOARD.key.startsWith("sb_") ? { apikey: ARC_BOARD.key } : { apikey: ARC_BOARD.key, Authorization: `Bearer ${ARC_BOARD.key}` });
 const ARC_PSEUDO = "f1duel:arcade:pseudo";
 const arcOnline = () => !!(ARC_BOARD.url && ARC_BOARD.key);
 function arcLocal(c, l) { try { return JSON.parse(localStorage.getItem(`f1duel:arcade:scores:${c}:${l}`)) || []; } catch { return []; } }
 function arcLocalAdd(c, l, name, ms) { const a = arcLocal(c, l); a.push({ name, ms, at: Date.now() }); a.sort((x, y) => x.ms - y.ms); try { localStorage.setItem(`f1duel:arcade:scores:${c}:${l}`, JSON.stringify(a.slice(0, 20))); } catch {} }
 async function arcBoardTop(c, l) {
   if (!arcOnline()) return { online: false, rows: arcLocal(c, l).slice(0, 10) };
-  const r = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=name,ms&circuit=eq.${c}&lvl=eq.${l}&order=ms.asc&limit=10`, { headers: { apikey: ARC_BOARD.key, Authorization: `Bearer ${ARC_BOARD.key}` } });
+  const r = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=name,ms&circuit=eq.${c}&lvl=eq.${l}&order=ms.asc&limit=10`, { headers: arcBoardHeaders() });
   if (!r.ok) throw new Error("board"); return { online: true, rows: await r.json() };
 }
 async function arcBoardSend(c, l, name, ms) {
   if (!arcOnline()) { arcLocalAdd(c, l, name, ms); return { online: false, rank: arcLocal(c, l).findIndex((e) => e.ms === ms) + 1 }; }
-  const h = { apikey: ARC_BOARD.key, Authorization: `Bearer ${ARC_BOARD.key}`, "Content-Type": "application/json" };
+  const h = { ...arcBoardHeaders(), "Content-Type": "application/json" };
   const r = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores`, { method: "POST", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify({ circuit: c, lvl: l, name, ms }) });
   if (!r.ok) throw new Error("send");
   const q2 = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=id&circuit=eq.${c}&lvl=eq.${l}&ms=lt.${ms}`, { headers: { ...h, Prefer: "count=exact", Range: "0-0" } });
