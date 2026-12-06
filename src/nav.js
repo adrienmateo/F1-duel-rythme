@@ -318,45 +318,56 @@ function showHome(on) {
 
 /* --- Chapitres : sommaire en cartes, chapitre ouvert en plein écran (mobile) ou en grand panneau (ordinateur) --- */
 function mobileNav() { return true; }
-// Petit aperçu dessiné à partir des données de la course, pour la carte du chapitre (ordinateur)
+// Petit aperçu « vrai mini-graphique » dessiné à partir des données de la course (décision 5A)
 function chapPreview(id) {
-  const W = id === "course" ? 300 : 520, H = 92, svg = (inner) => `<svg class="mc-prev" viewBox="0 0 ${W} ${H}" preserveAspectRatio="${id === "course" ? "none" : "xMinYMid meet"}" aria-hidden="true">${inner}</svg>`;
+  const W = 360, H = 112, uid = "pv" + id, svg = (inner, defs = "") => `<svg class="mc-prev" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><defs>${defs}</defs>${inner}</svg>`;
   const t = (x, y, txt, cls = "pv-t", anchor = "start") => `<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}" dominant-baseline="middle">${esc(txt)}</text>`;
+  const car = (x, y, c) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><rect x="-9" y="-3.5" width="18" height="7" rx="3.5" fill="${c}"/><rect x="5" y="-5.5" width="3" height="11" rx="1" fill="${c}"/><rect x="-9" y="-5.5" width="3" height="11" rx="1" fill="${c}"/></g>`;
+  const grad = (k, c) => `<linearGradient id="${uid}${k}" x1="0" x2="1"><stop offset="0" stop-color="${c}" stop-opacity=".35"/><stop offset="1" stop-color="${c}"/></linearGradient>`;
   try {
     if (id === "moments") {
-      if (!MOMENTS.length) return "";
-      const X = (lap) => 12 + ((lap ?? LAPS) - 1) / Math.max(1, LAPS - 1) * (W - 24);
-      return svg(`<line x1="12" x2="${W - 12}" y1="46" y2="46" class="pv-axis"/>` + NEUTRAL.map((r) => `<rect x="${X(r.start)}" y="40" width="${Math.max(3, X(r.end) - X(r.start))}" height="12" rx="3" fill="var(--sc)" opacity=".55"/>`).join("") +
-        MOMENTS.map((m, i) => `<circle cx="${X(m.lap)}" cy="46" r="11" fill="${m.main.color}"/><text x="${X(m.lap)}" y="47" class="pv-n" text-anchor="middle" dominant-baseline="middle">${i + 1}</text><text x="${X(m.lap)}" y="76" class="pv-t" text-anchor="middle" dominant-baseline="middle">${m.lap ? "T" + m.lap : "course"}</text>`).join(""));
+      const zones = NEUTRAL.filter((r) => r.kind !== "Ralenti");
+      if (!MOMENTS.length && !zones.length) return "";
+      const X = (lap) => 16 + ((lap ?? LAPS) - 1) / Math.max(1, LAPS - 1) * (W - 60), y = 56;
+      return svg(`<rect x="4" y="${y - 10}" width="${W - 34}" height="20" rx="10" class="pv-road"/><line x1="16" x2="${W - 44}" y1="${y}" y2="${y}" class="pv-dash"/>` +
+        zones.map((r) => `<rect x="${X(r.start)}" y="${y - 10}" width="${Math.max(6, X(r.end) - X(r.start))}" height="20" fill="url(#${uid}h)"/>` + t((X(r.start) + X(r.end)) / 2, y - 24, r.kind === "Rouge" ? "Rouge" : NK[r.kind], "pv-code", "middle")).join("") +
+        `<rect x="${W - 32}" y="${y - 14}" width="28" height="28" rx="4" fill="url(#${uid}c)"/>` +
+        MOMENTS.filter((m) => m.lap).map((m, i) => `<circle cx="${X(m.lap)}" cy="${y}" r="12" fill="${m.main.color}" class="pv-pin"/><text x="${X(m.lap)}" y="${y + 1}" class="pv-n" text-anchor="middle" dominant-baseline="middle">${i + 1}</text>` + t(X(m.lap), y - 24, m.main.code, "pv-code", "middle") + t(X(m.lap), y + 28, "T" + m.lap, "pv-t", "middle")).join("") +
+        t(W - 18, y + 28, "T" + LAPS, "pv-t", "middle"),
+        `<pattern id="${uid}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#f5c518"/><rect x="3" width="3" height="6" fill="#c99a00"/></pattern><pattern id="${uid}c" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#fff"/><rect width="3.5" height="3.5" fill="#14161a"/><rect x="3.5" y="3.5" width="3.5" height="3.5" fill="#14161a"/></pattern>`);
     }
     if (id === "course") {
-      const N = Math.max(2, drivers.length), X = (lap) => 4 + ((lap - 1) / Math.max(1, LAPS - 1)) * (W - 8), Y = (p) => 6 + ((p - 1) / (N - 1)) * (H - 12);
-      const line = (d, cls, col) => { const pts = d.pos.map((p, k) => (p ? `${X(k + 1).toFixed(1)},${Y(p).toFixed(1)}` : null)).filter(Boolean); return pts.length > 1 ? `<polyline points="${pts.join(" ")}" class="${cls}"${col ? ` stroke="${col}"` : ""}/>` : ""; };
-      return svg(finishers.slice(3, 10).map((d) => line(d, "pv-ghost")).join("") + finishers.slice(0, 3).reverse().map((d) => line(d, "pv-line", d.color)).join(""));
-    }
-    if (id === "rythme") {
-      const top = paced.slice(0, 4); if (!top.length) return "";
-      const span = Math.max(0.3, (top[top.length - 1].median - top[0].median) * 1.4), rh = H / 4;
-      return svg(top.map((d, i) => { const y = i * rh + rh / 2, w = (W - 120) * (1 - (d.median - top[0].median) / span);
-        return t(0, y, d.code, "pv-code") + `<rect x="46" y="${y - 7}" width="${w.toFixed(1)}" height="14" rx="4" fill="${d.color}"/>` + t(W, y, i ? gapS(d.median - top[0].median) : "réf.", "pv-t", "end"); }).join(""));
+      const top = finishers.slice(0, 3); if (!top.length) return "";
+      const maxP = Math.min(10, Math.max(4, ...top.flatMap((d) => d.pos.filter(Boolean))));
+      const x0 = 6, x1 = W - 52, X = (lap) => x0 + ((lap - 1) / Math.max(1, LAPS - 1)) * (x1 - x0), Y = (p) => 12 + ((Math.min(p, maxP) - 1) / (maxP - 1)) * (H - 24);
+      const pts = (d) => d.pos.map((p, k) => (p ? [X(k + 1), Y(p)] : null)).filter(Boolean);
+      const path = (P) => P.map((q, k) => (k ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join("");
+      const lead = pts(top[0]);
+      const area = lead.length > 1 ? `<path d="${path(lead)}L${lead[lead.length - 1][0].toFixed(1)} ${H}L${lead[0][0].toFixed(1)} ${H}Z" fill="url(#${uid}a)"/>` : "";
+      const grid = [1, Math.ceil(maxP / 2), maxP].map((p) => `<line x1="${x0}" x2="${x1}" y1="${Y(p)}" y2="${Y(p)}" class="pv-grid"/>`).join("");
+      const dashed = (d) => top.findIndex((o) => o.color === d.color) < top.indexOf(d); // 2e pilote d'une écurie en tirets
+      const lines = top.slice().reverse().map((d) => { const P = pts(d); return P.length > 1 ? `<path d="${path(P)}" class="pv-line" stroke="${d.color}"${dashed(d) ? ' stroke-dasharray="6 4"' : ""}/>` : ""; }).join("");
+      const ends = top.map((d) => { const P = pts(d), q = P[P.length - 1]; return q ? car(q[0], q[1], d.color) + t(q[0] + 14, q[1], d.code, d === top[0] ? "pv-code" : "pv-t") : ""; }).join("");
+      return svg(grid + area + lines + ends, `<linearGradient id="${uid}a" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${top[0].color}" stop-opacity=".28"/><stop offset="1" stop-color="${top[0].color}" stop-opacity="0"/></linearGradient>`);
     }
     if (id === "duels") {
       const ds = computeDuels().filter((d) => d.valid).slice(0, 3); if (!ds.length) return "";
       const rh = H / 3, max = ds[0].gap || 1;
-      return svg(ds.map((d, i) => { const y = i * rh + rh / 2, w = 30 + (W - 210) * (d.gap / max);
-        return t(0, y, d.fast.code, "pv-code") + `<rect x="46" y="${y - 6}" width="${w.toFixed(1)}" height="12" rx="4" fill="${d.color}"/>` + t(52 + w, y, d.slow.code, "pv-t") + t(W, y, gapS(d.gap), "pv-t", "end"); }).join(""));
+      return svg(ds.map((d, i) => { const y = i * rh + rh / 2, w = 24 + (W - 196) * (d.gap / max);
+        return t(0, y, d.fast.code, "pv-code") + t(36, y, "› " + d.slow.code, "pv-t") + `<rect x="96" y="${y - 7}" width="${w.toFixed(1)}" height="14" rx="7" fill="url(#${uid}${i})"/>` + t(W, y, gapS(d.gap), "pv-code", "end"); }).join(""), ds.map((d, i) => grad(i, d.color)).join(""));
     }
     if (id === "pneus") {
-      const rows = finishers.slice(0, 5), rh = H / 5, X = (lap) => 46 + ((lap - 1) / Math.max(1, LAPS)) * (W - 46);
+      const rows = finishers.slice(0, 5), rh = H / 5, X = (lap) => 40 + ((lap - 1) / Math.max(1, LAPS)) * (W - 40);
       return svg(rows.map((d, i) => { const y = i * rh + rh / 2;
-        return t(0, y, d.code, "pv-code") + d.stints.map(([c, a, b]) => `<rect x="${(X(a) + 1).toFixed(1)}" y="${y - 6}" width="${Math.max(2, X(Math.min(b, LAPS) + 1) - X(a) - 3).toFixed(1)}" height="12" rx="4" fill="${(COMP[c] || COMP.U || { c: "#999" }).c}"/>`).join(""); }).join(""));
+        return t(0, y, d.code, "pv-code") + d.stints.map(([c, a, b]) => { const x = X(a) + 1.5, w = Math.max(4, X(Math.min(b, LAPS) + 1) - X(a) - 3), C = COMP[c] || COMP["?"];
+          return `<rect x="${x.toFixed(1)}" y="${y - 7}" width="${w.toFixed(1)}" height="14" rx="7" fill="${C.c}"/>` + (w > 18 ? `<text x="${(x + w / 2).toFixed(1)}" y="${y + 0.5}" class="pv-tyre" text-anchor="middle" dominant-baseline="middle">${esc(C.name[0])}</text>` : ""); }).join(""); }).join(""));
     }
     if (id === "explorer") {
       const two = finishers.slice(0, 2).filter((d) => d.clean.length >= 3); if (!two.length) return "";
-      const rh = H / 2, X = (lap) => 46 + ((lap - 1) / Math.max(1, LAPS)) * (W - 46), cw = Math.max(1.5, (W - 46) / Math.max(1, LAPS) - 1.5);
+      const rh = H / 2, X = (lap) => 40 + ((lap - 1) / Math.max(1, LAPS)) * (W - 40), cw = Math.max(1.5, (W - 40) / Math.max(1, LAPS) - 1.5);
       const col = ["var(--good)", "#e3a008", "var(--bad)", "var(--track)"];
       return svg(two.map((d, i) => { const y = i * rh + rh / 2;
-        return t(0, y, d.code, "pv-code") + regOf(d).cells.map((c) => `<rect x="${X(c.lap).toFixed(1)}" y="${y - 9}" width="${cw.toFixed(1)}" height="18" rx="2" fill="${col[c.k]}"/>`).join(""); }).join(""));
+        return t(0, y, d.code, "pv-code") + regOf(d).cells.map((c) => `<rect x="${X(c.lap).toFixed(1)}" y="${y - 12}" width="${cw.toFixed(1)}" height="24" rx="2" fill="${col[c.k]}"/>`).join(""); }).join(""));
     }
   } catch (e) { return ""; }
   return "";
@@ -377,21 +388,24 @@ function renderChapterCards() {
     pneus: [(() => { const c = {}; finishers.forEach((d) => (c[d.pits.length] = (c[d.pits.length] || 0) + 1)); const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return top ? `Le plus courant : ${+top[0] === 0 ? "aucun arrêt" : plural(+top[0], "arrêt")} (${top[1]} pilote${top[1] > 1 ? "s" : ""}). Qui a choisi quels pneus, et quand.` : ""; })(), `<span class="mc-sw mc-tyres">${[...new Set(drivers.flatMap((d) => d.stints.map((st) => st[0])))].filter((c) => COMP[c] && c !== "?").map((c) => `<span><i style="background:${COMP[c].c}"></i>${COMP[c].name}</span>`).join("")}</span>`],
     explorer: ["Choisis jusqu'à 4 pilotes : temps au tour, écart en piste, régularité, et leur meilleur tour sur le circuit.", sw(finishers.slice(0, 2).map((d) => d.color))],
   };
-  box.innerHTML = `<div class="ch-head"><div class="mc-title">Comprendre la course</div><div class="ch-seen"><span id="ch-seen"></span><span class="ch-bars" aria-hidden="true">${"<i></i>".repeat(CH_SEEN_SET.length)}</span></div></div>` + CHAPTERS.map((c, i) => {
+  box.innerHTML = `<div class="ch-head"><h2 class="mc-title">Comprendre la course</h2><div class="ch-seen"><span id="ch-seen"></span><span class="ch-bars" aria-hidden="true">${"<i></i>".repeat(CH_SEEN_SET.length)}</span></div></div>` + CHAPTERS.map((c, i) => {
     const h2 = $(`#${c.sec} h2`)?.textContent || c.k, [txt, prev] = info[c.id], nx = CHAPTERS[(i + 1) % CHAPTERS.length];
-    return `<div class="ch-row" data-ch="${c.id}"><h3 class="ch-h"><button type="button" class="ch-btn" id="chh-${c.id}" aria-expanded="false" aria-controls="chb-${c.id}"><span class="mc-txt"><span class="mc-k"><span class="mc-n">0${i + 1}</span>${c.k}</span><b>${esc(h2)}</b><small>${esc(txt)}</small></span>${prev}${chapPreview(c.id)}<span class="ch-chev" aria-hidden="true">${CH_CHEV}</span></button></h3>` +
+    const cta = c.id === "explorer", pv = chapPreview(c.id);
+    return `<div class="ch-row${cta ? " ch-cta" : ""}" data-ch="${c.id}"><h3 class="ch-h"><button type="button" class="ch-btn" id="chh-${c.id}" aria-expanded="false" aria-controls="chb-${c.id}">${cta ? "" : `<span class="mc-num" aria-hidden="true">0${i + 1}</span>`}<span class="mc-txt"><span class="mc-k">${cta ? "À toi de jouer" : c.k}<span class="mc-lu"> · lu ✓</span></span><b>${esc(h2)}</b><small>${esc(txt)}</small>${cta ? `<span class="mc-go">Ouvrir l'Explorer</span>` : ""}</span>${pv ? `<span class="mc-pv">${pv}</span>` : '<span class="mc-pv empty"></span>'}<span class="ch-chev" aria-hidden="true">${CH_CHEV}</span></button></h3>` +
       `<div class="ch-body" id="chb-${c.id}" role="region" aria-labelledby="chh-${c.id}"><div class="ch-in"><div class="ch-foot">${c.id === "pneus" ? `<button type="button" class="ch-alt" data-alt="explorer">Comparer les pilotes de ton choix</button>` : ""}<button type="button" class="ch-next" data-next="${nx.id}"><span><small>Chapitre suivant</small><br><b>${nx.k}</b></span>${CH_CHEV}</button></div></div></div></div>`;
   }).join("");
   $$("#mchaps .ch-btn").forEach((b) => b.addEventListener("click", () => { const { g } = parseHash(), id = b.closest(".ch-row").dataset.ch; navGo(NAV.chap === id ? "#" + g : `#${g}/${id}`); }));
   $$("#mchaps .ch-next").forEach((b) => { b.addEventListener("click", () => { const { g } = parseHash(), nx = b.dataset.next; navGo(`#${g}/${nx}`, true); setTimeout(() => $("#chh-" + nx)?.focus({ preventScroll: true }), 0); }); try { wanderIO.observe(b); } catch {} });
   $$("#mchaps .ch-alt").forEach((b) => b.addEventListener("click", () => { const { g } = parseHash(); navGo(`#${g}/${b.dataset.alt}`, true); }));
   updateSeen();
+  setTimeout(renderNotes, 0); // notes « À noter » : une fois le podium, la frise et les chapitres dessinés
   const { g, c } = parseHash(); if (c && RACE && g === slugOf(RACE)) setTimeout(() => openChapter(c), 60); // adresse ouverte directement ou GP rechargé : le chapitre demandé se déplie
 }
 function updateSeen() {
   const set = NAV.seen.get(+$("#gp").value) || new Set(), n = CH_SEEN_SET.filter((id) => set.has(id)).length;
-  const el = $("#ch-seen"); if (el) el.textContent = `${n}/${CH_SEEN_SET.length} chapitres vus`;
+  const el = $("#ch-seen"); if (el) el.textContent = `${n}/${CH_SEEN_SET.length} lus`;
   $$("#mchaps .ch-bars i").forEach((i, k) => i.classList.toggle("on", set.has(CH_SEEN_SET[k])));
+  $$("#mchaps .ch-row").forEach((r) => r.classList.toggle("seen", set.has(r.dataset.ch)));
 }
 function markNav(sec) { $$("nav.sections a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + sec)); }
 // Un chapitre se déplie sur place : sa section est déplacée dans le corps de sa ligne, la précédente se replie

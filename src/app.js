@@ -421,7 +421,7 @@ function fitTower() {
     const pad = parseFloat(getComputedStyle(t).paddingTop) + parseFloat(getComputedStyle(t).paddingBottom);
     const free = $("#log").offsetHeight - pad - podium - btn.offsetHeight - 8;
     n = Math.max(0, Math.floor(free / rowH));
-  } else n = 5;
+  } else n = 0; // haut de page sans boîtes : le podium seul, le reste sur demande
   n = Math.min(n, rows.length);
   // L'espace restant (moins d'une ligne) est réparti entre les lignes : pas de trou en bas de la carte
   t.style.setProperty("--tg", "0px");

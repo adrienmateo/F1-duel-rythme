@@ -181,9 +181,7 @@ function setupMobileOnce() {
     b.addEventListener("click", () => { const c = p.classList.toggle("clamp"); b.textContent = c ? "En savoir plus" : "Réduire"; });
   });
   // Les sections en cartes
-  const grid = $("#gp-section .hero-grid");
-  swipes.push(makeSwipe(grid, [["Podium", [$("#tower")]], ["Les faits", [$("#log")]]]));
-  grid.remove();
+  // Haut de page : podium puis frise compacte, sans carrousel (refonte de la page du GP)
   const cw = $("#course .course-wrap");
   swipes.push(makeSwipe(cw, [["Graphique", [$("#course .chart-box")]], ["Classement au tour", [$("#board")]], ["Les batailles", [expertCard("#course .under")], true]]));
   cw.remove();
