@@ -33,3 +33,17 @@ Cartes : couleur (diff), normale (nor_gl), ARM (R = occlusion ambiante, G = rugo
 | `bitumen` | Bitumen | bitume fissuré | 1k | https://polyhaven.com/a/bitumen | CC0 | 1,42 Mo |
 
 Total asphaltes : 24,33 Mo.
+
+## Panoramas HDRI (fond de décor)
+
+Pour chacun : version tonemappée en JPG (fournie en 8k par Poly Haven, réduite ici à 4096 × 2048) et fichier .hdr en 1k. Licence CC0.
+
+Soleil : position estimée sur l'image (barycentre de la zone saturée). « Horizontal » = fraction de la largeur depuis le bord gauche (0,5 = centre de l'image), « hauteur » = angle au-dessus de l'horizon. L'API ne donne pas la direction du soleil, seulement la date de prise de vue (heure locale probable) et les coordonnées GPS.
+
+| Circuit | Identifiant | Nom | Page | Prise de vue | Soleil | JPG 4k | HDR 1k |
+|---|---|---|---|---|---|---|---|
+| Monza | `ludwikowice_farmland` | Ludwikowice Farmland | https://polyhaven.com/a/ludwikowice_farmland | 10/12/2025 14:27 | horizontal 0,60, hauteur ≈ 14° | 2,15 Mo | 1,66 Mo |
+| Spa | `immenstadter_horn` | Immenstädter Horn | https://polyhaven.com/a/immenstadter_horn | 08/10/2020 10:40 | horizontal 0,60, hauteur ≈ 35° | 2,15 Mo | 1,72 Mo |
+| Monaco | `simons_town_rocks` | Simon's Town Rocks | https://polyhaven.com/a/simons_town_rocks | 29/05/2016 07:26 | horizontal 0,59, hauteur ≈ 13° | 1,80 Mo | 1,55 Mo |
+
+Total panoramas : 11,02 Mo.
