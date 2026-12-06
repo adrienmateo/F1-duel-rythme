@@ -1834,6 +1834,33 @@ html[data-theme="dark"] .nt-note { box-shadow: 0 1px 1px rgba(0, 0, 0, .4), 0 10
   @keyframes nt-fade { from { opacity: 0; } to { opacity: 1; } }
 }
 
+/* ---------- 6A · Chapitres sur téléphone : le graphique d'abord ---------- */
+.ch-help { display: none; }
+.nt-slot.help .nt-note { width: 100%; max-width: none; }
+.nt-note .nt-more { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.nt-note p .hw { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 2px; border-radius: 2px; vertical-align: -1px; }
+@media (max-width: 640px) {
+  .sec.in { position: relative; }
+  .sec.in > .read, .sec.in > .howread, .sec.in > .more-btn { display: none; }
+  .sec.in > .sec-head { position: relative; padding-right: 46px; }
+  .sec.in > .sec-head > .ch-help { top: 50%; right: -8px; margin-top: -22px; }
+  .sec.in > .ch-help, .sec.in > .sec-head > .ch-help { display: grid; place-items: center; position: absolute; z-index: 4; top: -6px; right: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .ch-help i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 800 15px var(--display); font-style: normal; color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--surface); transition: background .2s, color .2s; }
+  .ch-help.on i { background: var(--accent); color: #fff; }
+  .nt-slot.help { margin-bottom: 4px; }
+  /* Réglages compacts : replay sur une seule ligne */
+  .sec.in .replay { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 6px 10px; }
+  .sec.in .replay .btn { padding: 7px 11px; font-size: 13px; white-space: nowrap; }
+  .sec.in .replay #lapn { font-size: 13px; white-space: nowrap; }
+}
+
+/* Méthode de calcul : simple lien replié, sans boîte */
+details.method { background: none; box-shadow: none; border: 0; padding: 0; margin-top: 8px; }
+details.method > summary { display: inline-flex; gap: 6px; padding: 10px 0; font: 600 13px var(--body); color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+details.method[open] { padding-bottom: 12px; }
+details.method ul { font-size: 13px; color: var(--ink-2); }
+details.method::before, details.method::after { display: none; }
+
 </style>
 </head>
 <body>
@@ -4950,7 +4977,8 @@ function ntPlace() {
     n.pin.style.display = "";
     const h = n.host.getBoundingClientRect(), r = tg.getBoundingClientRect();
     let x, y;
-    if (n.bloc === "podium") { const nm = tg.querySelector(".mv") || tg.querySelector(".name") || tg, q = nm.getBoundingClientRect(); x = q.right - h.left + 16; y = r.top - h.top + r.height / 2; }
+    if (n.bloc === "podium") { const nm = tg.querySelector(".mv") || tg.querySelector(".name") || tg, q = nm.getBoundingClientRect(); x = q.right - h.left + 16; y = r.top - h.top + r.height / 2;
+      const bd = [...tg.children].find((e) => e !== nm && e.getBoundingClientRect().left > q.right && /rythme/i.test(e.textContent)); if (bd && x + 14 > bd.getBoundingClientRect().left - h.left) { x = q.right - h.left + 4; y = r.bottom - h.top; } }
     else if (n.bloc === "frise") { const rg = document.createRange(); rg.selectNodeContents(tg); const q = rg.getBoundingClientRect(); x = q.right - h.left + 18; y = q.top - h.top + q.height / 2; }
     else { x = r.right - h.left - 6; y = r.top - h.top + 6; }
     n.pin.style.left = Math.max(12, Math.min(h.width - 12, x)) + "px"; n.pin.style.top = y + "px";
@@ -4982,6 +5010,48 @@ function ntOpen(n, ev) {
     setTimeout(() => slot.remove(), reduce ? 0 : 560);
   });
 }
+
+/* --- Décision 6A · chapitres sur téléphone, le graphique d'abord ---
+   Le texte d'explication (phrase du chapitre + « Comment lire ») est rangé derrière un bouton « ? » ;
+   au toucher, il se pose en note « À noter » au-dessus du graphique. Sur ordinateur, rien ne change. */
+function setupHelp() {
+  ["moments", "course", "duels", "strategies", "explorer"].forEach((id) => {
+    const sec = $("#" + id); if (!sec || $(".ch-help", sec)) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "ch-help"; b.innerHTML = "<i>?</i>"; b.setAttribute("aria-label", "Comment lire ce graphique"); b.setAttribute("aria-expanded", "false");
+    b.addEventListener("click", (e) => { e.stopPropagation(); helpToggle(sec, b, e); });
+    const hd = [...sec.children].find((x) => x.classList.contains("sec-head") && x.querySelector(".sec-tools"));
+    if (hd) hd.appendChild(b); else sec.prepend(b);
+  });
+}
+function helpToggle(sec, b, ev) {
+  const old = $(".nt-slot.help", sec);
+  if (old) { helpClose(old, b); return; }
+  const rd = [...sec.children].find((x) => x.classList.contains("read")), hw = [...sec.children].find((x) => x.classList.contains("howread"));
+  const how = hw ? (hw.querySelector("span:last-child") || hw).innerHTML : "", read = rd && rd.textContent.trim() ? rd.innerHTML.replace(/<button[\s\S]*?<\/button>/g, "") : "";
+  if (!how && !read) return;
+  try { navigator.vibrate && navigator.vibrate(12); } catch {}
+  if (ev && ev.clientX) { const r = document.createElement("span"); r.className = "nt-paf"; r.style.left = ev.clientX + "px"; r.style.top = ev.clientY + "px"; document.body.appendChild(r); setTimeout(() => r.remove(), 500); }
+  const slot = document.createElement("div"); slot.className = "nt-slot help";
+  const el = document.createElement("div"); el.className = "nt-note"; el.setAttribute("role", "note");
+  el.innerHTML = `<span class="nt-thumb"></span><span class="nt-k">Comment lire</span><p>${how}</p>${read ? `<p class="nt-more">${read}</p>` : ""}<button type="button" class="nt-x" aria-label="Fermer">×</button>`;
+  slot.appendChild(el);
+  const head = [...sec.children].find((x) => x.classList.contains("sec-head"));
+  (head || b).after(slot);
+  const pr = b.getBoundingClientRect(), sr = slot.getBoundingClientRect();
+  el.style.setProperty("--fx", Math.round(pr.left - sr.left - sr.width / 2) + "px"); el.style.setProperty("--fy", Math.round(pr.top - sr.top - 14) + "px");
+  slot.style.height = el.offsetHeight + 26 + "px";
+  b.setAttribute("aria-expanded", "true"); b.classList.add("on");
+  requestAnimationFrame(() => el.classList.add("in"));
+  el.querySelector(".nt-x").addEventListener("click", (e) => { e.stopPropagation(); helpClose(slot, b); });
+}
+function helpClose(slot, b) {
+  const el = $(".nt-note", slot); el.classList.remove("in"); el.classList.add("out");
+  b.setAttribute("aria-expanded", "false"); b.classList.remove("on");
+  setTimeout(() => { slot.style.height = "0px"; }, reduce ? 0 : 200);
+  setTimeout(() => slot.remove(), reduce ? 0 : 560);
+}
+setupHelp();
 
 /* ======================= La F1 qui se balade ======================= */
 // Ordinateur : de temps en temps (au plus une fois par minute et quart, après un défilement), une F1 remonte la marge vide

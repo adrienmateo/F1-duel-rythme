@@ -176,3 +176,30 @@ html[data-theme="dark"] .nt-note { box-shadow: 0 1px 1px rgba(0, 0, 0, .4), 0 10
   .nt-note.in, .nt-note.out { animation: nt-fade .2s both; } .nt-thumb { display: none; } .nt-slot, .nt-tie { transition: none; }
   @keyframes nt-fade { from { opacity: 0; } to { opacity: 1; } }
 }
+
+/* ---------- 6A · Chapitres sur téléphone : le graphique d'abord ---------- */
+.ch-help { display: none; }
+.nt-slot.help .nt-note { width: 100%; max-width: none; }
+.nt-note .nt-more { margin-top: 8px; font-size: 13px; color: var(--ink-2); }
+.nt-note p .hw { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 2px; border-radius: 2px; vertical-align: -1px; }
+@media (max-width: 640px) {
+  .sec.in { position: relative; }
+  .sec.in > .read, .sec.in > .howread, .sec.in > .more-btn { display: none; }
+  .sec.in > .sec-head { position: relative; padding-right: 46px; }
+  .sec.in > .sec-head > .ch-help { top: 50%; right: -8px; margin-top: -22px; }
+  .sec.in > .ch-help, .sec.in > .sec-head > .ch-help { display: grid; place-items: center; position: absolute; z-index: 4; top: -6px; right: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .ch-help i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 800 15px var(--display); font-style: normal; color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--surface); transition: background .2s, color .2s; }
+  .ch-help.on i { background: var(--accent); color: #fff; }
+  .nt-slot.help { margin-bottom: 4px; }
+  /* Réglages compacts : replay sur une seule ligne */
+  .sec.in .replay { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 6px 10px; }
+  .sec.in .replay .btn { padding: 7px 11px; font-size: 13px; white-space: nowrap; }
+  .sec.in .replay #lapn { font-size: 13px; white-space: nowrap; }
+}
+
+/* Méthode de calcul : simple lien replié, sans boîte */
+details.method { background: none; box-shadow: none; border: 0; padding: 0; margin-top: 8px; }
+details.method > summary { display: inline-flex; gap: 6px; padding: 10px 0; font: 600 13px var(--body); color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+details.method[open] { padding-bottom: 12px; }
+details.method ul { font-size: 13px; color: var(--ink-2); }
+details.method::before, details.method::after { display: none; }

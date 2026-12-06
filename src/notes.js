@@ -87,7 +87,8 @@ function ntPlace() {
     n.pin.style.display = "";
     const h = n.host.getBoundingClientRect(), r = tg.getBoundingClientRect();
     let x, y;
-    if (n.bloc === "podium") { const nm = tg.querySelector(".mv") || tg.querySelector(".name") || tg, q = nm.getBoundingClientRect(); x = q.right - h.left + 16; y = r.top - h.top + r.height / 2; }
+    if (n.bloc === "podium") { const nm = tg.querySelector(".mv") || tg.querySelector(".name") || tg, q = nm.getBoundingClientRect(); x = q.right - h.left + 16; y = r.top - h.top + r.height / 2;
+      const bd = [...tg.children].find((e) => e !== nm && e.getBoundingClientRect().left > q.right && /rythme/i.test(e.textContent)); if (bd && x + 14 > bd.getBoundingClientRect().left - h.left) { x = q.right - h.left + 4; y = r.bottom - h.top; } }
     else if (n.bloc === "frise") { const rg = document.createRange(); rg.selectNodeContents(tg); const q = rg.getBoundingClientRect(); x = q.right - h.left + 18; y = q.top - h.top + q.height / 2; }
     else { x = r.right - h.left - 6; y = r.top - h.top + 6; }
     n.pin.style.left = Math.max(12, Math.min(h.width - 12, x)) + "px"; n.pin.style.top = y + "px";
@@ -119,3 +120,45 @@ function ntOpen(n, ev) {
     setTimeout(() => slot.remove(), reduce ? 0 : 560);
   });
 }
+
+/* --- Décision 6A · chapitres sur téléphone, le graphique d'abord ---
+   Le texte d'explication (phrase du chapitre + « Comment lire ») est rangé derrière un bouton « ? » ;
+   au toucher, il se pose en note « À noter » au-dessus du graphique. Sur ordinateur, rien ne change. */
+function setupHelp() {
+  ["moments", "course", "duels", "strategies", "explorer"].forEach((id) => {
+    const sec = $("#" + id); if (!sec || $(".ch-help", sec)) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "ch-help"; b.innerHTML = "<i>?</i>"; b.setAttribute("aria-label", "Comment lire ce graphique"); b.setAttribute("aria-expanded", "false");
+    b.addEventListener("click", (e) => { e.stopPropagation(); helpToggle(sec, b, e); });
+    const hd = [...sec.children].find((x) => x.classList.contains("sec-head") && x.querySelector(".sec-tools"));
+    if (hd) hd.appendChild(b); else sec.prepend(b);
+  });
+}
+function helpToggle(sec, b, ev) {
+  const old = $(".nt-slot.help", sec);
+  if (old) { helpClose(old, b); return; }
+  const rd = [...sec.children].find((x) => x.classList.contains("read")), hw = [...sec.children].find((x) => x.classList.contains("howread"));
+  const how = hw ? (hw.querySelector("span:last-child") || hw).innerHTML : "", read = rd && rd.textContent.trim() ? rd.innerHTML.replace(/<button[\s\S]*?<\/button>/g, "") : "";
+  if (!how && !read) return;
+  try { navigator.vibrate && navigator.vibrate(12); } catch {}
+  if (ev && ev.clientX) { const r = document.createElement("span"); r.className = "nt-paf"; r.style.left = ev.clientX + "px"; r.style.top = ev.clientY + "px"; document.body.appendChild(r); setTimeout(() => r.remove(), 500); }
+  const slot = document.createElement("div"); slot.className = "nt-slot help";
+  const el = document.createElement("div"); el.className = "nt-note"; el.setAttribute("role", "note");
+  el.innerHTML = `<span class="nt-thumb"></span><span class="nt-k">Comment lire</span><p>${how}</p>${read ? `<p class="nt-more">${read}</p>` : ""}<button type="button" class="nt-x" aria-label="Fermer">×</button>`;
+  slot.appendChild(el);
+  const head = [...sec.children].find((x) => x.classList.contains("sec-head"));
+  (head || b).after(slot);
+  const pr = b.getBoundingClientRect(), sr = slot.getBoundingClientRect();
+  el.style.setProperty("--fx", Math.round(pr.left - sr.left - sr.width / 2) + "px"); el.style.setProperty("--fy", Math.round(pr.top - sr.top - 14) + "px");
+  slot.style.height = el.offsetHeight + 26 + "px";
+  b.setAttribute("aria-expanded", "true"); b.classList.add("on");
+  requestAnimationFrame(() => el.classList.add("in"));
+  el.querySelector(".nt-x").addEventListener("click", (e) => { e.stopPropagation(); helpClose(slot, b); });
+}
+function helpClose(slot, b) {
+  const el = $(".nt-note", slot); el.classList.remove("in"); el.classList.add("out");
+  b.setAttribute("aria-expanded", "false"); b.classList.remove("on");
+  setTimeout(() => { slot.style.height = "0px"; }, reduce ? 0 : 200);
+  setTimeout(() => slot.remove(), reduce ? 0 : 560);
+}
+setupHelp();
