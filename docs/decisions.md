@@ -2,6 +2,14 @@
 
 La plus récente en haut.
 
+## 2026-12-06 — Notes « À noter » : elles s'ouvrent au toucher d'un repère
+
+**Contexte :** comment déclencher les notes (décision 3B).
+**Options étudiées :** A note qui arrive toute seule quand son bloc entre à l'écran ; B repère « ! » indigo qui bat à côté de la donnée, la note s'ouvre quand on le touche.
+**Décision :** B : on touche le repère et « paf », la note se pose (petite onde au toucher, légère vibration si le téléphone le permet). Elle doit faire beaucoup plus « vraie vie », comme un post-it qu'on pose sur l'écran et qui s'y intègre (la page s'écarte pour lui faire place).
+**À trancher :** le geste : 1 « posée à la main » (arrive de loin, se pose, un pouce appuie) ou 2 « collée par le haut » (la bande colle, le bas retombe, un doigt lisse). Prototype : `docs/conception/2026-12-06-audit-page-gp/notes-anim.html`.
+**Écarté :** note qui arrive toute seule (bouge sans qu'on le demande).
+
 ## 2026-12-06 — Frise sur téléphone : verticale compacte
 
 **Contexte :** décision 4 de l'audit. La frise verticale « au tour près » (~340 px) alourdissait une page déjà très verticale.
