@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audit : la page d'un Grand Prix</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+:root{--page:#F4F1F6;--surface:#FCFBFD;--ink:#1F1A2B;--ink-2:#5C5470;--line:#E2DCEA;--accent:#5B3FC4}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 "IBM Plex Sans",sans-serif}
+.w{max-width:1500px;margin:0 auto;padding:40px 32px 80px}
+.t{max-width:820px}
+h1,h2{font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;text-transform:uppercase;line-height:1.05}
+h1{font-size:40px;margin:0 0 12px}h2{font-size:26px;margin:72px 0 12px;padding-top:24px;border-top:2px solid var(--ink)}
+h3{font-size:19px;margin:28px 0 6px}
+.k{font:800 12px Archivo,sans-serif;font-stretch:125%;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+ol.issues{padding-left:0;list-style:none;counter-reset:i}
+ol.issues li{counter-increment:i;display:grid;grid-template-columns:44px 1fr;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
+ol.issues li::before{content:counter(i,decimal-leading-zero);font:800 20px Archivo,sans-serif;font-stretch:125%;color:var(--accent)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;margin-left:6px;vertical-align:2px}
+.dec{background:#EDE7FB;color:var(--accent)}.seul{background:#E3F4EA;color:#1a7a45}
+.tabs{display:flex;gap:8px;margin:20px 0 14px;position:sticky;top:0;background:var(--page);padding:10px 0;z-index:3}
+.tabs button{font:700 15px "IBM Plex Sans";padding:10px 18px;border:2px solid var(--ink);background:none;cursor:pointer;color:var(--ink)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--page)}
+.view{display:grid;grid-template-columns:1fr 375px;gap:28px;align-items:start}
+.view img{width:100%;display:block;border:1px solid var(--line);background:#fff}
+.view figure{margin:0}.view figcaption{font-size:13px;color:var(--ink-2);margin-bottom:6px;font-weight:600}
+.pc{display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:1100px}
+.pc div{background:var(--surface);padding:14px 18px;border-left:3px solid var(--line)}
+.pc div.reco{border-left-color:var(--accent)}
+.pc ul{margin:6px 0 0;padding-left:18px}
+.reco-l{font-weight:700;color:var(--accent)}
+.cur{display:grid;grid-template-columns:1fr 1fr 375px;gap:20px;align-items:start}
+.cur img{width:100%;border:1px solid var(--line)}
+@media(max-width:900px){.view,.cur,.pc{grid-template-columns:1fr}}
+</style></head><body><div class="w">
+
+<div class="t">
+<div class="k">Duel de rythme · audit · 6 décembre 2026</div>
+<h1>La page d'un Grand Prix</h1>
+<p>Regardée sur Qatar 2026, à 1440 px, 1100 px et 375 px, en clair et en sombre. Le constat du propriétaire se confirme : après le titre, la page est une pile de huit boîtes blanches de même forme, et rien ne guide l'œil. Ci-dessous, les problèmes du plus grave au plus léger, puis deux décisions à prendre, chacune avec deux pistes en maquette grossière (les notes jaunes expliquent ; elles ne font pas partie du dessin).</p>
+<p><span class="tag dec">décision requise</span> = à toi de choisir · <span class="tag seul">faisable seul</span> = correction sans choix visuel.</p>
+</div>
+
+<h2>Aujourd'hui</h2>
+<div class="cur">
+ <figure style="margin:0"><figcaption>Ordinateur 1440 px, clair</figcaption><img src="img/gp-1440-light.png" alt=""></figure>
+ <figure style="margin:0"><figcaption>Ordinateur 1100 px, sombre</figcaption><img src="img/gp-1100-dark.png" alt=""></figure>
+ <figure style="margin:0"><figcaption>Téléphone 375 px, premier écran (classement coupé à droite)</figcaption><img src="img/gp-375-light-ecran1.png" alt=""></figure>
+</div>
+
+<h2>Problèmes, du plus important au moins important</h2>
+<ol class="issues t">
+<li><div><b>Tout a le même poids.</b> Deux boîtes égales en haut, cinq chapitres au même gabarit, une boîte « Méthode » : huit rectangles blancs de suite. Après le titre, l'œil ne sait pas où aller ; la page ressemble à une liste de réglages plutôt qu'au récit d'une course. <span class="tag dec">décisions 1 et 2</span></div></li>
+<li><div><b>Téléphone : le classement déborde.</b> À 375 px, les écarts sont coupés (« +31,4… ») et le badge « Meilleur rythme » sort de l'écran, en clair comme en sombre (mesuré : la ligne finit 35 px après le bord). Et le premier écran ne montre que le titre et le tracé : aucun résultat sans défiler. <span class="tag seul">débordement : faisable seul</span> <span class="tag dec">premier écran : décision 1</span></div></li>
+<li><div><b>Le même récit raconté deux fois.</b> « T38 Antonelli prend la tête » figure dans « La course en un coup d'œil », puis à nouveau comme phrase et comme mini-frise du chapitre 01. Le visiteur croit avoir déjà vu le chapitre. <span class="tag dec">décision 2</span></div></li>
+<li><div><b>Cinq titres qui crient.</b> Les titres de chapitre sont en grandes capitales grasses et larges, presque aussi présents que le titre du GP. Des questions en capitales (« QUI A DOMINÉ SON COÉQUIPIER ? ») se lisent mal, et le titre du GP perd sa place de titre principal. <span class="tag dec">décision 2</span></div></li>
+<li><div><b>Aperçus illisibles.</b> Sur ordinateur, le texte des mini-aperçus fait 6 à 7 px, sous le minimum de 11 px que le site s'est fixé ; sur téléphone ils se réduisent à trois traits de couleur qui n'apprennent rien. <span class="tag dec">décision 2</span></div></li>
+<li><div><b>Le tracé flotte.</b> Sur ordinateur il sert de décor dans un coin, coupé net par la boîte du classement ; sur téléphone il occupe seul, au centre, près d'un quart du premier écran. C'est pourtant l'image la plus propre au GP. <span class="tag dec">décision 1</span></div></li>
+<li><div><b>Explorer rangé comme un chapitre.</b> Cinq lignes, mais le compteur dit « 0/4 » : Explorer est l'outil de comparaison, pas un chapitre à lire, et il se perd en bas de liste. <span class="tag dec">décision 2</span></div></li>
+<li><div><b>Rythme vertical heurté.</b> Beaucoup d'air autour du titre, puis des boîtes séparées de 10 px. À 1100 px, le contenu touche presque les bords (16 px de marge). <span class="tag seul">faisable seul</span></div></li>
+<li><div><b>Progression invisible.</b> « 0/4 chapitres vus » est petit, pâle et rejeté en bout de ligne ; les barrettes se voient à peine en clair. <span class="tag dec">décision 2</span></div></li>
+<li><div><b>Coins en biais qui ressemblent à un défaut.</b> Le petit coin coupé en bas à droite des boîtes, très peu contrasté, se lit comme une erreur d'affichage plutôt que comme un choix. Il disparaît avec les boîtes (pistes A) ; sinon, le marquer davantage ou le retirer. <span class="tag seul">faisable seul</span></div></li>
+<li><div><b>Chapitre ouvert : le graphique arrive tard.</b> Une fois déplié, on lit un long paragraphe, « Comment lire », puis des réglages, avant le graphique (environ 400 px sous le titre du chapitre). Hors du périmètre de ces maquettes : c'est le chantier « l'UX à l'intérieur des chapitres » déjà noté pour plus tard. <span class="tag dec">plus tard</span></div></li>
+<li><div><b>« Méthode de calcul » dans une boîte.</b> Un simple lien replié suffit. <span class="tag seul">faisable seul</span></div></li>
+</ol>
+
+<div class="t">
+<h3>Ce qui se fait de mieux, et ce qu'on en retient</h3>
+<p>Les habillages de la télévision posent le classement directement sur l'image, en « tour » de lignes fines, sans cadre. Les récits de course des grands médias écrivent les moments sur la frise, à l'endroit où ils arrivent, plutôt qu'en légende séparée. Les sommaires de magazine se repèrent à leurs grands numéros et à leurs filets fins, sans cartes. Les trois idées vont dans le même sens : <b>moins de boîtes, la donnée posée sur le fond</b>, ce qui rejoint « la donnée fait foi ».</p>
+</div>
+
+<!-- ============ DÉCISION 1 ============ -->
+<h2>Décision 1 · Le haut de page (« le GP en 30 secondes »)</h2>
+<div class="tabs" data-g="d1"><button aria-pressed="true" data-v="A">Piste A : posé sur le fond (recommandée)</button><button aria-pressed="false" data-v="B">Piste B : un seul tableau</button></div>
+<div class="pc">
+ <div class="reco"><b>A · Posé sur le fond</b> : plus de boîtes. Le podium devient une « tour » de lignes fines sous le titre, le tracé grandit à droite et devient l'image du GP, la frise traverse toute la largeur avec les faits écrits au-dessus, à leur tour. Téléphone : petit tracé à côté du titre, le podium remonte dans le premier écran.
+  <ul><li>Plus moderne, plus « télé » ; la frise devient lisible.</li><li>Haut de page un peu plus long sur ordinateur (frise sur sa propre ligne).</li></ul></div>
+ <div><b>B · Un seul tableau</b> : les deux boîtes égales fusionnent en un « tableau d'affichage » à trois colonnes : tracé, arrivée, frise.
+  <ul><li>Changement plus léger, tout le résumé dans un même cadre, compact.</li><li>Reste une boîte (plus grande) ; le tracé, enfermé, rapetisse ; sur téléphone, le tracé disparaît.</li></ul></div>
+</div>
+<div class="view" data-g="d1">
+ <figure><figcaption>Ordinateur 1440 px</figcaption><img data-src="img/d1-{v}-1440-light.png" alt=""></figure>
+ <figure><figcaption>Téléphone 375 px</figcaption><img data-src="img/d1-{v}-375-light.png" alt=""></figure>
+</div>
+
+<!-- ============ DÉCISION 2 ============ -->
+<h2>Décision 2 · Les chapitres (« Comprendre la course »)</h2>
+<div class="tabs" data-g="d2"><button aria-pressed="true" data-v="A">Piste A : sommaire de magazine (recommandée)</button><button aria-pressed="false" data-v="B">Piste B : grandes vignettes</button></div>
+<div class="pc">
+ <div class="reco"><b>A · Sommaire de magazine</b> : des lignes séparées par des filets fins, sans boîtes. Grand numéro en creux qui se remplit quand le chapitre est lu (la progression se voit enfin), titre en minuscules, phrase-clé, aperçu agrandi et lisible. Le chapitre continue de se déplier sur place, comme décidé le 14 novembre. Explorer sort de la liste et devient un bloc d'appel à part, cadré en indigo.
+  <ul><li>Supprime cinq boîtes ; se lit comme un fil ; naturel sur téléphone (on descend d'un sujet à l'autre).</li><li>Une ligne paraît moins « cliquable » qu'une carte : il faut une flèche nette et un survol visible.</li></ul></div>
+ <div><b>B · Grandes vignettes</b> : quatre vignettes côte à côte avec un grand aperçu en haut ; Explorer en large bande dessous ; clic = le chapitre s'ouvre en grand panneau.
+  <ul><li>Très visuel, aperçus bien lisibles.</li><li>On revient à des cartes identiques (le défaut constaté) ; quatre colonnes serrées à 1100 px ; le dépliage sur place devient un panneau, ce qui revient sur la décision du 14 novembre.</li></ul></div>
+</div>
+<p class="t" style="font-size:15px;color:var(--ink-2)">Dans les deux pistes, le chapitre 01 est annoncé par ses trois moments écrits (et non plus par une copie de la frise du haut) : le doublon disparaît. Les deux maquettes reprennent le haut de page de la piste 1A.</p>
+<div class="view" data-g="d2">
+ <figure><figcaption>Ordinateur 1440 px</figcaption><img data-src="img/d2-{v}-1440-light.png" alt=""></figure>
+ <figure><figcaption>Téléphone 375 px</figcaption><img data-src="img/d2-{v}-375-light.png" alt=""></figure>
+</div>
+
+<h2>Décision 3 · Des notes pour guider le visiteur</h2>
+<div class="t">
+<p><b>Choisi le 6 décembre : 1A et 2A.</b> Ta remarque : les « post-it » des maquettes pourraient servir au visiteur. Ici, deux ou trois notes par GP au plus, <b>écrites automatiquement par le site à partir des données</b>, avec des règles fixes comme pour les moments : jamais rédigées à la main, différentes d'un GP à l'autre. Chacune se ferme (×) et ne revient pas une fois fermée. Les trois notes ci-dessous sont tirées des vraies données de Qatar 2026.</p>
+</div>
+<div class="tabs" data-g="d4"><button aria-pressed="true" data-v="A">Piste A : post-it jaune</button><button aria-pressed="false" data-v="B">Piste B : note « À noter » aux couleurs du site (recommandée)</button></div>
+<div class="pc">
+ <div><b>A · Post-it jaune</b> : le papier jaune légèrement penché, comme dans les maquettes.
+  <ul><li>Chaleureux, on le remarque tout de suite ; touche personnelle.</li><li>Le jaune est déjà la couleur du safety car et du VSC sur la frise : on risque de confondre. Il jure avec l'habillage télé et le mode sombre.</li></ul></div>
+ <div class="reco"><b>B · Note « À noter »</b> : même idée, mais droite, sur fond clair, avec un filet indigo et un trait fin qui pointe la donnée.
+  <ul><li>Reste dans l'identité du site, lisible en clair comme en sombre, sans conflit avec le jaune du VSC.</li><li>Plus discrète : moins « fait main » que le post-it.</li></ul></div>
+</div>
+<p class="t" style="font-size:15px;color:var(--ink-2)">Sur téléphone, les deux pistes montrent un défaut : une note qui flotte cache le classement ou la frise. Sur petit écran, la note se glisserait donc <b>entre deux blocs</b>, dans le fil, plutôt que posée par-dessus.</p>
+<div class="view" data-g="d4">
+ <figure><figcaption>Ordinateur 1440 px</figcaption><img data-src="img/d4-{v}-1440-light.png" alt=""></figure>
+ <figure><figcaption>Téléphone 375 px</figcaption><img data-src="img/d4-{v}-375-light.png" alt=""></figure>
+</div>
+
+<h2>Décision 4 · « La course en un coup d'œil » sur téléphone</h2>
+<div class="tabs" data-g="d3"><button aria-pressed="true" data-v="A">Piste A : frise verticale (recommandée)</button><button aria-pressed="false" data-v="B">Piste B : frise horizontale + liste</button></div>
+<div class="pc">
+ <div class="reco"><b>A · Frise verticale</b> : sur téléphone, la course descend du départ (en haut) jusqu'au damier (en bas). Chaque fait est écrit à côté, à hauteur de son tour.
+  <ul><li>Se lit en descendant, comme le reste de la page ; chaque fait reste collé à son tour ; rien à toucher pour comprendre.</li><li>Plus haute (environ 300 px) : les chapitres arrivent plus bas.</li></ul></div>
+ <div><b>B · Frise horizontale + liste</b> : la bande reste à l'horizontale, compacte, et les faits sont listés dessous avec la même pastille.
+  <ul><li>Compacte, proche de l'actuel, même dessin que sur ordinateur.</li><li>Il faut faire le lien entre la pastille et la ligne de la liste ; sur 375 px, la bande est serrée quand il y a 4 faits et plusieurs neutralisations.</li></ul></div>
+</div>
+<div class="view" data-g="d3" style="grid-template-columns:375px 375px;justify-content:start">
+ <figure><figcaption>Téléphone 375 px, clair</figcaption><img data-src="img/d3-{v}-375-light.png" alt=""></figure>
+ <figure><figcaption>Téléphone 375 px, sombre (piste A)</figcaption><img src="img/d3-A-375-dark.png" alt=""></figure>
+</div>
+
+<h2>Les deux recommandations réunies, en sombre</h2>
+<div class="view">
+ <figure><figcaption>Ordinateur 1440 px, sombre (1A + 2A)</figcaption><img src="img/d2-A-1440-dark.png" alt=""></figure>
+ <figure><figcaption>Téléphone 375 px, sombre</figcaption><img src="img/d2-A-375-dark.png" alt=""></figure>
+</div>
+
+<div class="t">
+<h2>Ce qui ne change pas</h2>
+<p>Couleurs des pilotes et des pneus, palette indigo, police, fond à halo, mode sombre, choix des pilotes, replay, Explorer, calculs, adresses <code>#lieu-année/chapitre</code>, accueil sans résultat. On change la présentation, pas le fonctionnement. Aucun pourcentage ; secondes au format français.</p>
+<h3>Limites de ces maquettes</h3>
+<p>Croquis grossiers faits à la main, avec les vraies données de Qatar 2026, mais tracé, aperçus et frise simplifiés. Ils montrent la composition, pas la finition. Le contenu d'un chapitre ouvert n'est pas redessiné.</p>
+</div>
+</div>
+<script>
+document.querySelectorAll('.tabs').forEach(t=>{
+ const g=t.dataset.g, imgs=document.querySelectorAll(`.view[data-g=${g}] img[data-src]`);
+ const set=v=>{t.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));imgs.forEach(i=>i.src=i.dataset.src.replace('{v}',v));};
+ t.addEventListener('click',e=>{const b=e.target.closest('button');if(b)set(b.dataset.v)}); set('A');
+});
+</script>
+</body></html>

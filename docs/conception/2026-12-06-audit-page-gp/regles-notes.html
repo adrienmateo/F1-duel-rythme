@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Règles des notes « À noter »</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,700;100,800;112,800;125,800&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<!-- Fiche de choix grossière, lisible sur téléphone. -->
+<style>
+:root{--page:#F4F1F6;--surface:#FCFBFD;--surface2:#EEE9F4;--ink:#1F1A2B;--ink2:#5C5470;--muted:#857D98;--line:#E2DCEA;--accent:#5B3FC4;--med:#FFD12E;
+--display:"Archivo","Arial Narrow",sans-serif;--body:"IBM Plex Sans",sans-serif;--mono:"JetBrains Mono",monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:15px/1.45 var(--body);color:var(--ink);background:var(--page);background-image:radial-gradient(70% 30% at 10% 0%,rgba(91,63,196,.16),transparent 70%)}
+.w{width:390px;margin:0 auto;padding:22px 16px 30px}
+.kick{font:800 11px var(--display);font-stretch:125%;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+h1{font:800 26px/1.05 var(--display);font-stretch:125%;text-transform:uppercase;margin:6px 0 8px}
+h2{font:800 19px/1.15 var(--display);font-stretch:112%;margin:22px 0 8px}
+p.i{font:500 15px/1.45 var(--body);color:var(--ink2)}
+.fam{display:inline-block;font:800 11px var(--display);font-stretch:125%;letter-spacing:.08em;padding:2px 8px;color:#fff}
+.fam.s{background:var(--accent)}.fam.c{background:#1a7f6e}
+.r{margin-top:10px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);padding:12px}
+.r h3{font:800 16px/1.2 var(--display);font-stretch:112%;margin:6px 0 6px}
+.r dl{display:grid;grid-template-columns:62px 1fr;gap:4px 8px;font-size:14px}
+.r dt{font:700 11px var(--display);font-stretch:125%;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+.r dd b{color:var(--ink)}
+.note{margin-top:8px;background:var(--surface);border-left:3px solid var(--accent);box-shadow:0 4px 14px rgba(40,20,90,.12);padding:8px 10px;font:500 14px/1.4 var(--body);transform:rotate(-.8deg)}
+.note .kick{font-size:10px}
+.no{margin-top:8px;font:600 13px var(--body);color:var(--muted)}
+.q{margin-top:14px;padding:14px;background:var(--surface);box-shadow:inset 0 0 0 3px var(--accent)}
+.q .n{font:800 13px var(--display);font-stretch:125%;letter-spacing:.06em;color:var(--accent)}
+.q h3{font:800 17px/1.2 var(--display);font-stretch:112%;margin:4px 0 8px}
+.q ul{list-style:none;font-size:14.5px}
+.q li{margin-top:5px;padding-left:20px;position:relative}
+.q li::before{content:"○";position:absolute;left:0;color:var(--muted)}
+.q li.rec::before{content:"●";color:var(--accent)}
+.q li em{font-style:normal;font:800 11px var(--display);font-stretch:125%;letter-spacing:.06em;color:var(--accent)}
+.fix{margin-top:10px;font-size:14px;list-style:none}
+.fix li{margin-top:5px;padding-left:18px;position:relative}.fix li::before{content:"✓";position:absolute;left:0;color:#1a9a55;font-weight:800}
+.ans{margin-top:18px;padding:14px;background:var(--ink);color:var(--page);font:700 16px/1.4 var(--body)}.ans b{color:var(--med)}
+</style></head><body><main class="w" id="m"></main>
+<script>
+{
+const R=[
+ ['s','S1 · Le vainqueur n’est pas parti devant','Le vainqueur ne partait pas en pole.','sur le podium, à côté du vainqueur','Parti {grille}<sup>e</sup>, {vainqueur} a mené {n} des {tours} tours.','Parti 2<sup>e</sup>, Antonelli a mené 22 des 57 tours.'],
+ ['s','S2 · Le plus rapide n’a pas gagné','Le badge « Meilleur rythme » n’est pas sur le vainqueur.','sur le badge « Meilleur rythme »','{pilote} avait le meilleur rythme, mais finit {place}<sup>e</sup>.',''],
+ ['s','S3 · Arrivée serrée','Moins d’1 s entre les deux premiers à l’arrivée.','sur l’écart du 2<sup>e</sup>','Seulement {écart} entre {vainqueur} et {2e} après {tours} tours.',''],
+ ['s','S4 · Stratégie à contre-courant','Le vainqueur s’est arrêté un nombre de fois différent de la plupart des pilotes.','sur le chapitre Stratégies','{vainqueur} s’est arrêté {k} fois, quand la plupart l’ont fait {m} fois.','dépend des arrêts d’Antonelli (calculé par le site)'],
+ ['c','C1 · Neutralisation (VSC, safety car, drapeau rouge)','Une neutralisation pendant la course.','sur la bande hachurée de la frise','VSC tours {début} à {fin} : toutes les voitures roulent au ralenti, alors s’arrêter à ce moment coûte moins de temps.','VSC tours 11 à 13 : toutes les voitures roulent au ralenti, alors s’arrêter à ce moment coûte moins de temps.'],
+ ['c','C2 · Pneus pluie','Des pneus intermédiaires ou pluie ont servi.','sur le chapitre Stratégies','Pneus verts = intermédiaires, bleus = pluie : la piste était mouillée pendant {n} tours.','']];
+const card=r=>`<div class="r"><span class="fam ${r[0]}">${r[0]==='s'?'SURPRISE':'COMPRENDRE'}</span><h3>${r[1]}</h3><dl><dt>Quand</dt><dd>${r[2]}</dd><dt>Repère</dt><dd>${r[3]}</dd><dt>Texte</dt><dd>« ${r[4].replace(/\{([^}]+)\}/g,'<b>{$1}</b>')} »</dd></dl>
+ ${r[5]&&!r[5].startsWith('dépend')?`<div class="note"><div class="kick">À noter · Qatar 2026</div>${r[5]}</div>`:`<div class="no">Qatar 2026 : ${r[5]||'pas de note (condition non remplie)'}.</div>`}</div>`;
+document.getElementById('m').innerHTML=`<div class="kick">Notes « À noter » · à trancher</div><h1>Les règles des notes</h1>
+ <p class="i">Le site écrit les notes tout seul, à partir des données du GP. Voici le catalogue que je propose : chaque règle a une condition, un repère « ! » sur la donnée, et un texte à trous rempli par les chiffres. Si la condition n’est pas remplie, pas de note.</p>
+ <h2>Deux familles</h2>
+ <p class="i"><span class="fam s">SURPRISE</span> ce qui étonne dans les chiffres. <span class="fam c">COMPRENDRE</span> une notion de F1 expliquée quand elle arrive dans la course.</p>
+ ${R.map(card).join('')}
+ <h2>Règles communes (déjà fixées)</h2>
+ <ul class="fix"><li>Jamais une phrase déjà écrite sur l’écran.</li><li>Une note fermée ne revient pas.</li><li>Rien n’est inventé : si une donnée manque, pas de note.</li></ul>
+ <h2>Tes trois choix</h2>
+ <div class="q"><div class="n">QUESTION 1</div><h3>Quelles familles ?</h3><ul><li class="rec">Les deux <em>RECOMMANDÉ</em></li><li>Seulement « Surprise »</li><li>Seulement « Comprendre »</li></ul></div>
+ <div class="q"><div class="n">QUESTION 2</div><h3>Combien de notes par GP, au plus ?</h3><ul><li>2</li><li class="rec">3, une seule par bloc (podium, frise, chapitres) <em>RECOMMANDÉ</em></li></ul></div>
+ <div class="q"><div class="n">QUESTION 3</div><h3>Si plusieurs règles marchent, laquelle passe ?</h3><ul><li class="rec">« Surprise » avant « Comprendre », puis dans l’ordre de la liste ; et une notion « Comprendre » déjà vue par le visiteur sur un autre GP ne revient pas <em>RECOMMANDÉ</em></li><li>Dans l’ordre de la page, de haut en bas, sans mémoire</li></ul></div>
+ <p class="i" style="margin-top:14px">Avec mes recommandations, Qatar 2026 aurait <b>2 notes</b> : S1 sur le podium et C1 sur la frise (S4 s’ajoute si la stratégie d’Antonelli sort de la majorité).</p>
+ <div class="ans">Ta réponse, par exemple : <b>« 1 les deux, 2 trois, 3 surprise d’abord »</b>. Tu peux aussi retirer ou ajouter une règle.</div>`;
+}
+</script></body></html>
