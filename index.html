@@ -6092,10 +6092,16 @@ async function arcOpen(cfg) {
     { const bx = new THREE.Box3().setFromPoints(P), R0 = Math.hypot(bx.max.x - bx.min.x, bx.max.z - bx.min.z) / 2 + 750;
       scene.add(arcMountains(THREE, { cx: (bx.min.x + bx.max.x) / 2, cz: (bx.min.z + bx.max.z) / 2, R0, base: H0, hole: [bx.min.x - 600, bx.max.x + 600, bx.min.z - 600, bx.max.z + 600], low: -20, seed: Math.round(LEN * 7) % 100000 + 1, seg: touch ? 140 : 220 })); }
     // Nuages
-    const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9aa6b8, fog: false, flatShading: true }); cloudsGrp = new THREE.Group(); scene.add(cloudsGrp);
-    for (let k = 0; k < 16; k++) { const cg = new THREE.Group(), a = Math.random() * Math.PI * 2, r = 500 + Math.random() * 1700;
-      for (let b = 0; b < 4; b++) { const sp = new THREE.Mesh(new THREE.IcosahedronGeometry(40 + Math.random() * 40, 1), cloudMat); sp.position.set((b - 1.5) * 50 + Math.random() * 20, Math.random() * 15, Math.random() * 30); cg.add(sp); }
-      cg.scale.set(1, 0.38, 0.7); cg.position.set(Math.cos(a) * r, H0 + 320 + Math.random() * 220, Math.sin(a) * r); cg.rotation.y = Math.random() * 3; cloudsGrp.add(cg); } }
+    // Nuages : de grands voiles doux (images de nuage dessinées en code, bruit fractal) au lieu des boules à facettes.
+    // Toujours tournés vers la caméra, très loin, sans brume : légers à dessiner (une quarantaine d'images transparentes).
+    const cloudTex = (seed) => canvasTex(256, 128, (c, w, h) => { let sd = seed; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647); c.clearRect(0, 0, w, h);
+      for (let k = 0; k < 70; k++) { const x = w * (0.18 + 0.64 * r()), y = h * (0.42 + 0.3 * (r() - 0.5) * (1 - Math.abs(x / w - 0.5) * 1.4)), rad = 14 + r() * 34 * (1 - Math.abs(x / w - 0.5)), g = c.createRadialGradient(x, y, 0, x, y, rad);
+        const sh = Math.min(255, 228 + Math.round(30 * (1 - (y / h)))); g.addColorStop(0, `rgba(${sh},${sh},${Math.min(255, sh + 4)},.42)`); g.addColorStop(1, `rgba(${sh},${sh},${Math.min(255, sh + 4)},0)`); c.fillStyle = g; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); } });
+    const cTex = [cloudTex(3), cloudTex(17), cloudTex(91)].map((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; });
+    const cMats = cTex.map((t) => new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false, color: 0xffffff }));
+    cloudsGrp = new THREE.Group(); scene.add(cloudsGrp);
+    for (let k = 0; k < (touch ? 22 : 40); k++) { const a = Math.random() * Math.PI * 2, r = 900 + Math.random() * 2600, sp = new THREE.Sprite(cMats[k % 3]), sz = 500 + Math.random() * 700;
+      sp.scale.set(sz, sz * 0.5, 1); sp.position.set(Math.cos(a) * r, H0 + 420 + Math.random() * 380, Math.sin(a) * r); sp.renderOrder = -1; cloudsGrp.add(sp); } }
   /* Monaco réel : décor d'OpenStreetMap (© contributeurs OpenStreetMap, licence ODbL) calé sur le tracé du jeu.
      Le circuit OSM est aligné sur le tracé OpenF1 par recherche de l'angle (au degré, puis affinée), du sens et du décalage
      qui collent le mieux ; si le calage est mauvais (> 12 m en moyenne), on garde le décor généré. */
@@ -6420,17 +6426,19 @@ async function arcOpen(cfg) {
     const sh = canvasTex(64, 128, (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2); g.addColorStop(0, "rgba(0,0,0,.78)"); g.addColorStop(.55, "rgba(0,0,0,.55)"); g.addColorStop(.82, "rgba(0,0,0,.16)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.save(); c.translate(0, 0); c.scale(1, h / w); c.fillStyle = g; c.fillRect(0, 0, w, w); c.restore(); }); sh.wrapS = sh.wrapT = THREE.ClampToEdgeWrapping;
     const cs = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 5.4), new THREE.MeshBasicMaterial({ map: sh, transparent: true, depthWrite: false })); cs.rotation.x = -Math.PI / 2; cs.position.set(0, .04, -.1); cs.renderOrder = 2; player.add(cs); player.userData.cs = cs; }
   // Ciel calculé (atmosphère) : il sert aussi de reflet à toutes les matières ; couvert et gris s'il a plu pendant le GP
-  const SUN = new THREE.Vector3(-60, 120, 40).normalize();
-  sun.intensity = WET ? .7 : 1.9; sun.color.copy(lin(WET ? 0xdfe5ec : 0xffe2b8)); hemi.intensity = WET ? .9 : .45; hemi.color.copy(lin(WET ? 0xb8c0ca : 0xbcd2ff));
-  // Versions récentes : lumières en unités physiques ; soleil réglé à l'œil (×1,5) pour retrouver le contraste de l'ancienne version
-  sun.intensity *= 1.5;
-  scene.fog = new THREE.Fog(lin(WET ? 0x8e979f : 0xb4c6db), WET ? 220 : 600, WET ? 2400 : 5200); camera.far = 7000; camera.updateProjectionMatrix();
+  // Lumière : soleil franc qui domine (ombres nettes et contrastées), lumière d'ambiance et reflets du ciel en retrait
+  const LUM = (window.ARC_LUM === "b") ? { sun: [-0.72, 0.34, 0.6], col: 0xffc690, I: 3.6, hemi: .28, hcol: 0xc9d6f0, env: .4, exp: .6, turb: 5, ray: 2.2, mie: .008, fog: 0xd9cbb8 }
+    : { sun: [-0.62, 0.64, 0.45], col: 0xfff2e0, I: 3.5, hemi: .22, hcol: 0xbcd2ff, env: .32, exp: .58, turb: 2.4, ray: 1, mie: .004, fog: 0xb9cbe0 };
+  const SUN = new THREE.Vector3(...LUM.sun).normalize();
+  sun.intensity = WET ? 1.05 : LUM.I; sun.color.copy(lin(WET ? 0xdfe5ec : LUM.col)); hemi.intensity = WET ? .9 : LUM.hemi; hemi.color.copy(lin(WET ? 0xb8c0ca : LUM.hcol));
+  if (!WET) renderer.toneMappingExposure = LUM.exp;
+  scene.fog = new THREE.Fog(lin(WET ? 0x8e979f : LUM.fog), WET ? 220 : 700, WET ? 2400 : 5200); camera.far = 7000; camera.updateProjectionMatrix();
   if (EXL >= 1 && THREE.Sky) {
-    const mk = (sc) => { const s = new THREE.Sky(); s.scale.setScalar(sc); const u = s.material.uniforms; u.turbidity.value = WET ? 14 : 3; u.rayleigh.value = WET ? 3.8 : 1.1; u.mieCoefficient.value = WET ? .02 : .005; u.mieDirectionalG.value = WET ? .6 : .8; u.sunPosition.value.copy(SUN).multiplyScalar(WET ? .25 : 1); return s; };
+    const mk = (sc) => { const s = new THREE.Sky(); s.scale.setScalar(sc); const u = s.material.uniforms; u.turbidity.value = WET ? 14 : LUM.turb; u.rayleigh.value = WET ? 3.8 : LUM.ray; u.mieCoefficient.value = WET ? .02 : LUM.mie; u.mieDirectionalG.value = WET ? .6 : .8; u.sunPosition.value.copy(SUN).multiplyScalar(WET ? .25 : 1); return s; };
     skyOld.visible = false; scene.add(mk(6000));
     const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(); es.add(mk(50)); scene.environment = pm.fromScene(es).texture; pm.dispose();
   } else skyOld.material.toneMapped = false;
-  { const cm = cloudsGrp.children[0]?.children[0]?.material; if (cm) { cm.color = lin(WET ? 0x9aa1a9 : 0xffffff); cm.emissive = lin(WET ? 0x5d636b : 0xc9d3df); } }
+  if (WET) cloudsGrp.children.forEach((c) => c.material.color.setHex(0x9aa1a9));
   // Pluie : traits qui tombent autour de la caméra
   let rain = null;
   if (WET) { const n = touch ? 700 : 1600, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 6), drop = new Float32Array(n * 3);
@@ -6443,7 +6451,7 @@ async function arcOpen(cfg) {
     // Ciel réel du circuit (panorama HDR CC0, assets/hdri) : il éclaire toute la scène (lumière d'ambiance) et se reflète sur la voiture.
     // Sans panorama propre au circuit, ancien reflet « parc » sur la voiture seulement.
     const useEnv = (tex, all) => { const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(tex).texture; pm.dispose(); tex.dispose();
-      if (all) { scene.environment = env; if ("environmentIntensity" in scene) scene.environmentIntensity = WET ? 0.5 : 0.65; }
+      if (all) { scene.environment = env; if ("environmentIntensity" in scene) scene.environmentIntensity = WET ? 0.5 : LUM.env; }
       player.userData.paint.forEach((m) => { m.envMap = env; m.envMapIntensity *= 1.6; m.needsUpdate = true; }); };
     try {
       if (THREE.RGBELoader && ["monza", "spa", "monaco"].includes(CID)) new THREE.RGBELoader().load(`assets/hdri/${CID}.hdr`, (t) => useEnv(t, true), undefined, () => {});
@@ -6482,7 +6490,7 @@ async function arcOpen(cfg) {
       const rk = typeof ao._renderOverride === "function" ? "_renderOverride" : "renderOverride";   // renommée dans les versions récentes
       if (typeof ao[rk] === "function") { const ro = ao[rk].bind(ao);
         ao[rk] = (r, mat, ...rest) => { if (mat !== ao.normalMaterial) return ro(r, mat, ...rest);
-          const list = [player.userData.cs, ghost, rain, rlMesh, ...(fx ? fx.meshes : [])].filter(Boolean), vis = list.map((o) => o.visible);
+          const list = [player.userData.cs, ghost, rain, rlMesh, cloudsGrp, ...(fx ? fx.meshes : [])].filter(Boolean), vis = list.map((o) => o.visible);
           list.forEach((o) => (o.visible = false)); ro(r, mat, ...rest); list.forEach((o, k) => (o.visible = vis[k])); }; } }
     composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(16, 16), .18, .4, .93));
     // Passe finale : dans les versions récentes, tone mapping (ACES) et conversion pour l'écran se font ici, une seule fois
@@ -6506,10 +6514,13 @@ async function arcOpen(cfg) {
   const fx = arcFx(THREE, scene, touch);
   // La « plaque » sombre qui suivait la voiture était son ombre portée par le soleil : la voiture ne projette plus d'ombre,
   // seule l'ombre de contact douce (dessous) la pose sur la piste. La zone d'ombre du décor est agrandie et décalée vers l'avant.
-  player.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-  const SH_HALF = touch ? 50 : 70, SH_AHEAD = SH_HALF * 0.6;
+  // La voiture projette de nouveau son ombre (sauf le fond plat, qui faisait une plaque) ; l'ombre de contact douce reste, plus légère.
+  // Zone d'ombre portée à 300 m sur ordinateur (180 m sur téléphone) au lieu de 140 m : les ombres du décor ne surgissent plus devant la voiture.
+  if (player.userData.cs) player.userData.cs.material.opacity = 0.55;
+  const SH_HALF = touch ? 90 : 150, SH_AHEAD = SH_HALF * 0.55;
+  sun.shadow.camera.near = 10; sun.shadow.camera.far = 900; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
   Object.assign(sun.shadow.camera, { left: -SH_HALF, right: SH_HALF, top: SH_HALF, bottom: -SH_HALF }); sun.shadow.camera.updateProjectionMatrix();
-  if (!touch) sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(...(touch ? [2048, 2048] : ULTRA ? [4096, 4096] : [2048, 2048]));
   // Boîte de vitesses simulée : 8 rapports, régime de 5 200 à 12 000 tr/min, passages automatiques (montée à 11 800, descente au freinage)
   const GR = [0.29, 0.40, 0.50, 0.59, 0.68, 0.77, 0.87, 1.0], RPM_MAX = 12000, RPM_IDLE = 5200;
   const gb = { g: 1, rpm: RPM_IDLE, cool: 0, shift: 0 };
@@ -6890,7 +6901,7 @@ async function arcOpen(cfg) {
     // Sensation de vitesse discrète : champ de vision +4° au plus, lissé
     const fovT = 62 + Math.min(4, car.v / 24); if (Math.abs(camera.fov - fovT) > 0.01) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     // Zone d'ombre calée devant la voiture (là où l'on regarde) : les ombres du décor apparaissent loin devant, plus sous nos yeux
-    const sx = rx + fwd.x * SH_AHEAD, sz = rz + fwd.z * SH_AHEAD; sun.position.set(sx - 60, car.y + 120, sz + 40); sun.target.position.set(sx, car.y, sz);
+    const sx = rx + fwd.x * SH_AHEAD, sz = rz + fwd.z * SH_AHEAD; sun.target.position.set(sx, car.y, sz); sun.position.copy(sun.target.position).addScaledVector(SUN, 400);
     const kmh = Math.round(Math.abs(car.v) * 3.6); setT("spd", String(kmh)); gbUpdate(dt, inp.thr); setT("gear", car.v < -0.3 ? "R" : car.v < 0.5 ? "N" : String(gb.g));
     drawMap(player.position, ghost.position);
     if (set.line) rlUpdate();
