@@ -20,3 +20,16 @@ Modèles : glTF avec textures (couleur, normale, ARM). Textures : jpg couleur (d
 | Texture | `metal_plate` | Metal Plate | https://polyhaven.com/a/metal_plate | CC0 | 2,24 Mo |
 
 Total : 22,7 Mo.
+
+## Asphaltes
+
+Cartes : couleur (diff), normale (nor_gl), ARM (R = occlusion ambiante, G = rugosité, B = métal). Licence CC0.
+
+| Identifiant | Nom | Usage | Résolution | Page | Licence | Taille |
+|---|---|---|---|---|---|---|
+| `clean_asphalt` | Clean Asphalt | asphalte fin et propre | 2k | https://polyhaven.com/a/clean_asphalt | CC0 | 10,70 Mo |
+| `asphalt_track` | Asphalt Track | asphalte de piste, sombre | 2k | https://polyhaven.com/a/asphalt_track | CC0 | 9,94 Mo |
+| `asphalt_02` | Asphalt 02 | asphalte usé, fissuré | 1k | https://polyhaven.com/a/asphalt_02 | CC0 | 2,27 Mo |
+| `bitumen` | Bitumen | bitume fissuré | 1k | https://polyhaven.com/a/bitumen | CC0 | 1,42 Mo |
+
+Total asphaltes : 24,33 Mo.
