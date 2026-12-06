@@ -6286,6 +6286,18 @@ async function arcOpen(cfg) {
         const uu = len / pu, vv = (top - base) / pv + v0; U_.push(0, v0, uu, v0, uu, vv, 0, v0, uu, vv, 0, vv); for (let r = 0; r < 6; r++) C_.push(cc.r, cc.g, cc.b);
         if (par) { rp.push(a[0], top, a[1], b[0], top, b[1], b[0], top + par, b[1], a[0], top, a[1], b[0], top + par, b[1], a[0], top + par, a[1]); for (let r = 0; r < 6; r++) rcol.push(pc.r, pc.g, pc.b); } }
       THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []).forEach((t) => t.forEach((ix) => { rp.push(pts[ix][0], top, pts[ix][1]); rcol.push(rf.r, rf.g, rf.b); }));
+      // Équipements de toit (climatisation, cages d'ascenseur) sur les grands toits : petits blocs gris, comme sur les vrais immeubles
+      { let area = 0; for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; } area = Math.abs(area) / 2;
+        const ins = (x, z) => { let r = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) r = !r; } return r; };
+        const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]), bx0 = Math.min(...xs), bx1 = Math.max(...xs), bz0 = Math.min(...zs), bz1 = Math.max(...zs);
+        for (let n = area > 220 ? Math.min(4, Math.round(area / 350)) : 0, tries = 0; n > 0 && tries < 20; tries++) {
+          const x = bx0 + rnd() * (bx1 - bx0), z = bz0 + rnd() * (bz1 - bz0), sx = 1 + rnd() * 1.6, sz = 1 + rnd() * 1.6, hy = 1 + rnd() * 1.6;
+          if (!ins(x - sx, z - sz) || !ins(x + sx, z + sz) || !ins(x - sx, z + sz) || !ins(x + sx, z - sz)) continue;
+          const g = 0.55 + rnd() * 0.2, y1 = top + hy, Q = (A, B, C, D) => { rp.push(...A, ...B, ...C, ...A, ...C, ...D); for (let r = 0; r < 6; r++) rcol.push(g, g, g * 1.03); };
+          const c = [[x - sx, z - sz], [x + sx, z - sz], [x + sx, z + sz], [x - sx, z + sz]];
+          Q([c[0][0], y1, c[0][1]], [c[1][0], y1, c[1][1]], [c[2][0], y1, c[2][1]], [c[3][0], y1, c[3][1]]);
+          for (let k = 0; k < 4; k++) { const a = c[k], b = c[(k + 1) % 4]; Q([a[0], top, a[1]], [b[0], top, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]); }
+          n--; } }
       nb++; }
     const mk = (pos, colr, uvs, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(colr, 3)); if (uvs) g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
@@ -6320,6 +6332,7 @@ async function arcOpen(cfg) {
     // jamais à moins de 12 m du bord ; surtout des feuillus à Monza, surtout des résineux à Spa (Ardennes)
     if ((o.forest || []).length) {
       const inside = (pts, x, z) => { let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } return ins; };
+      const standBoxes = standList.map(({ pts }) => { const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]); return [Math.min(...xs) - 4, Math.max(...xs) + 4, Math.min(...zs) - 4, Math.max(...zs) + 4, pts]; });
       const cellF = 50, GF = new Set(); P.forEach((p) => GF.add(`${Math.floor(p.x / cellF)},${Math.floor(p.z / cellF)}`));
       const close = (x, z) => { const gx = Math.floor(x / cellF), gz = Math.floor(z / cellF); for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) if (GF.has(`${gx + a},${gz + b}`)) return true; return false; };
       const polys = o.forest.map(poly).filter((p) => p.length >= 3).map((pts) => { const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]); return { pts, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })
@@ -6332,7 +6345,7 @@ async function arcOpen(cfg) {
       for (let tries = 0; nt < nF && tries < nF * 12 && polys.length; tries++) {
         let r = rnd() * tot, k = 0; while (k < polys.length - 1 && r > area[k]) { r -= area[k]; k++; }
         const f = polys[k], x = f.x0 + rnd() * (f.x1 - f.x0), z = f.z0 + rnd() * (f.z1 - f.z0);
-        if (!inside(f.pts, x, z) || OSM.near(x, z) < W / 2 + 12 || !close(x, z)) continue;
+        if (!inside(f.pts, x, z) || OSM.near(x, z) < W / 2 + 12 || !close(x, z) || standBoxes.some((b) => x > b[0] && x < b[1] && z > b[2] && z < b[3] && inside(b[4], x, z))) continue;   // jamais dans une tribune
         const gy = groundH(x, z), s = 0.75 + rnd() * 0.7;
         if (FB) { const pn = rnd() >= (CID === "spa" ? 0.3 : 0.82); FB.add(pn ? "sapin_a" : rnd() < 0.5 ? "feuillu_a" : "feuillu_b", x, gy, z, pn ? s * 0.95 : s * 1.05, rnd() * 6.3, arcTint(cl, rnd)); nt++; continue; }
         m4.makeScale(s, s, s).setPosition(x, gy + 2 * s, z); trunk.add(m4); nt++;
@@ -6374,11 +6387,11 @@ async function arcOpen(cfg) {
     strip(W / 2 + 14.6, W / 2 + 14.9, 0.03, new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }), pitSet);
     const conc = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(64, 16, (c, w, h) => { c.fillStyle = "#d9dbe0"; c.fillRect(0, 0, w, h); c.fillStyle = "#c8102e"; c.fillRect(0, h - 4, w / 2, 4); c.fillStyle = "#f4f4f4"; c.fillRect(w / 2, h - 4, w / 2, 4); }) });
     const pw = P.map(() => W / 2 + 3.7); wall(pw, 1.1, conc, { filter: pitSet, y0: -0.2, rep: 6 }); wall(pw, 3.6, fence, { filter: pitSet, y0: 1.1, rep: 2.5, noShadow: true });
-    const front = canvasTex(256, 96, (c, w, h) => { c.fillStyle = "#e3e6eb"; c.fillRect(0, 0, w, h); c.fillStyle = "#2b3442"; c.fillRect(0, 6, w, 22); c.fillStyle = "rgba(160,200,235,.35)"; for (let x = 4; x < w; x += 16) c.fillRect(x, 8, 12, 18);
-      const tc = ["#c8102e", "#1f4fa3", "#ff8000", "#0b7a5c", "#14161b", "#7a1fa3"]; for (let k = 0; k < 3; k++) { const x = 8 + k * 84; c.fillStyle = "#15171c"; c.fillRect(x, 40, 72, 56); c.fillStyle = tc[Math.floor(Math.random() * tc.length)]; c.fillRect(x, 36, 72, 6); c.fillStyle = "#3a3f4a"; c.fillRect(x + 4, 48, 64, 2); } });
+    // Façade des stands modélisée dans Blender (garage ouvert et éclairé, outils, pneus, loges vitrées) : une travée de 6 m, répétée
+    const front = new THREE.TextureLoader().load("assets/tex/stand_garage.jpg"); front.wrapS = THREE.RepeatWrapping; front.repeat.set(5, 1); front.colorSpace = THREE.SRGBColorSpace; front.anisotropy = 8;
     const side = new THREE.MeshLambertMaterial({ color: 0xc9ccd2 }), roofM = new THREE.MeshLambertMaterial({ color: 0x8a9099 });
     for (let k = 0; k < pf.length; k += 10) { const i = pf[k], gg = new THREE.Group(), base = P[i].clone().addScaledVector(L[i], W / 2 + 24);
-      const box = new THREE.Mesh(new THREE.BoxGeometry(30, 9, 14), [side, side, roofM, roofM, new THREE.MeshLambertMaterial({ map: front }), side]); box.position.y = 4.5; gg.add(box);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(30, 9, 14), [side, side, roofM, roofM, new THREE.MeshStandardMaterial({ map: front, roughness: 0.6 }), side]); box.position.y = 4.5; gg.add(box);
       const lip = new THREE.Mesh(new THREE.BoxGeometry(30.4, 0.5, 3), roofM); lip.position.set(0, 9.2, 8); gg.add(lip);
       gg.position.copy(base).y = H[i] - 0.3; gg.lookAt(P[i].x, H[i] - 0.3, P[i].z); gg.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(gg); }
   }
