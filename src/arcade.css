@@ -25,7 +25,7 @@ html.arc-lock, html.arc-lock body { overflow: hidden !important; overscroll-beha
   -webkit-mask: radial-gradient(ellipse at 50% 46%, transparent 38%, #000 78%); mask: radial-gradient(ellipse at 50% 46%, transparent 38%, #000 78%); animation: arcStreak .18s steps(3) infinite; }
 @keyframes arcStreak { 0% { transform: rotate(0deg); } 100% { transform: rotate(2.4deg); } }
 @media (prefers-reduced-motion: reduce) { #arc .a-speedfx { display: none; } }
-#arc canvas.arc-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#arc canvas.arc-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: saturate(1.12) contrast(1.06); }   /* étalonnage : couleurs un peu plus franches, comme un jeu récent */
 #arc .a-hud { position: absolute; z-index: 2; background: var(--arc-panel); border: 2px solid var(--arc-line); border-radius: 6px; padding: 8px 12px; display: grid; gap: 5px; pointer-events: none; }
 #arc .a-hud small { font: 8px var(--arc-pix); color: var(--arc-mute); letter-spacing: .04em; }
 #arc .a-hud b { font: 18px var(--arc-pix); font-weight: 400; font-variant-numeric: tabular-nums; }

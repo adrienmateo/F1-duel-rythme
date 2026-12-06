@@ -148,6 +148,63 @@ function arcInstBatch(THREE, scene, geo, mat, { cell = 300, shadow = false } = {
   };
 }
 
+/* --- Arbres modélisés dans Blender (assets/models/arbres.glb : deux feuillus et un sapin, ~500 et ~220 faces) : tronc et branches,
+   feuillage en cartes détourées (feuillage.webp), normales du feuillage tournées vers l'extérieur de la couronne pour un éclairage doux.
+   Au-delà de 260 m, chaque arbre devient deux plans croisés portant son image précalculée par Blender (arbres_loin.webp) : même
+   silhouette, vingt fois moins de faces, sans ombre portée. En cas d'échec de chargement, on garde les anciens arbres. --- */
+const ARC_TREE_IMP = { feuillu_a: [0, 12.2, -0.32], feuillu_b: [1, 11.49, -0.31], sapin_a: [2, 16.88, -1.0] };   // case de l'atlas, taille du rendu (m), bas
+async function arcTreeAssets(THREE, touch) {
+  if (!THREE.GLTFLoader || window.ARC_NOTREES) return null;
+  try {
+    const tl = new THREE.TextureLoader(), tex = (f) => new Promise((ok, ko) => tl.load(f, ok, undefined, ko));
+    const [gl, leafT, farT] = await Promise.all([new THREE.GLTFLoader().loadAsync("assets/models/arbres.glb"), tex("assets/models/feuillage.webp"), tex("assets/models/arbres_loin.webp")]);
+    [leafT, farT].forEach((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; });
+    leafT.flipY = false;   // UV au format glTF
+    const bark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+    const leaf = new THREE.MeshStandardMaterial({ map: leafT, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 });
+    const far = new THREE.MeshBasicMaterial({ map: farT, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.78, 0.8, 0.76) });
+    const kinds = {};
+    gl.scene.traverse((o) => { if (!o.isMesh) return; const name = (o.parent && o.parent.name && !o.parent.isScene ? o.parent.name : o.name).replace(/_\d+$/, "");
+      const k = kinds[name] || (kinds[name] = {}); o.updateWorldMatrix(true, false); const g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+      // Couleurs de sommets : Blender exporte un premier jeu tout blanc (COLOR_0) ; l'ombrage préparé est dans le second (COLOR_1)
+      if (g.attributes.color_1) { g.setAttribute("color", g.attributes.color_1); g.deleteAttribute("color_1"); }
+      if (/leaf/i.test(o.material.name)) k.leaf = g; else k.bark = g; });
+    Object.entries(ARC_TREE_IMP).forEach(([n, [cell, size, z0]]) => { if (!kinds[n]) return;
+      const g1 = new THREE.PlaneGeometry(size, size), uv = g1.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (cell + uv.getX(i)) / 3);
+      g1.translate(0, size / 2 + z0, 0); const g2 = g1.clone().rotateY(Math.PI / 2); kinds[n].far = arcMergeGeo(THREE, [g1, g2]); });
+    if (!kinds.feuillu_a || !kinds.sapin_a || !kinds.feuillu_a.leaf) return null;
+    return { kinds, bark, leaf, far, near: touch ? 180 : 260 };
+  } catch (e) { console.warn("Arbres 3D indisponibles, anciens arbres gardés", e); return null; }
+}
+// Teinte légère par arbre (le feuillage garde ses couleurs, à ±10 % près)
+function arcTint(c, rnd = Math.random) { return c.setRGB(0.86 + rnd() * 0.2, 0.9 + rnd() * 0.16, 0.82 + rnd() * 0.16); }
+function arcMergeGeo(THREE, list) {
+  const parts = list.map((g) => (g.index ? g.toNonIndexed() : g)), n = parts.reduce((s, g) => s + g.attributes.position.count, 0);
+  const out = new THREE.BufferGeometry(); ["position", "normal", "uv"].forEach((k) => { const sz = k === "uv" ? 2 : 3, a = new Float32Array(n * sz); let o = 0; parts.forEach((g) => { if (g.attributes[k]) a.set(g.attributes[k].array, o * sz); o += g.attributes.position.count; }); out.setAttribute(k, new THREE.BufferAttribute(a, sz)); });
+  return out;
+}
+// Plantation par carrés de 300 m ; chaque carré a sa version proche (modèle, ombres) et sa version lointaine (images), échangées selon la distance
+function arcTreeBatch(THREE, scene, A, { cell = 300 } = {}) {
+  const cells = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  const list = [];
+  return {
+    add(kind, x, y, z, s, yaw, col) { const k = `${Math.floor(x / cell)},${Math.floor(z / cell)}`; let c = cells.get(k); if (!c) cells.set(k, (c = { x: 0, z: 0, n: 0, items: {} }));
+      (c.items[kind] || (c.items[kind] = [])).push([x, y, z, s, yaw, col ? col.clone() : null]); c.x += x; c.z += z; c.n++; },
+    done() {
+      for (const c of cells.values()) { c.x /= c.n; c.z /= c.n; c.nearG = new THREE.Group(); c.farG = new THREE.Group();
+        for (const [kind, its] of Object.entries(c.items)) { const K = A.kinds[kind]; if (!K) continue;
+          const mk = (geo, mat, grp, shadow) => { if (!geo) return; const im = new THREE.InstancedMesh(geo, mat, its.length);
+            its.forEach(([x, y, z, s, yaw, col], i) => { q.setFromAxisAngle(up, yaw); m4.compose(v.set(x, y, z), q, sc.set(s, s, s)); im.setMatrixAt(i, m4); if (col) im.setColorAt(i, col); });
+            im.castShadow = shadow; im.receiveShadow = !!shadow; im.computeBoundingSphere(); grp.add(im); };
+          mk(K.bark, A.bark, c.nearG, true); mk(K.leaf, A.leaf, c.nearG, true); mk(K.far, A.far, c.farG, false); }
+        scene.add(c.nearG, c.farG); list.push(c); }
+      this.update(new THREE.Vector3(1e9, 0, 1e9)); return list.length;
+    },
+    // Appelé régulièrement avec la position de la caméra
+    update(p) { const r2 = A.near * A.near; for (const c of list) { const near = (c.x - p.x) ** 2 + (c.z - p.z) ** 2 < r2 + 300 * 150; c.nearG.visible = near; c.farG.visible = !near; } },
+  };
+}
+
 /* --- Voiture : les pièces fixes qui partagent une matière sont fusionnées en un seul objet (de ~110 objets à ~20 par voiture).
    Les roues, les ailerons mobiles et le feu arrière restent à part (ils bougent ou changent de couleur). --- */
 function arcMergeCar(THREE, car) {
@@ -177,7 +234,7 @@ function arcTrimLoop(t) {
 }
 
 /* --- Graphismes réalistes : modules Three.js chargés à la demande (même version que la bibliothèque) --- */
-const ARC_EX_STD = [["objects/Sky.js", ["Sky"]], ["postprocessing/EffectComposer.js", ["EffectComposer"]], ["postprocessing/RenderPass.js", ["RenderPass"]], ["postprocessing/ShaderPass.js", ["ShaderPass"]], ["postprocessing/UnrealBloomPass.js", ["UnrealBloomPass"]], ["postprocessing/OutputPass.js", ["OutputPass"]]];
+const ARC_EX_STD = [["objects/Sky.js", ["Sky"]], ["postprocessing/EffectComposer.js", ["EffectComposer"]], ["postprocessing/RenderPass.js", ["RenderPass"]], ["postprocessing/ShaderPass.js", ["ShaderPass"]], ["postprocessing/UnrealBloomPass.js", ["UnrealBloomPass"]], ["postprocessing/OutputPass.js", ["OutputPass"]], ["loaders/GLTFLoader.js", ["GLTFLoader"]]];
 const ARC_EX_ULTRA = [["postprocessing/GTAOPass.js", ["GTAOPass"]], ["loaders/EXRLoader.js", ["EXRLoader"]], ["loaders/RGBELoader.js", ["RGBELoader"]], ["objects/Lensflare.js", ["Lensflare", "LensflareElement"]]];
 // Un échec n'empêche pas de jouer : le rendu reste simple
 async function arcExtras(ultra) {
@@ -532,6 +589,7 @@ async function arcOpen(cfg) {
       gs.position.copy(base).y = H[i] - 0.3; gs.lookAt(P[i].x, H[i] - 0.3, P[i].z); gs.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(gs);
     } }
   await ld.step(45, "Arbres et montagnes…");
+  const TREES = EXL >= 1 ? await arcTreeAssets(THREE, touch) : null, treeLods = [];
   let cloudsGrp = null;
   { const cell = TH.cell, grid = new Set(); P.forEach((p) => grid.add(`${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`));
     const near = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid.has(`${Math.floor(x / cell) + a},${Math.floor(z / cell) + b}`)) return true; return false; };
@@ -541,17 +599,19 @@ async function arcOpen(cfg) {
     const leafy = arcInstBatch(THREE, scene, new THREE.IcosahedronGeometry(3.3, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), { shadow: true });
     const trunks = arcInstBatch(THREE, scene, new THREE.CylinderGeometry(0.35, 0.5, 3.4, 6), new THREE.MeshLambertMaterial({ color: 0x5b4330 }));
     const m = new THREE.Matrix4(), qq = new THREE.Quaternion(), s = new THREE.Vector3(), cc = new THREE.Color(); let c = 0, np = 0, nl = 0, tries = 0;
+    const TB = TREES && TH.trees ? arcTreeBatch(THREE, scene, TREES) : null; if (TB) treeLods.push(TB);
     while (c < n && TH.trees && tries < 30000) { tries++;
       // Trois arbres sur quatre en bande le long de la piste (entre 20 et 110 m du bord) : une vraie forêt qui borde le circuit, pas des arbres éparpillés
       let x, z; if (Math.random() < 0.75) { const i = Math.floor(Math.random() * N), off = (Math.random() < 0.5 ? -1 : 1) * (W / 2 + 20 + Math.random() * 90); x = P[i].x + L[i].x * off; z = P[i].z + L[i].z * off; }
       else { x = box.min.x - 250 + Math.random() * (box.max.x - box.min.x + 500); z = box.min.z - 250 + Math.random() * (box.max.z - box.min.z + 500); }
       if (near(x, z)) continue; const k = 0.7 + Math.random() * 0.8, gy = groundH(x, z); qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6);
+      if (TB) { const pn = Math.random() < TH.pine; TB.add(pn ? "sapin_a" : Math.random() < 0.5 ? "feuillu_a" : "feuillu_b", x, gy, z, pn ? k * 0.9 : k, Math.random() * 6.3, arcTint(cc)); c++; continue; }
       m.compose(new THREE.Vector3(x, gy + 1.6, z), qq, new THREE.Vector3(k, k, k)); trunks.add(m);
       if (Math.random() < TH.pine) { s.set(k, k * (0.9 + Math.random() * .4), k); cc.setHSL(.33 + Math.random() * .05, .45, .16 + Math.random() * .08);
         m.compose(new THREE.Vector3(x, gy + 3 + 3.5 * s.y, z), qq, s); pine1.add(m, cc); m.compose(new THREE.Vector3(x, gy + 3 + 7.6 * s.y, z), qq, s); pine2.add(m, cc); np++; }
       else { s.set(k * (0.9 + Math.random() * .4), k * (0.8 + Math.random() * .4), k * (0.9 + Math.random() * .4)); m.compose(new THREE.Vector3(x, gy + 3.4 + 3 * s.y, z), qq, s); cc.setHSL(.22 + Math.random() * .1, .45 + Math.random() * .15, .2 + Math.random() * .1); leafy.add(m, cc); nl++; }
       c++; }
-    [trunks, pine1, pine2, leafy].forEach((b) => b.done());
+    [trunks, pine1, pine2, leafy].forEach((b) => b.done()); if (TB) TB.done();
     // Montagnes : vrai relief bruité autour du circuit (fini les pyramides), même relief à chaque partie sur un circuit donné
     { const bx = new THREE.Box3().setFromPoints(P), R0 = Math.hypot(bx.max.x - bx.min.x, bx.max.z - bx.min.z) / 2 + 750;
       scene.add(arcMountains(THREE, { cx: (bx.min.x + bx.max.x) / 2, cz: (bx.min.z + bx.max.z) / 2, R0, base: H0, hole: [bx.min.x - 600, bx.max.x + 600, bx.min.z - 600, bx.max.z + 600], low: -20, seed: Math.round(LEN * 7) % 100000 + 1, seg: touch ? 140 : 220 })); }
@@ -670,19 +730,21 @@ async function arcOpen(cfg) {
       const close = (x, z) => { const gx = Math.floor(x / cellF), gz = Math.floor(z / cellF); for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) if (GF.has(`${gx + a},${gz + b}`)) return true; return false; };
       const polys = o.forest.map(poly).filter((p) => p.length >= 3).map((pts) => { const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]); return { pts, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; })
         .filter((f) => close((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2) || close(f.x0, f.z0) || close(f.x1, f.z1));
-      const area = polys.map((f) => (f.x1 - f.x0) * (f.z1 - f.z0)), tot = area.reduce((a, b) => a + b, 0) || 1, nF = touch ? 1400 : 3200;
+      const area = polys.map((f) => (f.x1 - f.x0) * (f.z1 - f.z0)), tot = area.reduce((a, b) => a + b, 0) || 1, nF = TREES ? (touch ? 2200 : 5500) : touch ? 1400 : 3200;   // forêt plus dense avec les arbres 3D (les lointains ne coûtent presque rien)
       const leafG = new THREE.IcosahedronGeometry(3.4, 1), pineG = new THREE.ConeGeometry(3, 9, 7), trunkG = new THREE.CylinderGeometry(0.3, 0.45, 4, 6);
       const leaf = arcInstBatch(THREE, scene, leafG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), { shadow: true }), pine = arcInstBatch(THREE, scene, pineG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), { shadow: true });
       const trunk = arcInstBatch(THREE, scene, trunkG, new THREE.MeshStandardMaterial({ color: lc("#5b4330"), roughness: 1 })), m4 = new THREE.Matrix4(), cl = new THREE.Color(); let nl = 0, np = 0, nt = 0;
+      const FB = TREES ? arcTreeBatch(THREE, scene, TREES) : null; if (FB) treeLods.push(FB);
       for (let tries = 0; nt < nF && tries < nF * 12 && polys.length; tries++) {
         let r = rnd() * tot, k = 0; while (k < polys.length - 1 && r > area[k]) { r -= area[k]; k++; }
         const f = polys[k], x = f.x0 + rnd() * (f.x1 - f.x0), z = f.z0 + rnd() * (f.z1 - f.z0);
         if (!inside(f.pts, x, z) || OSM.near(x, z) < W / 2 + 12 || !close(x, z)) continue;
         const gy = groundH(x, z), s = 0.75 + rnd() * 0.7;
+        if (FB) { const pn = rnd() >= (CID === "spa" ? 0.3 : 0.82); FB.add(pn ? "sapin_a" : rnd() < 0.5 ? "feuillu_a" : "feuillu_b", x, gy, z, pn ? s * 0.95 : s * 1.05, rnd() * 6.3, arcTint(cl, rnd)); nt++; continue; }
         m4.makeScale(s, s, s).setPosition(x, gy + 2 * s, z); trunk.add(m4); nt++;
         if (rnd() < (CID === "spa" ? 0.3 : 0.82)) { m4.makeScale(s * (0.9 + rnd() * 0.3), s * (0.85 + rnd() * 0.3), s * (0.9 + rnd() * 0.3)).setPosition(x, gy + 6.2 * s, z); cl.setHSL(0.22 + rnd() * 0.08, 0.42 + rnd() * 0.15, 0.2 + rnd() * 0.09); leaf.add(m4, cl); nl++; }
         else { m4.makeScale(s, s, s).setPosition(x, gy + 7.5 * s, z); cl.setHSL(0.33 + rnd() * 0.04, 0.45, 0.15 + rnd() * 0.06); pine.add(m4, cl); np++; } }
-      leaf.done(); pine.done(); trunk.done();
+      leaf.done(); pine.done(); trunk.done(); if (FB) FB.done();
       console.info(`${cfg.circuit} : ${nt} arbres dans les vraies zones boisées OpenStreetMap`);
     }
     // Tunnel : sur la portion du tracé marquée « tunnel » dans OSM, plafond à 6 m, murs pleins et rampe lumineuse
@@ -1127,6 +1189,8 @@ async function arcOpen(cfg) {
   let state = "menu", view = 0, idx = START, progress = 0, halfway = false, t0 = 0, pausedAt = 0, steerS = 0, timers = [];
   const car = { x: 0, z: 0, h: 0, v: 0, y: 0, i: START, gr: 0, dir: 1 };
   const reset = () => { const p = P[START]; car.x = p.x + L[START].x * -2; car.z = p.z + L[START].z * -2; car.h = Math.atan2(T[START].x, T[START].z); car.v = 0; car.y = H[START]; car.i = START; car.gr = 0; car.dir = 1; idx = START; progress = 0; halfway = false; steerS = 0; };
+  // Mode test (adresse avec ?arcdebug) : placer la voiture à un point du tracé pour les captures et les tests automatiques
+  if (/[?&]arcdebug/.test(location.search)) window.ARC_DBG = { N, place: (i, off = 0) => { i = ((i % N) + N) % N; car.x = P[i].x + L[i].x * off; car.z = P[i].z + L[i].z * off; car.h = Math.atan2(T[i].x, T[i].z); idx = car.i = i; snapCam = true; prev.x = car.x; prev.z = car.z; prev.h = car.h; }, state: () => state, info: () => renderer.info.render };
   const nearest = (x, z) => { let bi = idx, bd = Infinity; for (let k = -25; k <= 60; k++) { const i = (idx + k + N) % N, dx = P[i].x - x, dz = P[i].z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; bi = i; } } return [bi, (x - P[bi].x) * L[bi].x + (z - P[bi].z) * L[bi].z]; };
   const lights = root.querySelector(".a-lights"), dEl = root.querySelector(".a-delta");
   function start() {
@@ -1222,7 +1286,7 @@ async function arcOpen(cfg) {
   const VMAX = 93, A_LAT = 32, GRAV = 9.81, camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
   let last = performance.now(), raf = 0, ghostS = 0, camYaw = 0, camY = 0; const tmp2 = new THREE.Vector3();
   player.rotation.order = ghost.rotation.order = "YXZ";
-  let revT = 0, crash = 0, crashI = 0, crashFx = false, snapCam = false, pauseDrawn = false, lowTick = false;
+  let revT = 0, crash = 0, crashI = 0, crashFx = false, snapCam = false, pauseDrawn = false, lowTick = false, lodTick = 0;
   function step(h, inp) {
     // Après un accident : voiture immobile 1,8 s, puis replacée au milieu de la piste dans le sens de la course (le chrono continue)
     if (crash > 0) {
@@ -1386,6 +1450,7 @@ async function arcOpen(cfg) {
     }
     gb.shift = 0;
     if (grassF) { grassF.t.value = now / 1000; grassF.update(car.i); }
+    if (treeLods.length && (lodTick = (lodTick + 1) % 15) === 0) treeLods.forEach((b) => b.update(camera.position));
     if (WET && player.userData.lamp) player.userData.lamp.material.color.setHex(Math.floor(now / 240) % 2 ? 0xff2a2a : 0x4a0b0b);
     if (rain) { const pa = rain.geometry.attributes.position.array, d = rain.userData.drop, n = d.length / 3, fall = 26 * dt;
       for (let k = 0; k < n; k++) { d[k * 3 + 1] -= fall; if (d[k * 3 + 1] < -3) d[k * 3 + 1] += 26; const x = camPos.x + d[k * 3], y = camPos.y + d[k * 3 + 1] - 4, z = camPos.z + d[k * 3 + 2]; pa[k * 6] = x; pa[k * 6 + 1] = y; pa[k * 6 + 2] = z; pa[k * 6 + 3] = x - fwd.x * car.v * .012; pa[k * 6 + 4] = y + .9; pa[k * 6 + 5] = z - fwd.z * car.v * .012; }
