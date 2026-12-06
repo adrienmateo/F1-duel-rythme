@@ -1442,6 +1442,16 @@ html.arc-lock, html.arc-lock body { overflow: hidden !important; overscroll-beha
 @media (max-height: 460px) { #arc .a-top li { padding: 4px 8px; font-size: 13px; } }
 /* Les touches ne s'affichent que dans « Commandes », plus pendant le jeu ni sur l'écran de départ */
 #arc .a-keys, #arc.touch .a-keys, #arc [data-k="help"] { display: none !important; }
+/* Écran de chargement du jeu : la page ne paraît plus figée pendant la construction du circuit */
+#arc-load { --arc-pix: "Press Start 2P", ui-monospace, Menlo, monospace; position: fixed; inset: 0; z-index: 122; display: grid; place-items: center; padding: 16px; background: radial-gradient(circle at 50% 30%, #1a1e27, #07080b 75%); color: #f4f5f7; font-family: "IBM Plex Sans", system-ui, sans-serif; animation: arcFade .2s ease-out both; transition: opacity .3s ease-out; }
+#arc-load.out { opacity: 0; pointer-events: none; }
+#arc-load .al-card { width: min(420px, 100%); display: grid; gap: 14px; justify-items: center; text-align: center; }
+#arc-load .al-sub { margin: 0; font: 10px var(--arc-pix); color: #a7adb8; letter-spacing: .08em; }
+#arc-load .al-name { margin: 0; font: clamp(16px, 4vw, 24px)/1.3 var(--arc-pix); color: #f2c200; text-shadow: 3px 3px 0 #e10600; }
+#arc-load .al-bar { width: 100%; height: 8px; border-radius: 4px; background: #232733; overflow: hidden; }
+#arc-load .al-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #e10600, #f2c200); transition: width .25s ease-out; }
+#arc-load .al-step { margin: 0; font-size: 13px; color: #a7adb8; min-height: 1.4em; }
+@media (prefers-reduced-motion: reduce) { #arc-load, #arc-load .al-bar i { animation: none; transition: none; } }
 
 /* Habillage « télé calme » : angles nets, barrettes en biais, titres Archivo en capitales, filets à l'accent.
    Organisé par zone ; chargé après tous les autres styles. Couleurs = variables de head.html (palette Indigo, clair).
@@ -5647,6 +5657,51 @@ function arcCar(THREE, main, accent, ghost, number) {
   return car;
 }
 
+/* --- Écran de chargement : barre d'avancement pendant le téléchargement et la construction du circuit.
+   La construction est découpée en étapes qui rendent la main au navigateur : la page ne reste plus figée plusieurs secondes. --- */
+function arcLoader(name) {
+  let el = document.getElementById("arc-load");
+  if (!el) { el = document.createElement("div"); el.id = "arc-load"; el.setAttribute("role", "status"); el.setAttribute("aria-live", "polite");
+    el.innerHTML = `<div class="al-card"><p class="al-sub">DUEL DE RYTHME · ARCADE</p><h2 class="al-name"></h2><div class="al-bar"><i></i></div><p class="al-step">Chargement…</p></div>`; document.body.appendChild(el); }
+  if (name) el.querySelector(".al-name").textContent = String(name).toUpperCase();
+  const bar = el.querySelector(".al-bar i"), txt = el.querySelector(".al-step");
+  return {
+    // Avance la barre puis laisse le navigateur afficher l'image avant l'étape suivante
+    step: (pct, label) => { bar.style.width = `${Math.round(pct)}%`; if (label) txt.textContent = label; return new Promise((ok) => requestAnimationFrame(() => setTimeout(ok, 0))); },
+    done: () => { el.classList.add("out"); setTimeout(() => el.remove(), 320); },
+  };
+}
+
+/* --- Arbres et autres objets répétés : un paquet d'instances par carré de 300 m. Chaque paquet a sa propre sphère englobante,
+   donc ceux qui sont hors du champ de la caméra (ou de la zone d'ombre) ne sont plus dessinés. Avant : un seul paquet par type
+   d'arbre, toujours dessiné en entier, ombres comprises. --- */
+function arcInstBatch(THREE, scene, geo, mat, { cell = 300, shadow = false } = {}) {
+  const cells = new Map();
+  return {
+    add(m4, col) { const x = m4.elements[12], z = m4.elements[14], k = `${Math.floor(x / cell)},${Math.floor(z / cell)}`; let c = cells.get(k); if (!c) cells.set(k, (c = { m: [], c: [] })); c.m.push(m4.clone()); c.c.push(col ? col.clone() : null); },
+    done() { for (const c of cells.values()) { const im = new THREE.InstancedMesh(geo, mat, c.m.length); c.m.forEach((mm, i) => { im.setMatrixAt(i, mm); if (c.c[i]) im.setColorAt(i, c.c[i]); });
+        im.castShadow = shadow; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); } return cells.size; },
+  };
+}
+
+/* --- Voiture : les pièces fixes qui partagent une matière sont fusionnées en un seul objet (de ~110 objets à ~20 par voiture).
+   Les roues, les ailerons mobiles et le feu arrière restent à part (ils bougent ou changent de couleur). --- */
+function arcMergeCar(THREE, car) {
+  const groups = new Map(), drop = [];
+  car.children.forEach((o) => { if (!o.isMesh || o === car.userData.lamp || Array.isArray(o.material)) return; const k = o.material.uuid + (o.castShadow ? "s" : "");
+    if (!groups.has(k)) groups.set(k, []); groups.get(k).push(o); });
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const parts = list.map((o) => { o.updateMatrix(); let g = o.geometry.clone().applyMatrix4(o.matrix); if (g.index) g = g.toNonIndexed(); return g; });
+    const n = parts.reduce((s, g) => s + g.attributes.position.count, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    let o = 0; parts.forEach((g) => { const c = g.attributes.position.count; pos.set(g.attributes.position.array, o * 3); if (g.attributes.normal) nor.set(g.attributes.normal.array, o * 3); if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2); o += c; g.dispose(); });
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    const m = new THREE.Mesh(geo, list[0].material); m.castShadow = list[0].castShadow; car.add(m); list.forEach((x) => { drop.push(x); x.geometry.dispose(); });
+  }
+  drop.forEach((x) => car.remove(x));
+  return car;
+}
+
 function arcTrimLoop(t) {
   const tr = t.slice(), d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   // Fin du tracé qui repasse sur ses premiers points : on la coupe juste avant le point le plus proche du départ
@@ -5743,12 +5798,14 @@ function arcFx(THREE, scene, touch) {
 
 /* --- Le jeu --- */
 async function arcOpen(cfg) {
-  if (ARC.open) return;
+  if (ARC.open || ARC.loading) return;
+  ARC.loading = true; const ld = arcLoader(cfg.circuit); ld.step(12, "Chargement du moteur 3D…");
   let THREE;
-  try { THREE = await arcThree(); } catch { (window.toast || console.warn)("Le jeu n'a pas pu se charger. Vérifie ta connexion."); return; }
+  try { THREE = await arcThree(); } catch { ARC.loading = false; ld.done(); (window.toast || console.warn)("Le jeu n'a pas pu se charger. Vérifie ta connexion."); return; }
   // Graphismes : Ultra par défaut sur ordinateur, Standard sur téléphone (réglable dans « Commandes », au prochain lancement)
   const GFX = arcLoadSet().gfx || (matchMedia("(pointer: coarse)").matches ? "standard" : "ultra"), EXL = await arcExtras(GFX === "ultra");
-  ARC.open = true; window.ARC_ON = true;
+  ARC.open = true; ARC.loading = false; window.ARC_ON = true;
+  await ld.step(25, "Construction de la piste…");
   if (!document.querySelector("link[data-arc-font]")) { const f = document.createElement("link"); f.rel = "stylesheet"; f.href = "https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"; f.dataset.arcFont = "1"; document.head.appendChild(f); }
   const touch = matchMedia("(pointer: coarse)").matches;
   const root = document.createElement("div"); root.id = "arc"; if (touch) root.classList.add("touch");
@@ -5898,6 +5955,7 @@ async function arcOpen(cfg) {
       return (x - bq[0]) * nx + (z - bq[1]) * nz > 0; };
   }
 
+  await ld.step(35, "Relief et décor…");
   /* Rendu */
   const canvas = root.querySelector(".arc-gl");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -6009,26 +6067,27 @@ async function arcOpen(cfg) {
       const rf = new THREE.Mesh(new THREE.BoxGeometry(58, 0.4, 16), roof); rf.position.set(0, 10.5, -6.5); rf.rotation.x = 0.08; gs.add(rf);
       gs.position.copy(base).y = H[i] - 0.3; gs.lookAt(P[i].x, H[i] - 0.3, P[i].z); gs.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(gs);
     } }
+  await ld.step(45, "Arbres et montagnes…");
   let cloudsGrp = null;
   { const cell = TH.cell, grid = new Set(); P.forEach((p) => grid.add(`${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`));
     const near = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (grid.has(`${Math.floor(x / cell) + a},${Math.floor(z / cell) + b}`)) return true; return false; };
     const box = new THREE.Box3().setFromPoints(P), n = Math.max(1, Math.round(TH.trees * (touch ? 0.6 : 1)));
     // Arbres : sapins (deux étages) et feuillus (boule irrégulière), teintes variées
-    const pine1 = new THREE.InstancedMesh(new THREE.ConeGeometry(3.6, 7, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), n), pine2 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.5, 6, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
-    const leafy = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.3, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), n);
-    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 0.5, 3.4, 6), new THREE.MeshLambertMaterial({ color: 0x5b4330 }), n);
+    const pine1 = arcInstBatch(THREE, scene, new THREE.ConeGeometry(3.6, 7, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), { shadow: true }), pine2 = arcInstBatch(THREE, scene, new THREE.ConeGeometry(2.5, 6, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), { shadow: true });
+    const leafy = arcInstBatch(THREE, scene, new THREE.IcosahedronGeometry(3.3, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), { shadow: true });
+    const trunks = arcInstBatch(THREE, scene, new THREE.CylinderGeometry(0.35, 0.5, 3.4, 6), new THREE.MeshLambertMaterial({ color: 0x5b4330 }));
     const m = new THREE.Matrix4(), qq = new THREE.Quaternion(), s = new THREE.Vector3(), cc = new THREE.Color(); let c = 0, np = 0, nl = 0, tries = 0;
     while (c < n && TH.trees && tries < 30000) { tries++;
       // Trois arbres sur quatre en bande le long de la piste (entre 20 et 110 m du bord) : une vraie forêt qui borde le circuit, pas des arbres éparpillés
       let x, z; if (Math.random() < 0.75) { const i = Math.floor(Math.random() * N), off = (Math.random() < 0.5 ? -1 : 1) * (W / 2 + 20 + Math.random() * 90); x = P[i].x + L[i].x * off; z = P[i].z + L[i].z * off; }
       else { x = box.min.x - 250 + Math.random() * (box.max.x - box.min.x + 500); z = box.min.z - 250 + Math.random() * (box.max.z - box.min.z + 500); }
       if (near(x, z)) continue; const k = 0.7 + Math.random() * 0.8, gy = groundH(x, z); qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6);
-      m.compose(new THREE.Vector3(x, gy + 1.6, z), qq, new THREE.Vector3(k, k, k)); trunks.setMatrixAt(c, m);
-      if (Math.random() < TH.pine) { s.set(k, k * (0.9 + Math.random() * .4), k); m.compose(new THREE.Vector3(x, gy + 3 + 3.5 * s.y, z), qq, s); pine1.setMatrixAt(np, m); m.compose(new THREE.Vector3(x, gy + 3 + 7.6 * s.y, z), qq, s); pine2.setMatrixAt(np, m);
-        cc.setHSL(.33 + Math.random() * .05, .45, .16 + Math.random() * .08); pine1.setColorAt(np, cc); pine2.setColorAt(np, cc); np++; }
-      else { s.set(k * (0.9 + Math.random() * .4), k * (0.8 + Math.random() * .4), k * (0.9 + Math.random() * .4)); m.compose(new THREE.Vector3(x, gy + 3.4 + 3 * s.y, z), qq, s); leafy.setMatrixAt(nl, m); cc.setHSL(.22 + Math.random() * .1, .45 + Math.random() * .15, .2 + Math.random() * .1); leafy.setColorAt(nl, cc); nl++; }
+      m.compose(new THREE.Vector3(x, gy + 1.6, z), qq, new THREE.Vector3(k, k, k)); trunks.add(m);
+      if (Math.random() < TH.pine) { s.set(k, k * (0.9 + Math.random() * .4), k); cc.setHSL(.33 + Math.random() * .05, .45, .16 + Math.random() * .08);
+        m.compose(new THREE.Vector3(x, gy + 3 + 3.5 * s.y, z), qq, s); pine1.add(m, cc); m.compose(new THREE.Vector3(x, gy + 3 + 7.6 * s.y, z), qq, s); pine2.add(m, cc); np++; }
+      else { s.set(k * (0.9 + Math.random() * .4), k * (0.8 + Math.random() * .4), k * (0.9 + Math.random() * .4)); m.compose(new THREE.Vector3(x, gy + 3.4 + 3 * s.y, z), qq, s); cc.setHSL(.22 + Math.random() * .1, .45 + Math.random() * .15, .2 + Math.random() * .1); leafy.add(m, cc); nl++; }
       c++; }
-    trunks.count = c; pine1.count = pine2.count = np; leafy.count = nl; [pine1, pine2, leafy].forEach((t) => (t.castShadow = true)); scene.add(trunks, pine1, pine2, leafy);
+    [trunks, pine1, pine2, leafy].forEach((b) => b.done());
     // Montagnes : vrai relief bruité autour du circuit (fini les pyramides), même relief à chaque partie sur un circuit donné
     { const bx = new THREE.Box3().setFromPoints(P), R0 = Math.hypot(bx.max.x - bx.min.x, bx.max.z - bx.min.z) / 2 + 750;
       scene.add(arcMountains(THREE, { cx: (bx.min.x + bx.max.x) / 2, cz: (bx.min.z + bx.max.z) / 2, R0, base: H0, hole: [bx.min.x - 600, bx.max.x + 600, bx.min.z - 600, bx.max.z + 600], low: -20, seed: Math.round(LEN * 7) % 100000 + 1, seg: touch ? 140 : 220 })); }
@@ -6081,6 +6140,7 @@ async function arcOpen(cfg) {
     const c = Math.cos(best.th) * best.k, s = Math.sin(best.th) * best.k;
     return { err: best.e, near, pc, tf: (e, n) => { const ex = e * u - rc[0], ny = (n * u - rc[1]) * best.f; return [c * ex - s * ny + best.tx, s * ex + c * ny + best.tz]; } };
   }
+  await ld.step(58, "Bâtiments et forêts réels…");
   if (OSM) {
     const o = cfg.osm || ODEC_DATA, lc = (h) => new THREE.Color(h).convertSRGBToLinear(), poly = (a) => { const pts = []; for (let k = 0; k + 1 < a.length; k += 2) pts.push(OSM.tf(a[k], a[k + 1])); if (pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.5) pts.pop(); return pts; };
     // Bâtiments : murs extrudés à leur vraie hauteur, façades à fenêtres (un étage = 3,2 m), teintes de Monaco, toits plats
@@ -6112,8 +6172,9 @@ async function arcOpen(cfg) {
     if (nb) { if (wp.length) mk(wp, wc, wu, new THREE.MeshStandardMaterial({ map: win, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })); mk(rp, rcol, null, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
       if (sp.length) mk(sp, sc, su, new THREE.MeshStandardMaterial({ map: seats, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })); }
     // Eau (port Hercule, bassins) et parcs, posés à plat juste au-dessus du sol
-    const flat = (pts, y, mat) => { const tri = THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []), pos = []; tri.forEach((t) => t.forEach((ix) => pos.push(pts[ix][0], y, pts[ix][1])));
-      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); };
+    // Toutes les zones d'une même matière sont réunies en un seul objet (avant : un objet par parc ou bassin, plus de 300 à Monza)
+    const flatAcc = new Map(), flat = (pts, y, mat) => { if (!flatAcc.has(mat)) flatAcc.set(mat, []); const pos = flatAcc.get(mat); THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []).forEach((t) => t.forEach((ix) => pos.push(pts[ix][0], y, pts[ix][1]))); };
+    const flatDone = () => flatAcc.forEach((pos, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); });
     const waterM = new THREE.MeshStandardMaterial({ color: lc("#1f5f7c"), roughness: 0.12, metalness: 0.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
     // Une zone qui contient un morceau de piste (le parc de Monza englobe tout le circuit) n'est pas posée : elle recouvrirait l'asphalte
     const hasTrack = (pts) => { for (let i = 0; i < N; i += 15) { const x = P[i].x, z = P[i].z; let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } if (ins) return true; } return false; };
@@ -6122,15 +6183,15 @@ async function arcOpen(cfg) {
     if (SEA && SEA_C) { const g = new THREE.PlaneGeometry(9000, 9000); g.rotateX(-Math.PI / 2); const sea = new THREE.Mesh(g, waterM); sea.position.set(SEA_C[0], SEA_Y, SEA_C[1]); sea.receiveShadow = true; scene.add(sea); console.info("Monaco : mer posée le long de la vraie côte"); }
     const parkM = new THREE.MeshStandardMaterial({ color: lc("#5e8f45"), roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }), parkPolys = [];
     (o.park || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3 && !hasTrack(pts)) { let y = 0; pts.forEach((p) => (y += groundH(p[0], p[1]) / pts.length)); flat(pts, y + 0.08, parkM); parkPolys.push(pts); } });
+    flatDone();
     // Arbres dans les parcs (pins parasols et feuillus en boule)
     { const inside = (pts, x, z) => { let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } return ins; };
-      const nT = touch ? 260 : 520, tr2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.8, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), nT);
-      const tk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.35, 3, 6), new THREE.MeshStandardMaterial({ color: lc("#6a5040"), roughness: 1 }), nT), m4 = new THREE.Matrix4(), cl = new THREE.Color(); let n = 0;
+      const nT = touch ? 260 : 520, tr2 = arcInstBatch(THREE, scene, new THREE.IcosahedronGeometry(2.8, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), { shadow: true });
+      const tk = arcInstBatch(THREE, scene, new THREE.CylinderGeometry(0.25, 0.35, 3, 6), new THREE.MeshStandardMaterial({ color: lc("#6a5040"), roughness: 1 })), m4 = new THREE.Matrix4(), cl = new THREE.Color(); let n = 0;
       for (let tries = 0; n < nT && tries < nT * 30 && parkPolys.length; tries++) { const pp = parkPolys[Math.floor(rnd() * parkPolys.length)], xs = pp.map((p) => p[0]), zs = pp.map((p) => p[1]);
         const x = Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), z = Math.min(...zs) + rnd() * (Math.max(...zs) - Math.min(...zs)); if (!inside(pp, x, z) || OSM.near(x, z) < W / 2 + 4) continue;
-        const gy = groundH(x, z), k = 0.7 + rnd() * 0.6; m4.makeScale(k, k * 0.8, k).setPosition(x, gy + 4 * k, z); tr2.setMatrixAt(n, m4); m4.makeScale(k, k, k).setPosition(x, gy + 1.5 * k, z); tk.setMatrixAt(n, m4);
-        cl.setHSL(0.24 + rnd() * 0.08, 0.45, 0.22 + rnd() * 0.1); tr2.setColorAt(n, cl); n++; }
-      tr2.count = tk.count = n; tr2.castShadow = true; scene.add(tr2, tk); }
+        const gy = groundH(x, z), k = 0.7 + rnd() * 0.6; cl.setHSL(0.24 + rnd() * 0.08, 0.45, 0.22 + rnd() * 0.1); m4.makeScale(k, k * 0.8, k).setPosition(x, gy + 4 * k, z); tr2.add(m4, cl); m4.makeScale(k, k, k).setPosition(x, gy + 1.5 * k, z); tk.add(m4); n++; }
+      tr2.done(); tk.done(); }
     // Vraie forêt (zones boisées OSM, parc de Monza) : arbres plantés dans ces zones, à moins de 250 m de la piste (là où on les voit),
     // jamais à moins de 12 m du bord ; surtout des feuillus à Monza, surtout des résineux à Spa (Ardennes)
     if ((o.forest || []).length) {
@@ -6141,17 +6202,17 @@ async function arcOpen(cfg) {
         .filter((f) => close((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2) || close(f.x0, f.z0) || close(f.x1, f.z1));
       const area = polys.map((f) => (f.x1 - f.x0) * (f.z1 - f.z0)), tot = area.reduce((a, b) => a + b, 0) || 1, nF = touch ? 1400 : 3200;
       const leafG = new THREE.IcosahedronGeometry(3.4, 1), pineG = new THREE.ConeGeometry(3, 9, 7), trunkG = new THREE.CylinderGeometry(0.3, 0.45, 4, 6);
-      const leaf = new THREE.InstancedMesh(leafG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), nF), pine = new THREE.InstancedMesh(pineG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), nF);
-      const trunk = new THREE.InstancedMesh(trunkG, new THREE.MeshStandardMaterial({ color: lc("#5b4330"), roughness: 1 }), nF), m4 = new THREE.Matrix4(), cl = new THREE.Color(); let nl = 0, np = 0, nt = 0;
+      const leaf = arcInstBatch(THREE, scene, leafG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true }), { shadow: true }), pine = arcInstBatch(THREE, scene, pineG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), { shadow: true });
+      const trunk = arcInstBatch(THREE, scene, trunkG, new THREE.MeshStandardMaterial({ color: lc("#5b4330"), roughness: 1 })), m4 = new THREE.Matrix4(), cl = new THREE.Color(); let nl = 0, np = 0, nt = 0;
       for (let tries = 0; nt < nF && tries < nF * 12 && polys.length; tries++) {
         let r = rnd() * tot, k = 0; while (k < polys.length - 1 && r > area[k]) { r -= area[k]; k++; }
         const f = polys[k], x = f.x0 + rnd() * (f.x1 - f.x0), z = f.z0 + rnd() * (f.z1 - f.z0);
         if (!inside(f.pts, x, z) || OSM.near(x, z) < W / 2 + 12 || !close(x, z)) continue;
         const gy = groundH(x, z), s = 0.75 + rnd() * 0.7;
-        m4.makeScale(s, s, s).setPosition(x, gy + 2 * s, z); trunk.setMatrixAt(nt++, m4);
-        if (rnd() < (CID === "spa" ? 0.3 : 0.82)) { m4.makeScale(s * (0.9 + rnd() * 0.3), s * (0.85 + rnd() * 0.3), s * (0.9 + rnd() * 0.3)).setPosition(x, gy + 6.2 * s, z); leaf.setMatrixAt(nl, m4); cl.setHSL(0.22 + rnd() * 0.08, 0.42 + rnd() * 0.15, 0.2 + rnd() * 0.09); leaf.setColorAt(nl++, cl); }
-        else { m4.makeScale(s, s, s).setPosition(x, gy + 7.5 * s, z); pine.setMatrixAt(np, m4); cl.setHSL(0.33 + rnd() * 0.04, 0.45, 0.15 + rnd() * 0.06); pine.setColorAt(np++, cl); } }
-      leaf.count = nl; pine.count = np; trunk.count = nt; leaf.castShadow = pine.castShadow = true; scene.add(leaf, pine, trunk);
+        m4.makeScale(s, s, s).setPosition(x, gy + 2 * s, z); trunk.add(m4); nt++;
+        if (rnd() < (CID === "spa" ? 0.3 : 0.82)) { m4.makeScale(s * (0.9 + rnd() * 0.3), s * (0.85 + rnd() * 0.3), s * (0.9 + rnd() * 0.3)).setPosition(x, gy + 6.2 * s, z); cl.setHSL(0.22 + rnd() * 0.08, 0.42 + rnd() * 0.15, 0.2 + rnd() * 0.09); leaf.add(m4, cl); nl++; }
+        else { m4.makeScale(s, s, s).setPosition(x, gy + 7.5 * s, z); cl.setHSL(0.33 + rnd() * 0.04, 0.45, 0.15 + rnd() * 0.06); pine.add(m4, cl); np++; } }
+      leaf.done(); pine.done(); trunk.done();
       console.info(`${cfg.circuit} : ${nt} arbres dans les vraies zones boisées OpenStreetMap`);
     }
     // Tunnel : sur la portion du tracé marquée « tunnel » dans OSM, plafond à 6 m, murs pleins et rampe lumineuse
@@ -6206,8 +6267,9 @@ async function arcOpen(cfg) {
     const tyres = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.36, 0.9, 10), new THREE.MeshLambertMaterial({ color: 0x1b1c20 }), Math.max(1, pos.length)), mm = new THREE.Matrix4();
     pos.forEach((p, k) => { mm.makeTranslation(p[0], p[1], p[2]); tyres.setMatrixAt(k, mm); }); tyres.count = pos.length; tyres.castShadow = true; scene.add(tyres); }
 
-  const player = arcCar(THREE, 0xd8231f, 0xf4f4f4, false, 1); scene.add(player);
-  const ghost = arcCar(THREE, cfg.ghostColor, cfg.ghostColor, true); scene.add(ghost);
+  await ld.step(72, "Voitures et trajectoire…");
+  const player = arcMergeCar(THREE, arcCar(THREE, 0xd8231f, 0xf4f4f4, false, 1)); scene.add(player);
+  const ghost = arcMergeCar(THREE, arcCar(THREE, cfg.ghostColor, cfg.ghostColor, true)); scene.add(ghost);
 
   /* Fantôme : profil de vitesse tiré du tracé, calé sur le vrai meilleur tour ; départ arrêté */
   const START = N - 6, FIN = N + 6;          // la grille est 18 m avant la ligne ; un tour = de la grille à la ligne, +1 tour
@@ -6322,6 +6384,7 @@ async function arcOpen(cfg) {
   // Position continue du fantôme à l'instant t (distance interpolée, pas de saut d'un point à l'autre)
   const ghostAt = (t) => { let lo = 0, hi = FIN; while (lo < hi) { const m = (lo + hi) >> 1; if (gT[m] < t) lo = m + 1; else hi = m; } const i = Math.max(0, Math.min(FIN - 1, lo - 1)), f = Math.max(0, Math.min(1, (t - gT[i]) / ((gT[i + 1] - gT[i]) || 1))); return (i + f) * LEN / N; };
 
+  await ld.step(84, "Lumière et matières…");
   /* Réalisme : matières physiques, ciel calculé, météo du vrai GP, effets (Ultra sur ordinateur) */
   const WET = !!cfg.wet, ULTRA = GFX === "ultra" && EXL >= 2, lin = (c) => new THREE.Color(c).convertSRGBToLinear();
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = WET ? .56 : .5;
@@ -6393,7 +6456,7 @@ async function arcOpen(cfg) {
     const bg = new THREE.PlaneGeometry(.05, .38, 1, 3); bg.translate(0, .19, 0); { const p = bg.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - p.getY(i) / .42)); }
     const gm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .9, side: THREE.DoubleSide }), gTime = { value: 0 };
     gm.onBeforeCompile = (s) => { s.uniforms.uTime = gTime; s.vertexShader = "uniform float uTime;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n float hh = position.y; vec4 ip = instanceMatrix[3]; transformed.x += sin(uTime * .8 + ip.x * .35 + ip.z * .25) * .16 * hh * hh; transformed.z += cos(uTime * .6 + ip.z * .3) * .07 * hh * hh;"); };
-    const im = new THREE.InstancedMesh(bg, gm, PER * SHOW); im.frustumCulled = false; im.receiveShadow = true; scene.add(im);
+    const im = new THREE.InstancedMesh(bg, gm, PER * SHOW); im.name = "arc-grass"; im.frustumCulled = false; im.receiveShadow = true; scene.add(im);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), cl = new THREE.Color(), v = new THREE.Vector3(), sc = new THREE.Vector3(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
     const fill = (slot, ch) => { let s = ch * 9973 + 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
       for (let j = 0; j < PER; j++) { const k = slot * PER + j, i = (ch * CH + Math.floor(r() * CH)) % N, side = j % 2 ? 1 : -1, off = side * (W / 2 + 3.6 + r() * 5.2);
@@ -6669,7 +6732,14 @@ async function arcOpen(cfg) {
     removeEventListener("blur", release); document.removeEventListener("visibilitychange", onHide); removeEventListener("pagehide", onHide);
     ["gesturestart", "gesturechange", "gestureend"].forEach((ev) => document.removeEventListener(ev, noGesture)); document.documentElement.classList.remove("arc-lock");
 
-    renderer.dispose(); scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((m) => { m.map?.dispose(); m.dispose(); }); });
+    // Libération complète de la mémoire graphique : toutes les textures des matières (relief, rugosité, reflets…), le ciel de reflet,
+    // les images intermédiaires des effets, puis le contexte WebGL lui-même (avant, une partie restait à chaque « Changer de circuit »)
+    const texKeys = ["map", "normalMap", "bumpMap", "roughnessMap", "metalnessMap", "alphaMap", "aoMap", "emissiveMap", "envMap", "lightMap", "clearcoatMap", "clearcoatNormalMap"];
+    scene.traverse((o) => { o.geometry?.dispose(); [].concat(o.material || []).forEach((m) => { texKeys.forEach((k) => m[k]?.dispose?.()); Object.values(m.uniforms || {}).forEach((u) => u?.value?.isTexture && u.value.dispose()); m.dispose(); }); o.dispose?.(); });
+    scene.environment?.dispose?.(); scene.background?.dispose?.();
+    try { composer?.passes.forEach((ps) => ps.dispose?.()); composer?.dispose?.(); } catch {}
+    try { sun.shadow.map?.dispose(); } catch {}
+    renderer.dispose(); try { renderer.forceContextLoss(); } catch {}
     root.remove(); ARC.open = false; window.ARC_ON = false; cfg.onClose?.();
   }
 
@@ -6677,7 +6747,7 @@ async function arcOpen(cfg) {
   const VMAX = 93, A_LAT = 32, GRAV = 9.81, camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
   let last = performance.now(), raf = 0, ghostS = 0, camYaw = 0, camY = 0; const tmp2 = new THREE.Vector3();
   player.rotation.order = ghost.rotation.order = "YXZ";
-  let revT = 0, crash = 0, crashI = 0, crashFx = false, snapCam = false;
+  let revT = 0, crash = 0, crashI = 0, crashFx = false, snapCam = false, pauseDrawn = false, lowTick = false;
   function step(h, inp) {
     // Après un accident : voiture immobile 1,8 s, puis replacée au milieu de la piste dans le sens de la course (le chrono continue)
     if (crash > 0) {
@@ -6737,11 +6807,20 @@ async function arcOpen(cfg) {
   const setT = (k, v) => { if (hudV[k] !== v) { hudV[k] = v; hud[k].textContent = v; } };
   let dCls = "", fxO = -1, crashShown = false; const speedFx = root.querySelector(".a-speedfx"), crashEl = root.querySelector(".a-crash");
   // Netteté adaptative : sous 50 images/s on baisse la résolution d'un cran, on la remonte après 4 s fluides
-  const PR_MAX = Math.min(devicePixelRatio, touch ? 1.5 : 2), PR_MIN = touch ? 0.75 : 1; let pr = PR_MAX, fpsN = 0, fpsT = 0, good = 0, warm = 90;
+  const PR_MAX = Math.min(devicePixelRatio, touch ? 1.5 : 2), PR_MIN = touch ? 0.75 : 1; let pr = PR_MAX, fpsN = 0, fpsT = 0, good = 0, warm = 90, slow = 0, eco = false;
+  function ecoMode() {
+    eco = true; sun.castShadow = false; renderer.shadowMap.enabled = false;
+    scene.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach((m) => m && (m.needsUpdate = true)); });
+    const gr = scene.getObjectByName("arc-grass"); if (gr) gr.visible = false; grassF = null;
+    console.info("Jeu : mode économie activé (appareil trop juste)");
+  }
   function adapt(el) {
     if (document.hidden || el <= 0 || warm-- > 0) return; fpsN++; fpsT += el; if (fpsT < 1) return;
     const fps = fpsN / fpsT; fpsN = 0; fpsT = 0;
-    if (fps < 50 && pr > PR_MIN) { pr = Math.max(PR_MIN, pr - 0.25); good = 0; renderer.setPixelRatio(pr); resize(); }
+    if (fps < 50 && pr > PR_MIN) { pr = Math.max(PR_MIN, pr - 0.25); good = 0; slow = 0; renderer.setPixelRatio(pr); resize(); }
+    // Appareil vraiment trop juste (déjà à la netteté la plus basse et toujours sous 40 images/s pendant 3 s) : mode économie automatique,
+    // sans ombres ni herbe en brins. Une seule fois, et définitif pour cette partie.
+    else if (fps < 40 && pr <= PR_MIN && !eco && ++slow >= 3) ecoMode();
     else if (fps > 57 && pr < PR_MAX) { if (++good >= 4) { pr = Math.min(PR_MAX, pr + 0.25); good = 0; renderer.setPixelRatio(pr); resize(); } }
     else good = 0;
   }
@@ -6758,9 +6837,13 @@ async function arcOpen(cfg) {
   }
   function tick(now) {
     raf = requestAnimationFrame(tick);
+    // En pause, l'image est figée : on ne la redessine qu'une fois (avant, la 3D tournait à plein régime derrière le menu)
+    if (state === "pause") { input(); if (!pauseDrawn) { draw(); pauseDrawn = true; } last = now; return; }
+    pauseDrawn = false;
+    // Menus (départ, arrivée) : 30 images/s suffisent pour la caméra qui tourne autour de la voiture (moitié moins de chauffe)
+    if ((state === "menu" || state === "end") && (lowTick = !lowTick)) { input(); return; }
     const el = Math.min(0.25, Math.max(0, (now - last) / 1000)), dt = el; last = now;
-    adapt(el);
-    if (state === "pause") { input(); draw(); return; }
+    if (state === "race" || state === "lights") adapt(el);
     const inp = input();
     // Gaz au doigt : montée en 0,12 s (plus doux qu'un tout-ou-rien), relâché d'un coup
     if (touch) { thrS = inp.thr < thrS ? inp.thr : thrS + (inp.thr - thrS) * Math.min(1, el / 0.12); inp.thr = thrS; }
@@ -6834,9 +6917,13 @@ async function arcOpen(cfg) {
       rain.geometry.attributes.position.needsUpdate = true; }
     draw();
   }
-  function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (composer) { const pr = renderer.getPixelRatio(); composer.setSize(innerWidth * pr, innerHeight * pr); } }
+  function resize() { pauseDrawn = false; renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (composer) { const pr = renderer.getPixelRatio(); composer.setSize(innerWidth * pr, innerHeight * pr); } }
   addEventListener("resize", resize); resize(); reset();
-  raf = requestAnimationFrame(tick);
+  // Programmes graphiques préparés avant la première image (sinon gros à-coup au départ), puis l'écran de chargement s'efface
+  await ld.step(94, "Préparation de l'image…");
+  try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch {}
+  if (!ARC.open) return;
+  raf = requestAnimationFrame(tick); requestAnimationFrame(() => requestAnimationFrame(() => ld.done()));
   root.querySelector('[data-a="go"]').focus();
 }
 
@@ -6929,9 +7016,9 @@ function arcOutline(tr) {
   const ox = (100 - w * k) / 2, oy = (70 - h * k) / 2;
   return "M" + tr.map((p, i) => `${(ox + (xs[i] - x0) * k).toFixed(1)} ${(oy + (ys[i] - y0) * k).toFixed(1)}`).join("L") + "Z";
 }
-async function arcFromGP() { if (ARC.open || document.getElementById("arc-pick")) return; arcPick(); }
+async function arcFromGP() { if (ARC.open || ARC.loading || document.getElementById("arc-pick")) return; arcPick(); }
 function arcPick() {
-  if (ARC.open || document.getElementById("arc-pick")) return;
+  if (ARC.open || ARC.loading || document.getElementById("arc-pick")) return;
   arcFont();
   const cur = typeof RACE !== "undefined" && RACE ? RACE.circuit_short_name : "", pre = (ARC_CIRCUITS.find((c) => c.gp.includes(cur)) || {}).id;
   const el = document.createElement("div"); el.id = "arc-pick"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Choisis ton circuit");
@@ -6960,11 +7047,15 @@ function arcPick() {
   setTimeout(() => (el.querySelector(".ap-c.pre") || el.querySelector(".ap-c"))?.focus(), 50);
 }
 async function arcStart(d) {
+  if (ARC.open || ARC.loading) return;
   const meta = ARC_CIRCUITS.find((c) => c.id === d.id) || { name: d.name };
+  // Chargement : écran affiché tout de suite, et plus de seconde ouverture possible tant que le jeu se prépare
+  ARC.loading = true; const ld = arcLoader(meta.name); ld.step(5, "Téléchargement du circuit…");
   // Décor réel tiré d'OpenStreetMap (bâtiments, port, parcs, tunnel) quand il existe pour ce circuit ; sinon décor généré
   // Monaco : décor (bâtiments, port, tunnel) ; Monza : axe réel du circuit pour recoller la piste. Télémétrie réelle pour les couleurs de la trajectoire.
   const osmData = ["monaco", "monza", "spa"].includes(d.id) ? await fetch(`assets/circuits/${d.id}-osm.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null;
   const osm = d.id === "monaco" ? osmData : null, osmTrack = ["monza", "spa", "monaco"].includes(d.id) ? osmData : null;
+  ARC.loading = false;
   arcOpen({ trace: d.trace, wet: false, osm, osmTrack, tel: d.tel || null, ghostLap: d.ghostLap, ghostName: d.ghostName, ghostColor: d.ghostColor, circuit: meta.name, circuitId: d.id, len: arcLen(d.trace), recKey: `f1duel:arcade:c:${d.id}`,
     onPick: () => arcPick(),
     onWin: (t, o) => typeof pkArcadeWin === "function" ? pkArcadeWin(meta.name, { sk: "c:" + d.id, lvl: o.lvl, t, trace: d.trace }) : "" });
