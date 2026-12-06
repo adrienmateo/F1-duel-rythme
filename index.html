@@ -1791,6 +1791,49 @@ nav.sections { flex: 1 0 auto; } /* le menu passe à la ligne plutôt que d'êtr
   #mchaps .ch-cta .ch-chev { grid-column: 2; }
 }
 
+/* ---------- 3B · Notes « À noter » : repère qui bat, note « posée à la main » ---------- */
+.nt-host { position: relative; }
+.nt-pin { position: absolute; z-index: 6; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.nt-pin i { width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font: 800 13px/22px var(--display); font-style: normal; text-align: center; animation: nt-beat 2.2s ease-out infinite; }
+.nt-pin:hover i { transform: scale(1.12); }
+.nt-pin:focus-visible { outline: none; } .nt-pin:focus-visible i { box-shadow: 0 0 0 3px var(--page), 0 0 0 5px var(--accent); }
+@keyframes nt-beat { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 12px transparent; } }
+.nt-paf { position: fixed; z-index: 80; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2px solid var(--accent); pointer-events: none; animation: nt-paf .45s ease-out both; }
+@keyframes nt-paf { to { transform: scale(5); opacity: 0; } }
+.nt-slot { position: relative; height: 0; perspective: 700px; transition: height .32s cubic-bezier(.3, .8, .3, 1); grid-column: 1 / -1; }
+.nt-note { position: absolute; left: 0; top: 12px; width: min(100%, 420px); padding: 14px 40px 13px 14px; color: var(--ink); border-left: 3px solid var(--accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 10%, var(--surface)) 0 7px, var(--surface) 7px);
+  box-shadow: 0 1px 1px rgba(30, 20, 60, .12), 0 8px 16px -6px rgba(40, 20, 90, .22); transform-origin: 50% 0; transform: rotate(-.8deg); opacity: 0; z-index: 5; }
+.nt-note::after { content: ""; position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; background: linear-gradient(135deg, transparent 50%, color-mix(in srgb, var(--ink) 9%, var(--surface)) 50%); box-shadow: -2px -2px 4px rgba(30, 20, 60, .08); }
+.nt-k { display: block; font: 800 11px var(--display); font-stretch: 125%; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-bottom: 2px; }
+.nt-note p { margin: 0; font: 500 15px/1.45 var(--body); }
+.nt-note p b { font-weight: 700; }
+.nt-x { position: absolute; top: 2px; right: 2px; width: 40px; height: 40px; border: 0; background: none; color: var(--muted); font-size: 19px; cursor: pointer; opacity: 0; transition: opacity .2s; }
+.nt-x:hover { color: var(--ink); }
+.nt-note.in .nt-x { opacity: 1; transition-delay: .55s; }
+.nt-tie { position: absolute; left: var(--tx, 30px); bottom: 100%; width: 0; height: 0; border-left: 1.5px solid var(--accent); transition: height .22s ease-out; }
+.nt-note.in .nt-tie { height: 12px; transition-delay: .7s; }
+.nt-thumb { position: absolute; left: 50%; top: 2px; width: 46px; height: 30px; margin-left: -23px; border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 20, 90, .22), transparent); opacity: 0; pointer-events: none; }
+.nt-note.in { opacity: 1; animation: nt-hand .78s cubic-bezier(.2, .75, .25, 1) both; }
+.nt-note.in .nt-thumb { animation: nt-press .78s both; }
+@keyframes nt-hand {
+  0% { opacity: 0; transform: translate(var(--fx, 0), var(--fy, -30px)) scale(1.45) rotateX(28deg) rotate(-12deg); box-shadow: 0 60px 50px -10px rgba(40, 20, 90, .18); }
+  15% { opacity: 1; }
+  62% { transform: translate(0, 0) scale(1.02) rotateX(4deg) rotate(-2.5deg); box-shadow: 0 12px 18px -6px rgba(40, 20, 90, .28); }
+  74% { transform: scale(.975) rotate(-1.4deg); box-shadow: 0 1px 2px rgba(30, 20, 60, .25); }
+  100% { transform: rotate(-.8deg); } }
+@keyframes nt-press { 0%, 60% { opacity: 0; transform: scale(1.6); } 72% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.8); } }
+.nt-note.out { opacity: 1; animation: nt-peel .32s ease-in both; }
+@keyframes nt-peel { 0% { transform: rotate(-.8deg); } 35% { transform: rotateX(-25deg) rotate(2deg); } 100% { opacity: 0; transform: translate(30px, -26px) rotateX(-40deg) rotate(9deg) scale(1.05); } }
+.nt-flash { animation: nt-flash .9s ease-out 1; border-radius: 4px; }
+@keyframes nt-flash { 0% { box-shadow: 0 0 0 0 var(--accent); } 60% { box-shadow: 0 0 0 8px transparent; } 100% { box-shadow: none; } }
+html[data-theme="dark"] .nt-note { box-shadow: 0 1px 1px rgba(0, 0, 0, .4), 0 10px 20px -6px rgba(0, 0, 0, .55); }
+@media (prefers-reduced-motion: reduce) {
+  .nt-pin i { animation: none; }
+  .nt-note.in, .nt-note.out { animation: nt-fade .2s both; } .nt-thumb { display: none; } .nt-slot, .nt-tie { transition: none; }
+  @keyframes nt-fade { from { opacity: 0; } to { opacity: 1; } }
+}
+
 </style>
 </head>
 <body>
@@ -4644,6 +4687,7 @@ function renderChapterCards() {
   $$("#mchaps .ch-next").forEach((b) => { b.addEventListener("click", () => { const { g } = parseHash(), nx = b.dataset.next; navGo(`#${g}/${nx}`, true); setTimeout(() => $("#chh-" + nx)?.focus({ preventScroll: true }), 0); }); try { wanderIO.observe(b); } catch {} });
   $$("#mchaps .ch-alt").forEach((b) => b.addEventListener("click", () => { const { g } = parseHash(); navGo(`#${g}/${b.dataset.alt}`, true); }));
   updateSeen();
+  setTimeout(renderNotes, 0); // notes « À noter » : une fois le podium, la frise et les chapitres dessinés
   const { g, c } = parseHash(); if (c && RACE && g === slugOf(RACE)) setTimeout(() => openChapter(c), 60); // adresse ouverte directement ou GP rechargé : le chapitre demandé se déplie
 }
 function updateSeen() {
@@ -4817,6 +4861,127 @@ document.addEventListener("click", (e) => { if (e.target.closest(".champ-open"))
 $("#champ-back")?.addEventListener("click", () => (RACE && NAV.fromGP ? navGP(RACE.session_key) : navGo("")));
 $("#champ-hide")?.addEventListener("click", () => { champSet(false); renderChamp(); });
 addEventListener("keydown", (e) => { if (e.key === "Escape" && NAV.champ) $("#champ-back").click(); });
+/* ======================= Notes « À noter » (décision 3B, règles du 6 décembre 2026) =======================
+   Écrites par le site à partir des données du GP, avec des règles fixes ; jamais rédigées à la main.
+   Un repère « ! » bat à côté de la donnée ; au toucher, la note se pose (geste « posée à la main ») et la page s'écarte.
+   Familles : « Surprise » (S1 à S4) puis « Comprendre » (C1, C2). 3 notes au plus, une seule par bloc (podium, frise, chapitres).
+   Une note fermée ne revient pas ; une notion « Comprendre » déjà ouverte sur un autre GP ne revient pas. Mémoire : f1duel:notes */
+const NT_KEY = "f1duel:notes";
+const ntLoad = () => { try { const o = JSON.parse(localStorage.getItem(NT_KEY) || "{}"); return { closed: o.closed || {}, seen: o.seen || {} }; } catch { return { closed: {}, seen: {} }; } };
+const ntSave = (o) => { try { localStorage.setItem(NT_KEY, JSON.stringify(o)); } catch {} };
+const ntOrd = (n) => (n === 1 ? "1<sup>er</sup>" : n + "<sup>e</sup>");
+
+// Candidats dans l'ordre de priorité. Chaque règle renvoie null si sa condition n'est pas remplie ou si une donnée manque.
+function notesCandidates() {
+  const w = finishers[0], p2 = finishers[1], out = [];
+  const towerRow = (d) => d && $(`#tower .tower-row[data-driver="${d.code}"]`);
+  const neut = NEUTRAL.filter((r) => r.kind !== "Ralenti");
+  const pole = drivers.find((d) => d.grid === 1);
+  // S1 · Le vainqueur n'est pas parti en pole
+  if (w && w.grid > 1 && pole && pole !== w)
+    out.push({ id: "S1", bloc: "podium", txt: `Parti ${ntOrd(w.grid)}, <b>${esc(w.last)}</b> bat ${esc(pole.last)}, parti en pole.`, target: () => towerRow(w) });
+  // S2 · Le meilleur rythme n'est pas le vainqueur
+  const fast = paced[0];
+  if (w && fast && fast !== w && fast.finish && !fast.out)
+    out.push({ id: "S2", bloc: "podium", txt: `<b>${esc(fast.last)}</b> avait le meilleur rythme de course, mais finit ${ntOrd(fast.finish)}.`, target: () => towerRow(fast) || towerRow(w) });
+  // S3 · Arrivée serrée
+  const g = winnerGap();
+  if (w && p2 && typeof g === "number" && g > 0 && g < 1)
+    out.push({ id: "S3", bloc: "podium", txt: `Seulement ${fr(g)} s entre <b>${esc(w.last)}</b> et ${esc(p2.last)} après ${LAPS} tours.`, target: () => towerRow(p2) });
+  // S4 · Stratégie du vainqueur à contre-courant
+  if (w && finishers.length > 5) {
+    const c = {}; finishers.forEach((d) => (c[d.pits.length] = (c[d.pits.length] || 0) + 1));
+    const [mode, n] = Object.entries(c).sort((a, b) => b[1] - a[1])[0] || [];
+    const k = w.pits.length;
+    if (mode != null && +mode !== k && n > finishers.length / 2)
+      out.push({ id: "S4", bloc: "chap", txt: `<b>${esc(w.last)}</b> ${k === 0 ? "n'a fait aucun arrêt" : `s'est arrêté ${k} fois`}, quand la plupart l'ont fait ${+mode === 0 ? "sans arrêt" : `${mode} fois`}.`, target: () => $('.ch-row[data-ch="pneus"] .mc-pv') });
+  }
+  // C1 · Neutralisation expliquée (la première de la course)
+  const r = neut[0];
+  if (r) {
+    const span = r.end > r.start ? `tours ${r.start} à ${r.end}` : `tour ${r.start}`;
+    const txt = r.kind === "VSC" ? `VSC ${span} : toutes les voitures roulent au ralenti, alors s'arrêter à ce moment coûte moins de temps.`
+      : r.kind === "SC" ? `Safety car ${span} : le peloton roule groupé derrière la voiture de sécurité ; s'arrêter à ce moment coûte moins de temps et les écarts s'effacent.`
+      : `Drapeau rouge au tour ${r.start} : la course est arrêtée et les voitures attendent dans la voie des stands, où elles peuvent changer de pneus.`;
+    out.push({ id: "C1", concept: "C1:" + r.kind, bloc: "frise", txt, target: () => (MOB() ? $("#log .fr-row.sc .fr-txt") : $("#log:not(.fr-nolab) .fr-lab.sc") || $("#log .fr-row.sc .fr-txt")) });
+  }
+  // C2 · Pneus pluie
+  const wet = drivers.filter((d) => d.stints.some((st) => st[0] === "I" || st[0] === "W")).length;
+  if (wet) out.push({ id: "C2", concept: "C2", bloc: "chap", txt: `Pneus verts = intermédiaires, bleus = pluie : ${wet} pilote${wet > 1 ? "s" : ""} en ${wet > 1 ? "ont" : "a"} chaussé pendant la course.`, target: () => $('.ch-row[data-ch="pneus"] .mc-pv') });
+  return out;
+}
+
+function notesPick() {
+  if (!RACE || !finishers.length) return [];
+  const mem = ntLoad(), sk = RACE.session_key, used = new Set(), pick = [];
+  for (const n of notesCandidates()) {
+    if (pick.length >= 3 || used.has(n.bloc)) continue;
+    if (mem.closed[sk + ":" + n.id]) continue;
+    if (n.concept && mem.seen[n.concept] && mem.seen[n.concept] !== sk) continue;
+    used.add(n.bloc); pick.push(n);
+  }
+  return pick;
+}
+
+const NT = { list: [], ro: null };
+// Hôte de chaque bloc : le repère et la note y sont posés ; la note s'insère à la fin du bloc
+const ntHost = (bloc) => (bloc === "podium" ? $("#tower") : bloc === "frise" ? $("#log") : $('.ch-row[data-ch="pneus"]'));
+function renderNotes() {
+  $$(".nt-pin, .nt-slot").forEach((x) => x.remove());
+  NT.list = notesPick().map((n) => ({ ...n }));
+  NT.list.forEach((n) => {
+    const host = ntHost(n.bloc), tg = n.target(); if (!host || !tg) return;
+    host.classList.add("nt-host");
+    const pin = document.createElement("button");
+    pin.type = "button"; pin.className = "nt-pin"; pin.innerHTML = "<i>!</i>";
+    pin.setAttribute("aria-label", "À noter : " + n.txt.replace(/<[^>]+>/g, ""));
+    pin.addEventListener("click", (e) => { e.stopPropagation(); ntOpen(n, e); });
+    host.appendChild(pin); n.pin = pin; n.host = host;
+  });
+  ntPlace();
+  if (!NT.ro && window.ResizeObserver) NT.ro = new ResizeObserver(() => requestAnimationFrame(ntPlace));
+  if (NT.ro) { NT.ro.disconnect(); NT.list.forEach((n) => n.host && NT.ro.observe(n.host)); }
+}
+// Le repère suit sa donnée (classement déplié, largeur qui change…)
+function ntPlace() {
+  NT.list.forEach((n) => {
+    if (!n.pin || !n.pin.isConnected || n.pin.hidden) return;
+    const tg = n.target(); if (!tg || !tg.offsetParent) { n.pin.style.display = "none"; return; }
+    n.pin.style.display = "";
+    const h = n.host.getBoundingClientRect(), r = tg.getBoundingClientRect();
+    let x, y;
+    if (n.bloc === "podium") { const nm = tg.querySelector(".mv") || tg.querySelector(".name") || tg, q = nm.getBoundingClientRect(); x = q.right - h.left + 16; y = r.top - h.top + r.height / 2; }
+    else if (n.bloc === "frise") { const rg = document.createRange(); rg.selectNodeContents(tg); const q = rg.getBoundingClientRect(); x = q.right - h.left + 18; y = q.top - h.top + q.height / 2; }
+    else { x = r.right - h.left - 6; y = r.top - h.top + 6; }
+    n.pin.style.left = Math.max(12, Math.min(h.width - 12, x)) + "px"; n.pin.style.top = y + "px";
+  });
+}
+function ntOpen(n, ev) {
+  if (n.open) return; n.open = true;
+  const mem = ntLoad(); if (n.concept) { mem.seen[n.concept] = mem.seen[n.concept] || RACE.session_key; ntSave(mem); }
+  try { navigator.vibrate && navigator.vibrate(12); } catch {}
+  if (ev && ev.clientX) { const r = document.createElement("span"); r.className = "nt-paf"; r.style.left = ev.clientX + "px"; r.style.top = ev.clientY + "px"; document.body.appendChild(r); setTimeout(() => r.remove(), 500); }
+  const slot = document.createElement("div"); slot.className = "nt-slot";
+  const el = document.createElement("div"); el.className = "nt-note"; el.setAttribute("role", "note");
+  el.innerHTML = `<span class="nt-tie"></span><span class="nt-thumb"></span><span class="nt-k">À noter</span><p>${n.txt}</p><button type="button" class="nt-x" aria-label="Fermer la note">×</button>`;
+  slot.appendChild(el);
+  if (n.bloc === "chap") n.host.querySelector(".ch-h").after(slot); else n.host.appendChild(slot);
+  const pr = n.pin.getBoundingClientRect(), sr = slot.getBoundingClientRect();
+  el.style.setProperty("--tx", Math.max(14, Math.min(sr.width - 30, pr.left + pr.width / 2 - sr.left)) + "px");
+  el.style.setProperty("--fx", Math.round(pr.left + pr.width / 2 - (sr.left + Math.min(sr.width, 420) / 2)) + "px");
+  el.style.setProperty("--fy", Math.round(pr.top - sr.top - 14) + "px");
+  slot.style.height = el.offsetHeight + 26 + "px";
+  n.pin.hidden = true;
+  requestAnimationFrame(() => el.classList.add("in"));
+  setTimeout(() => { const t = n.target(); if (t) { t.classList.remove("nt-flash"); void t.offsetWidth; t.classList.add("nt-flash"); } }, reduce ? 0 : 850);
+  el.querySelector(".nt-x").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const m = ntLoad(); m.closed[RACE.session_key + ":" + n.id] = 1; ntSave(m);
+    el.classList.remove("in"); el.classList.add("out");
+    setTimeout(() => { slot.style.height = "0px"; }, reduce ? 0 : 200);
+    setTimeout(() => slot.remove(), reduce ? 0 : 560);
+  });
+}
 
 /* ======================= La F1 qui se balade ======================= */
 // Ordinateur : de temps en temps (au plus une fois par minute et quart, après un défilement), une F1 remonte la marge vide
