@@ -68,7 +68,7 @@ Entrée correspondante dans [`decisions.md`](decisions.md).
 Allure B (aux couleurs du site, filet indigo, trait fin vers la donnée) avec le geste du post-it, choisi le 6 décembre : la note **arrive quand son bloc entre à l'écran, penchée, puis se colle** d'un petit « tac », se redresse et trace son trait vers la donnée, qui clignote une fois. Le × la décolle ; elle ne revient plus. Mouvement réduit si l'appareil le demande. Téléphone : entre deux blocs.
 Texte **écrit par le site à partir des données du GP, avec des règles fixes**, jamais inventé ni rédigé à la main. Deux ou trois notes par GP au plus.
 Écartée : A post-it jaune (jaune = VSC sur la frise, jure en sombre).
-Reste à préciser : les règles qui choisissent les notes (lesquelles, combien, dans quel ordre).
+**Règles fixées le 6 décembre** (fiche `img/choix7-regles-notes.png`) : deux familles, « Surprise » (vainqueur pas parti en pole, meilleur rythme battu, arrivée à moins d'1 s, stratégie du vainqueur à contre-courant) puis « Comprendre » (neutralisation, pneus pluie) ; 2 à 3 notes par GP, une par bloc ; une notion déjà vue sur un autre GP ne revient pas ; jamais une phrase déjà à l'écran.
 
 | Étapes de l'animation | Allure retenue |
 |---|---|
@@ -128,6 +128,6 @@ Couleurs des pilotes et des pneus, palette indigo, police, fond à halo, mode so
 Maquettes grossières faites à la main, avec les vraies données de Qatar 2026 mais tracé, aperçus et frise simplifiés (l'aperçu « Stratégies » est indicatif). Elles montrent la composition, pas la finition. Une première version de l'aperçu du chapitre 01 contenait deux faits inventés ; corrigée avec les vrais faits (un seul moment retenu pour Qatar : la prise de tête au tour 38).
 
 ## 8. Suite prévue
-1. Fixer les règles des notes (lesquelles, combien, dans quel ordre).
+1. ~~Fixer les règles des notes~~ : fait.
 2. Coder 1A + 2A + 3B (repère + « posée à la main ») + 4C + 5A + 6A sur une branche, aperçu local (1440 / 1100 / 375, clair et sombre, console sans erreur) avant tout envoi.
 3. Intégration selon l'ordre déjà prévu : la refonte attend la fin du nouveau jeu avant reconstruction d'`index.html` et PR.

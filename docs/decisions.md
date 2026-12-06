@@ -2,6 +2,17 @@
 
 La plus récente en haut.
 
+## 2026-12-06 — Règles des notes « À noter »
+
+**Contexte :** les notes sont écrites par le site à partir des données du GP ; il fallait fixer lesquelles, combien et dans quel ordre. Fiche : `docs/conception/2026-12-06-audit-page-gp/img/choix7-regles-notes.png` (`regles-notes.html`).
+**Décision :**
+- Deux familles. « Surprise » : S1 le vainqueur n'est pas parti en pole (« Parti {grille}e, {vainqueur} a mené {n} des {tours} tours. », repère sur le podium) ; S2 le meilleur rythme n'est pas le vainqueur (repère sur le badge) ; S3 moins d'1 s entre les deux premiers (repère sur l'écart du 2e) ; S4 le vainqueur s'arrête un nombre de fois différent de la plupart des pilotes (repère sur Stratégies). « Comprendre » : C1 neutralisation VSC / safety car / drapeau rouge, expliquée (repère sur la bande hachurée de la frise) ; C2 pneus intermédiaires ou pluie (repère sur Stratégies).
+- 2 à 3 notes par GP, au plus 3 et une seule par bloc (podium, frise, chapitres).
+- Priorité : « Surprise » avant « Comprendre », puis l'ordre de la liste ; une notion « Comprendre » déjà vue par le visiteur sur un autre GP ne revient pas (mémoire du navigateur).
+- Règles communes : jamais une phrase déjà écrite à l'écran ; une note fermée ne revient pas ; si une donnée manque, pas de note.
+**Exemple :** Qatar 2026 → S1 sur le podium, C1 sur la frise (S4 si la stratégie du vainqueur sort de la majorité).
+**Écarté :** une seule famille ; ordre de la page sans mémoire.
+
 ## 2026-12-06 — Chapitres sur téléphone : le graphique d'abord
 
 **Contexte :** sur téléphone, un chapitre ouvert montre environ un écran de texte et de réglages avant le graphique (titre, phrase, onglets, paragraphe, « Comment lire », replay, pilotes, encore des onglets), avec beaucoup de styles de boutons et de cadres, et la même phrase deux fois. Captures et croquis : `docs/conception/2026-12-06-chapitres-mobile/`.
