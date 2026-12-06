@@ -251,6 +251,29 @@ function arcStands(THREE, scene, list, near, rnd, lc) {
   console.info(`Tribunes en gradins : ${list.length}`);
 }
 
+/* --- F1 modélisée dans Blender (assets/models/f1.glb) : mêmes dimensions que la voiture dessinée en code, carrosserie lissée,
+   jantes à 10 branches, ailerons profilés, halo, ombrage d'ambiance précalculé dans les couleurs de sommets. Les matières sont
+   recréées ici (mêmes couleurs que arcCar, donc mêmes réglages de vernis plus bas) ; roues et volets restent mobiles. --- */
+async function arcCarModel(THREE) {
+  if (!THREE.GLTFLoader || window.ARC_OLDCAR) return null;
+  try { return (await new THREE.GLTFLoader().loadAsync("assets/models/f1.glb")).scene; } catch (e) { console.warn("F1 3D indisponible, voiture dessinée en code gardée", e); return null; }
+}
+function arcCarFromModel(THREE, model, main, accent, ghost) {
+  const car = new THREE.Group(), src = model.clone(true), byName = {};
+  const hex = { paint: main, accent, carbon: 0x17191e, dark: 0x0c0d10, tyre: 0x1a1b1e, rim: 0x3a3d44, wall: 0xf2c200, helmet: 0xf4f4f4, visor: 0x0e1320 }, mats = {};
+  const matFor = (n) => mats[n] || (mats[n] = ghost ? new THREE.MeshBasicMaterial({ color: main, transparent: true, opacity: .33, depthWrite: false })
+    : new THREE.MeshPhongMaterial({ color: hex[n] ?? 0x888888, vertexColors: true }));
+  src.traverse((o) => { byName[o.name] = o; if (o.isMesh) { const n = (o.material.name || "").replace(/\.\d+$/, ""); o.material = matFor(n); o.castShadow = !ghost && o.name !== "floor"; } });
+  src.children.slice().forEach((c) => car.add(c));
+  const wheels = [];
+  ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"].forEach((n) => { const w = byName[n]; if (!w) return; const g = new THREE.Group(); g.position.copy(w.position); w.position.set(0, 0, 0); car.remove(w); g.add(w); car.add(g); wheels.push({ g, spin: w, front: n[6] === "f" }); });
+  car.userData.wheels = wheels;
+  const fr = byName.flap_front, rr = byName.flap_rear; if (fr) fr.rotation.x = .2; if (rr) rr.rotation.x = .45;
+  car.userData.aero = fr && rr ? { front: fr, rear: rr, open: 0 } : null;
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(.15, .055, .03), ghost ? matFor("paint") : new THREE.MeshBasicMaterial({ color: 0x4a0b0b })); lamp.position.set(0, .33, -2.64); car.add(lamp); car.userData.lamp = lamp;
+  return car;
+}
+
 /* --- Voiture : les pièces fixes qui partagent une matière sont fusionnées en un seul objet (de ~110 objets à ~20 par voiture).
    Les roues, les ailerons mobiles et le feu arrière restent à part (ils bougent ou changent de couleur). --- */
 function arcMergeCar(THREE, car) {
@@ -871,8 +894,9 @@ async function arcOpen(cfg) {
     pos.forEach((p, k) => { mm.makeTranslation(p[0], p[1], p[2]); tyres.setMatrixAt(k, mm); }); tyres.count = pos.length; tyres.castShadow = true; scene.add(tyres); }
 
   await ld.step(72, "Voitures et trajectoire…");
-  const player = arcMergeCar(THREE, arcCar(THREE, 0xd8231f, 0xf4f4f4, false, 1)); scene.add(player);
-  const ghost = arcMergeCar(THREE, arcCar(THREE, cfg.ghostColor, cfg.ghostColor, true)); scene.add(ghost);
+  const CARM = EXL >= 1 ? await arcCarModel(THREE) : null;
+  const player = CARM ? arcCarFromModel(THREE, CARM, 0xd8231f, 0xf4f4f4, false) : arcMergeCar(THREE, arcCar(THREE, 0xd8231f, 0xf4f4f4, false, 1)); scene.add(player);
+  const ghost = CARM ? arcCarFromModel(THREE, CARM, new THREE.Color(cfg.ghostColor).getHex(), 0, true) : arcMergeCar(THREE, arcCar(THREE, cfg.ghostColor, cfg.ghostColor, true)); scene.add(ghost);
 
   /* Fantôme : profil de vitesse tiré du tracé, calé sur le vrai meilleur tour ; départ arrêté */
   const START = N - 6, FIN = N + 6;          // la grille est 18 m avant la ligne ; un tour = de la grille à la ligne, +1 tour
@@ -1010,7 +1034,7 @@ async function arcOpen(cfg) {
     const R = { 0xd8231f: { roughness: .4, clearcoat: 1, clearcoatRoughness: .06 }, 0xf4f4f4: { roughness: .4, clearcoat: .8, clearcoatRoughness: .1 }, 0x17191e: { map: carbon, roughness: .45, metalness: .2, clearcoat: .5, clearcoatRoughness: .2, envMapIntensity: .3 }, 0x0c0d10: { roughness: .6, envMapIntensity: .25 }, 0x1a1b1e: { roughness: .92, envMapIntensity: .12 }, 0x3a3d44: { metalness: .9, roughness: .28 }, 0xf2c200: { roughness: .7 }, 0x0e1320: { metalness: .9, roughness: .06 } };
     const pc = new Map();
     player.traverse((o) => { if (!o.isMesh || !o.material.isMeshPhongMaterial) return; const m = o.material, hex = m.color.getHex();
-      if (!pc.has(m)) pc.set(m, new THREE.MeshPhysicalMaterial({ color: R[hex]?.map ? new THREE.Color(1, 1, 1) : lin(m.color), envMapIntensity: .45, ...(R[hex] || { roughness: .6 }) })); o.material = pc.get(m); o.receiveShadow = true; });
+      if (!pc.has(m)) pc.set(m, new THREE.MeshPhysicalMaterial({ color: R[hex]?.map ? new THREE.Color(1, 1, 1) : lin(m.color), envMapIntensity: .45, vertexColors: !!m.vertexColors, ...(R[hex] || { roughness: .6 }) })); o.material = pc.get(m); o.receiveShadow = true; });
     player.userData.paint = [...pc.values()];
   }
   // Nom et numéro sur la voiture (aucune marque réelle), ombre de contact sous la voiture
