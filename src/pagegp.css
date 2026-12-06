@@ -1,0 +1,69 @@
+/* ======================= Page du GP, refonte du 6 décembre 2026 (docs/audit-ux-page-gp.md) =======================
+   1A haut de page posé sur le fond · 4C frise compacte sur téléphone · 2A chapitres en sommaire · 5A aperçus en mini-graphiques
+   3B notes « À noter » · 6A chapitres sur téléphone : le graphique d'abord. Chargé en dernier. */
+
+/* ---------- 1A · Haut de page : titre, tracé agrandi, podium en lignes fines ---------- */
+#gp-section .gp-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 400px); grid-template-areas: "head art" "tower art"; column-gap: 56px; align-items: start; }
+#gp-section .gp-head { grid-area: head; }
+#gp-section .gp-art { grid-area: art; align-self: center; justify-self: end; width: 100%; display: block; margin: 0; }
+#gp-section .gp-art .hc { width: 100%; }
+#gp-section .gp-art .hc-cap { justify-content: flex-end; gap: 14px; }
+#tower { grid-area: tower; margin-top: 34px; max-width: 600px; padding: 0; background: none; box-shadow: none; border: 0; }
+#tower .tower-row { padding: 12px 6px 12px 0; }
+#tower .tower-row.p1 { background: transparent; }
+#tower .tower-row:hover { background: var(--track); }
+#tower .tower-row .pos { width: 44px; text-align: left; font-size: 20px; }
+#tower .tower-row .bar { height: 24px; }
+#tower .tower-row .name { font-size: 18px; }
+#tower .tower-row .val { font-size: 16px; }
+#tower .tower-row .tag { background: transparent; border-color: var(--accent); color: var(--accent); }
+#tower .tower-toggle { justify-content: flex-start; border: 0; border-radius: 0; padding: 12px 0 0; font: 600 13px var(--body); color: var(--ink-2); }
+#tower .tower-toggle:hover { background: none; color: var(--accent); }
+
+/* ---------- 1A · Frise sur toute la largeur, faits écrits au-dessus ---------- */
+#log { margin-top: 52px; padding: 0; background: none; box-shadow: none; border: 0; display: block; }
+#log .fr-head { margin-bottom: 10px; }
+#log .fr-head .eyebrow { color: var(--ink-2); }
+#log .fr-labels { position: relative; height: 40px; margin-right: 30px; }
+#log .fr-lab { position: absolute; top: 0; white-space: nowrap; font: 400 14px/20px var(--body); color: var(--ink-2); border: 0; background: none; padding: 0 2px; cursor: pointer; }
+#log .fr-lab b { color: var(--ink); font-family: var(--display); font-weight: 700; font-stretch: 112%; }
+#log .fr-lab .fr-lap { font: 600 12px var(--mono); color: var(--muted); }
+#log .fr-lab.sc, #log .fr-lab.end { cursor: default; }
+#log button.fr-lab:hover b { color: var(--accent); }
+#log .fr-stem { position: absolute; bottom: 0; width: 0; border-left: 1px solid var(--muted); opacity: .7; }
+#log .fr-road { margin-right: 30px; }
+#log .fr-ticks { margin-right: 30px; }
+#log:not(.fr-nolab) .fr-rows { display: none; }
+#log.fr-nolab .fr-labels { display: none; }
+.fr-row .fr-n.dot0 { width: 12px; height: 12px; margin: 5px; background: #2a2d33; }
+.fr-row .fr-n.hatch { border-radius: 3px; background: repeating-linear-gradient(135deg, #f5c518 0 4px, #e0b000 4px 8px); }
+.fr-row .fr-n.hatch.red { background: repeating-linear-gradient(135deg, #e10600 0 4px, #b30500 4px 8px); }
+
+/* ---------- Écrans moyens ---------- */
+@media (max-width: 1100px) and (min-width: 641px) {
+  #gp-section .gp-hero { grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); column-gap: 32px; }
+}
+
+/* ---------- Téléphone : tracé à côté du titre, podium dans le 1er écran, frise verticale compacte (4C) ---------- */
+@media (max-width: 640px) {
+  #gp-section .gp-hero { grid-template-columns: minmax(0, 1fr) 96px; grid-template-areas: "head art" "tower tower"; column-gap: 10px; }
+  #gp-section .gp-art { align-self: start; margin-top: 26px; max-width: none; }
+  #gp-section .gp-art .hc-cap { display: none; }
+  #tower { margin-top: 20px; max-width: none; }
+  #tower .tower-row { padding: 10px 2px 10px 0; gap: 9px; }
+  #tower .tower-row .pos { width: 34px; font-size: 17px; }
+  #tower .tower-row .name { font-size: 17px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #tower .tower-row .val { font-size: 14px; }
+  #tower .tower-row.p1 .tag { font-size: 10px; padding: 2px 7px; margin-left: 6px; }
+  #gp-section #log { margin-top: 30px; padding: 0; }
+  #log .fr-laps { display: none; }
+  #log .frise { display: none; }
+  #log .fr-rows { display: grid !important; position: relative; gap: 0; margin-top: 4px; }
+  #log .fr-rows::before { content: ""; position: absolute; left: 16px; top: 18px; bottom: 18px; width: 6px; margin-left: -3px; border-radius: 3px; background: #2a2d33; }
+  #log .fr-row { position: relative; grid-template-columns: 32px 40px minmax(0, 1fr); gap: 6px; min-height: 44px; padding: 4px 0; border-radius: 0; font-size: 15px; }
+  #log .fr-row .fr-n { justify-self: center; position: relative; z-index: 1; box-shadow: 0 0 0 3px var(--page); }
+  #log .fr-row .fr-n.flag { width: 22px; height: 22px; }
+  #log .fr-row .fr-lap { font: 600 12px var(--mono); color: var(--muted); }
+}
+#tower .tower-row .name { flex: 0 1 auto; }
+#tower .tower-row .mv { margin-right: auto; }

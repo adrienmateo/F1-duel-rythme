@@ -149,39 +149,76 @@ function momPlay(el, m) {
 
 /* --- « La course en un coup d'œil » : une frise du départ à l'arrivée, avec les neutralisations et les faits --- */
 function renderFrise() {
-  // « Bande de course » : piste sombre, neutralisations hachurées (sans numéro), faits numérotés, puis une ligne compacte par fait
+  // « Bande de course » : piste sombre, neutralisations hachurées, faits numérotés.
+  // Ordinateur : les faits sont écrits au-dessus de la bande, à leur tour (liste dessous seulement s'ils ne tiennent pas).
+  // Téléphone : frise verticale compacte, une ligne par fait dans l'ordre de la course.
   const X = (lap) => ((Math.max(1, lap) - 1) / Math.max(1, LAPS - 1)) * 100;
   const facts = [...EVENTS.filter((e) => e.lap && e.who && e.label !== "Remontée")].sort((a, b) => b.score - a.score).slice(0, FRISE_MAX).sort((a, b) => a.lap - b.lap);
   const neut = NEUTRAL.filter((r) => r.kind !== "Ralenti");
-  const w = finishers[0], p2 = finishers[1];
+  const w = finishers[0], p2 = finishers[1], pole = drivers.find((d) => d.grid === 1);
   const items = facts.map((e, i) => ({ n: i + 1, e, color: e.who.color, x: X(e.lap) }));
   const ink = (hex) => { const h = String(hex || "#888").replace("#", ""), n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16) || 0; const L = 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); return L > 165 ? "#14161a" : "#fff"; };
   const nk = (r) => (r.kind === "Rouge" ? "Drapeau rouge" : NK[r.kind]);
   const span = (r) => (r.end > r.start ? `T${r.start}–${r.end}` : `T${r.start}`);
-  const zones = neut.map((r) => `<span class="fr-zone${r.kind === "Rouge" ? " red" : ""}" style="left:${X(r.start)}%;width:${Math.max(1.2, X(r.end) - X(r.start))}%" title="${NKlong[r.kind]} · tours ${r.start} à ${r.end}"></span>`).join("");
+  const zones = neut.map((r, k) => `<span class="fr-zone${r.kind === "Rouge" ? " red" : ""}" data-z="${k}" style="left:${X(r.start)}%;width:${Math.max(1.2, X(r.end) - X(r.start))}%" title="${NKlong[r.kind]} · tours ${r.start} à ${r.end}"></span>`).join("");
   const step = LAPS > 40 ? 10 : 5, ticks = [1]; for (let l = step; l < LAPS - step * 0.8; l += step) ticks.push(l); ticks.push(LAPS);
   const pins = items.map((it) => `<button class="fr-pin" style="left:${it.x}%;background:${it.color};color:${ink(it.color)}" data-i="${it.n - 1}" aria-label="${esc(`Tour ${it.e.lap} : ${it.e.who.last} ${it.e.short}`)}">${it.n}</button>`).join("");
-  const row = (it) => `<button class="fr-row" data-i="${it.n - 1}"><span class="fr-n" style="background:${it.color};color:${ink(it.color)}">${it.n}</span><span class="fr-lap">T${it.e.lap}</span><span class="fr-txt"><b>${esc(it.e.who.last)}</b> ${esc(it.e.short)}</span></button>`;
-  const neutRow = neut.length ? `<div class="fr-row sc"><span class="fr-n hatch"></span><span class="fr-lap"></span><span class="fr-txt">${neut.map((r) => `<b>${nk(r)}</b> ${span(r)}`).join(" · ")}</span></div>` : "";
-  const end = w ? `<div class="fr-row end"><span class="fr-n flag"></span><span class="fr-lap">T${LAPS}</span><span class="fr-txt"><i class="fr-dot" style="background:${w.color}"></i><b>${esc(w.last)}</b> gagne${p2 ? ` devant ${esc(p2.last)}` : ""}</span></div>` : "";
+  // Étiquettes au-dessus de la bande (ordinateur)
+  const labs = [
+    ...neut.map((r) => ({ x: (X(r.start) + X(r.end)) / 2, html: `<span class="fr-lab sc"><b>${nk(r)}</b> <span class="fr-lap">${span(r)}</span></span>` })),
+    ...items.map((it) => ({ x: it.x, html: `<button class="fr-lab" data-i="${it.n - 1}"><span class="fr-lap">T${it.e.lap}</span> <b>${esc(it.e.who.last)}</b> ${esc(it.e.short)}</button>` })),
+    ...(w ? [{ x: 100, end: true, html: `<span class="fr-lab end"><span class="fr-lap">T${LAPS}</span> <b>${esc(w.last)}</b> gagne</span>` }] : []),
+  ];
+  // Lignes dans l'ordre de la course (téléphone, et ordinateur si les étiquettes ne tiennent pas)
+  const rows = [];
+  if (pole) rows.push({ lap: 0, html: `<div class="fr-row start"><span class="fr-n dot0"></span><span class="fr-lap">T1</span><span class="fr-txt">Départ · <b>${esc(pole.last)}</b> en pole</span></div>` });
+  neut.forEach((r) => rows.push({ lap: r.start, html: `<div class="fr-row sc"><span class="fr-n hatch${r.kind === "Rouge" ? " red" : ""}"></span><span class="fr-lap">T${r.start}</span><span class="fr-txt"><b>${nk(r)}</b>${r.end > r.start ? ` jusqu'au T${r.end}` : ""}</span></div>` }));
+  items.forEach((it) => rows.push({ lap: it.e.lap + 0.5, html: `<button class="fr-row" data-i="${it.n - 1}"><span class="fr-n" style="background:${it.color};color:${ink(it.color)}">${it.n}</span><span class="fr-lap">T${it.e.lap}</span><span class="fr-txt"><b>${esc(it.e.who.last)}</b> ${esc(it.e.short)}</span></button>` }));
+  if (w) rows.push({ lap: LAPS + 1, html: `<div class="fr-row end"><span class="fr-n flag"></span><span class="fr-lap">T${LAPS}</span><span class="fr-txt"><b>${esc(w.last)}</b> gagne${p2 ? ` devant ${esc(p2.last)}` : ""}</span></div>` });
+  rows.sort((a, b) => a.lap - b.lap);
   $("#log").innerHTML = `<div class="fr-head"><span class="eyebrow">La course en un coup d'œil</span><span class="fr-laps">${LAPS} tours</span></div>
-    <div class="frise"><div class="fr-road">${zones}<span class="fr-flag" title="Arrivée"></span>${pins}</div>
+    <div class="frise"><div class="fr-labels">${labs.map((l) => l.html).join("")}</div><div class="fr-road">${zones}<span class="fr-flag" title="Arrivée"></span>${pins}</div>
       <div class="fr-ticks">${ticks.map((l) => `<span style="left:${X(l)}%">T${l}</span>`).join("")}</div></div>
-    <div class="fr-rows">${items.map(row).join("")}${neutRow}${end}</div>`;
+    <div class="fr-rows">${rows.map((r) => r.html).join("")}</div>`;
   $$("#log [data-i]").forEach((b) => b.addEventListener("click", () => { const e = items[+b.dataset.i].e; openDialog(`Tour ${e.lap} · ${e.label}`, `<p class="read">${e.txt}. ${e.detail}</p>`); }));
   // Pastilles côte à côte : jamais l'une sur l'autre, centrées sur leur tour et gardées dans la piste (avant le damier)
-  const road = $("#log .fr-road"), pinEls = $$("#log .fr-pin");
+  const road = $("#log .fr-road"), pinEls = $$("#log .fr-pin"), box = $("#log .fr-labels"), labEls = [...box.children];
   const layoutPins = () => {
-    const W = road.clientWidth; if (!W || !pinEls.length) return;
-    const d = pinEls[0].offsetWidth + 3, r = d / 2 - 1.5, hi = W - 30 - r, lo = r;
-    const p = items.map((it) => Math.min(hi, Math.max(lo, (it.x / 100) * W)));
-    for (let i = 1; i < p.length; i++) p[i] = Math.max(p[i], p[i - 1] + d);
-    for (let i = p.length - 2; i >= 0; i--) if (p[i + 1] > hi) p[i] = Math.min(p[i], p[i + 1] - d);
-    for (let i = 0; i < p.length; i++) p[i] = Math.max(lo, p[i]);
-    pinEls.forEach((el, i) => { el.style.left = p[i] + "px"; });
+    const W = road.clientWidth; if (!W) return;
+    if (pinEls.length) {
+      const d = pinEls[0].offsetWidth + 3, r = d / 2 - 1.5, hi = W - 30 - r, lo = r;
+      const p = items.map((it) => Math.min(hi, Math.max(lo, (it.x / 100) * W)));
+      for (let i = 1; i < p.length; i++) p[i] = Math.max(p[i], p[i - 1] + d);
+      for (let i = p.length - 2; i >= 0; i--) if (p[i + 1] > hi) p[i] = Math.min(p[i], p[i + 1] - d);
+      for (let i = 0; i < p.length; i++) p[i] = Math.max(lo, p[i]);
+      pinEls.forEach((el, i) => { el.style.left = p[i] + "px"; items[i].px = p[i]; });
+    }
+    // Étiquettes : deux rangées au plus, sinon on revient à la liste
+    box.querySelectorAll(".fr-stem").forEach((x) => x.remove());
+    const order = labs.map((l, k) => k).sort((a, b) => labs[a].x - labs[b].x), right = [-Infinity, -Infinity], LH = 26, GAP = 14;
+    let ok = getComputedStyle(box).display !== "none";
+    const place = [];
+    order.forEach((k) => {
+      const el = labEls[k], wd = el.offsetWidth, l = labs[k];
+      const it = items.find((x) => el.dataset.i != null && x.n - 1 === +el.dataset.i);
+      const ax = l.end ? W - 14 : it && it.px != null ? it.px : (l.x / 100) * W;
+      const left = l.end ? W - wd : Math.min(W - wd, Math.max(0, ax - wd / 2));
+      const row = right.findIndex((r) => left >= r + GAP);
+      if (row < 0) { ok = false; return; }
+      right[row] = left + wd; place.push({ el, left, row, ax });
+    });
+    $("#log").classList.toggle("fr-nolab", !ok);
+    if (!ok) return;
+    const rowsUsed = Math.max(...place.map((p) => p.row)) + 1;
+    box.style.height = rowsUsed * LH + 14 + "px";
+    place.forEach((p) => {
+      p.el.style.left = p.left + "px"; p.el.style.top = (rowsUsed - 1 - p.row) * LH + "px";
+      const st = document.createElement("i"); st.className = "fr-stem"; st.style.left = p.ax + "px"; st.style.top = (rowsUsed - 1 - p.row) * LH + 20 + "px"; box.appendChild(st);
+    });
   };
   layoutPins();
   renderFrise.relayout = layoutPins;
+  if (document.fonts) document.fonts.ready.then(layoutPins);
   if (window.ResizeObserver) new ResizeObserver(layoutPins).observe(road);
   else if (!renderFrise.bound) { renderFrise.bound = true; addEventListener("resize", () => renderFrise.relayout()); }
 }

@@ -66,20 +66,18 @@
 
   <!-- 1. Le GP en 30 secondes -->
   <section class="sec" id="gp-section">
-    <div class="sec-head">
-      <div><div class="eyebrow" id="gp-eyebrow">Le GP en 30 secondes</div><h1 id="headline">Chargement de la course…</h1><button type="button" class="share-btn" id="share-gp" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Partager ce GP</button></div>
-      <div class="sec-tools">
+    <div class="gp-hero">
+      <div class="gp-head"><div class="eyebrow" id="gp-eyebrow">Le GP en 30 secondes</div><h1 id="headline">Chargement de la course…</h1><button type="button" class="share-btn" id="share-gp" hidden><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Partager ce GP</button></div>
+      <div class="sec-tools gp-art">
         <div class="hc" id="hc">
           <svg id="hc-svg" viewBox="0 0 300 180" role="button" tabindex="0" aria-label="Tracé du circuit. Active pour un tour de piste."></svg>
           <div class="hc-lights" id="hc-lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         </div>
         <div class="hc-cap"><span class="mono" id="gp-meta"></span><span class="hc-hint">Un tour ?</span></div>
       </div>
+      <div class="tower" id="tower"></div>
     </div>
-    <div class="hero-grid">
-      <div class="card tower" id="tower"></div>
-      <div class="card log" id="log"></div>
-    </div>
+    <div class="log" id="log"></div>
   </section>
 
   <div class="mchaps" id="mchaps"></div>
