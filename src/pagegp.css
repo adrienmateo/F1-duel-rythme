@@ -67,3 +67,69 @@
 }
 #tower .tower-row .name { flex: 0 1 auto; }
 #tower .tower-row .mv { margin-right: auto; }
+
+/* ---------- 2A · Chapitres en sommaire de magazine ---------- */
+#mchaps { gap: 0; margin-top: 64px; }
+#mchaps .ch-head { margin: 0; padding-bottom: 14px; border-bottom: 2px solid var(--ink); align-items: flex-end; }
+#mchaps .mc-title { margin: 0; font: 800 32px/1 var(--display); font-stretch: 125%; text-transform: uppercase; letter-spacing: -.005em; color: var(--ink); }
+#mchaps .ch-seen { font: 600 12px var(--mono); color: var(--muted); }
+#mchaps .ch-row { background: none; border: 0; border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--line); }
+#mchaps .ch-row::after { display: none; }
+#mchaps .ch-btn { grid-template-columns: 110px minmax(0, 1fr) minmax(240px, 360px) 44px; gap: 12px 26px; padding: 26px 0; border-radius: 0; transition: background .2s; }
+#mchaps .ch-row:not(.open) .ch-btn:hover { background: color-mix(in srgb, var(--track) 55%, transparent); }
+#mchaps .ch-btn:hover .ch-chev { transform: translateX(3px); }
+#mchaps .ch-row.open .ch-btn:hover .ch-chev { transform: rotate(90deg); }
+#mchaps .mc-num { font: 800 64px/1 var(--display); font-stretch: 125%; color: transparent; -webkit-text-stroke: 1.5px var(--muted); transition: color .45s, -webkit-text-stroke-color .45s; }
+#mchaps .ch-row.seen .mc-num { color: var(--accent); -webkit-text-stroke-color: transparent; }
+#mchaps .mc-k { font-size: 12px; color: var(--accent); }
+#mchaps .mc-lu { display: none; letter-spacing: .06em; }
+#mchaps .ch-row.seen .mc-lu { display: inline; }
+#mchaps .ch-btn b { font: 800 28px/1.08 var(--display); font-stretch: 112%; text-transform: none; letter-spacing: -.005em; margin: 2px 0 4px; }
+#mchaps .ch-btn small { font-size: 16px; line-height: 1.45; color: var(--ink-2); }
+#mchaps .mc-sw { display: none; }
+#mchaps .ch-chev { color: var(--accent); }
+#mchaps .ch-chev svg { width: 22px; height: 22px; }
+
+/* ---------- 5A · Aperçus : vrais mini-graphiques ---------- */
+#mchaps .mc-pv { display: block; height: 124px; padding: 8px 12px; border-radius: 12px; background: linear-gradient(160deg, var(--surface), color-mix(in srgb, var(--surface) 70%, var(--track))); box-shadow: inset 0 0 0 1px var(--line), 0 10px 28px rgba(60, 30, 140, .09); }
+#mchaps .mc-pv.empty { visibility: hidden; }
+#mchaps .ch-row.open .mc-pv { visibility: hidden; }
+#mchaps .mc-prev { display: block; width: 100%; height: 100%; overflow: visible; }
+.mc-prev text { font: 600 12px var(--mono); fill: var(--ink-2); }
+.mc-prev .pv-code { font-weight: 700; fill: var(--ink); }
+.mc-prev .pv-n { font: 800 12px var(--display); fill: #fff; }
+.mc-prev .pv-tyre { font: 800 9px var(--display); fill: #1f1a2b; }
+.mc-prev .pv-road { fill: #2a2d33; }
+.mc-prev .pv-dash { stroke: rgba(255, 255, 255, .4); stroke-width: 2; stroke-dasharray: 6 6; }
+.mc-prev .pv-pin { stroke: var(--surface); stroke-width: 3; }
+.mc-prev .pv-grid { stroke: var(--line); stroke-width: 1; }
+.mc-prev .pv-line { fill: none; stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; vector-effect: none; }
+
+/* ---------- 2A · Explorer en bloc à part, cadré en indigo ---------- */
+#mchaps .ch-row.ch-cta { margin-top: 44px; border: 2px solid var(--accent); background: var(--surface); }
+#mchaps .ch-row.ch-cta .ch-btn { grid-template-columns: minmax(0, 1fr) minmax(240px, 360px) 44px; padding: 30px 8px 30px 32px; }
+#mchaps .ch-cta .mc-go { justify-self: start; margin-top: 12px; padding: 10px 20px; background: var(--accent); color: var(--accent-ink, #fff); font: 700 14px var(--display); font-stretch: 112%; clip-path: var(--tv-par); }
+#mchaps .ch-cta .mc-pv { background: none; box-shadow: none; }
+#mchaps .ch-cta.open .mc-go { display: none; }
+
+@media (max-width: 1100px) and (min-width: 641px) {
+  #mchaps .ch-btn { grid-template-columns: 76px minmax(0, 1fr) minmax(200px, 280px) 40px; gap: 10px 18px; }
+  #mchaps .mc-num { font-size: 48px; }
+  #mchaps .ch-btn b { font-size: 23px; }
+}
+@media (max-width: 640px) {
+  #mchaps { margin-top: 44px; }
+  #mchaps .mc-title { font-size: 24px; }
+  #mchaps .ch-head { flex-wrap: nowrap; }
+  #mchaps .ch-bars { display: none; }
+  #mchaps .ch-seen { white-space: nowrap; }
+  #mchaps .ch-btn { grid-template-columns: 50px minmax(0, 1fr) 36px; gap: 12px 10px; padding: 22px 0; }
+  #mchaps .mc-num { font-size: 36px; align-self: start; margin-top: 18px; }
+  #mchaps .ch-btn b { font-size: 21px; }
+  #mchaps .ch-btn small { font-size: 15px; }
+  #mchaps .mc-pv { grid-column: 1 / -1; grid-row: 2; height: 116px; }
+  #mchaps .ch-row.open .mc-pv { display: none; }
+  #mchaps .ch-chev { grid-row: 1; grid-column: 3; }
+  #mchaps .ch-row.ch-cta .ch-btn { grid-template-columns: minmax(0, 1fr) 36px; padding: 22px 6px 22px 18px; }
+  #mchaps .ch-cta .ch-chev { grid-column: 2; }
+}
