@@ -274,6 +274,34 @@ function arcCarFromModel(THREE, model, main, accent, ghost) {
   return car;
 }
 
+/* --- Graphisme 2.0 : casser la répétition des textures de sol. Deux bruits à grande échelle, calculés sur la position réelle
+   (aucune couture) : l'un fait varier la teinte par zones de 100 à 300 m, l'autre mélange la texture avec elle-même à une autre
+   échelle. Résultat : plus de motif qui se répète au loin, comme sur un vrai terrain. Coût : deux lectures de texture en plus. --- */
+let ARC_MACRO = null;
+function arcMacroTex(THREE) {
+  if (ARC_MACRO) return ARC_MACRO;
+  // Bruit fractal raccordable (grilles de valeurs aléatoires qui se répètent exactement sur 256 pixels)
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"), im = x.createImageData(256, 256); let sd = 7; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  const oct = [4, 8, 16, 32, 64].map((P) => { const g = Float32Array.from({ length: P * P }, r); return { P, g }; }), sm = (t) => t * t * (3 - 2 * t);
+  for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { let v = 0, a = 1, w = 0;
+    for (const { P, g } of oct) { const fx = i / 256 * P, fy = j / 256 * P, x0 = Math.floor(fx), y0 = Math.floor(fy), u = sm(fx - x0), q = sm(fy - y0), G = (a2, b2) => g[((b2 % P) * P) + (a2 % P)];
+      v += a * (G(x0, y0) * (1 - u) * (1 - q) + G(x0 + 1, y0) * u * (1 - q) + G(x0, y0 + 1) * (1 - u) * q + G(x0 + 1, y0 + 1) * u * q); w += a; a *= .55; }
+    const gq = Math.max(0, Math.min(255, (v / w - 0.5) * 2.4 * 128 + 128)), k = (j * 256 + i) * 4; im.data[k] = im.data[k + 1] = im.data[k + 2] = gq; im.data[k + 3] = 255; }
+  x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; return (ARC_MACRO = t);
+}
+function arcMacro(THREE, mat, { amp = 0.2, mix2 = 0.45, scale = 1 } = {}) {
+  if (!mat || mat.userData.macro) return mat; mat.userData.macro = true; const uM = { value: arcMacroTex(THREE) };
+  mat.onBeforeCompile = (sh) => { sh.uniforms.uMacro = uM;
+    sh.vertexShader = "varying vec3 vWpM;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vWpM = (modelMatrix * vec4(position, 1.0)).xyz;");
+    sh.fragmentShader = "uniform sampler2D uMacro; varying vec3 vWpM;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+      float mA = texture2D(uMacro, vWpM.xz * ${(0.0035 * scale).toFixed(5)}).r, mB = texture2D(uMacro, vWpM.xz * ${(0.021 * scale).toFixed(5)} + vec2(.37, .71)).r;
+      #ifdef USE_MAP
+        vec3 t2 = diffuse * texture2D(map, vMapUv * .29 + vec2(.31, .17)).rgb; diffuseColor.rgb = mix(diffuseColor.rgb, t2, smoothstep(.35, .65, mB) * ${mix2.toFixed(2)});
+      #endif
+      diffuseColor.rgb *= mix(${(1 - amp).toFixed(2)}, ${(1 + amp * 0.6).toFixed(2)}, mA);`); };
+  mat.customProgramCacheKey = () => "macro" + amp + mix2 + scale; mat.needsUpdate = true; return mat;
+}
+
 /* --- Voiture : les pièces fixes qui partagent une matière sont fusionnées en un seul objet (de ~110 objets à ~20 par voiture).
    Les roues, les ailerons mobiles et le feu arrière restent à part (ils bougent ou changent de couleur). --- */
 function arcMergeCar(THREE, car) {
@@ -1132,10 +1160,14 @@ async function arcOpen(cfg) {
     const load = (f, srgb, rx, ry) => new Promise((ok) => loader.load(`assets/tex/${f}.jpg`, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; ok(t); }, undefined, () => ok(null)));
     // Remplace la texture « ancienne » partout où elle sert (matières déjà converties en physiques comprises)
     const swap = (old, tex, extra = {}) => { if (!tex) return; scene.traverse((o) => { if (!o.isMesh) return; [].concat(o.material).forEach((m) => { if (m && m.map === old) { m.map = tex; Object.assign(m, extra); m.needsUpdate = true; } }); }); };
-    Promise.all([load("asphalt_track_diff", true, 3, 2), load("asphalt_track_nor_gl", false, 3, 2), load("sparse_grass_diff", true, grass.repeat.x * 4.5, grass.repeat.y * 4.5), load("gravel_floor_diff", true, 4, 1.5), load("concrete_floor_02_diff", true, 2, 1), load("concrete_floor_02_diff", true, pavement.repeat.x * 3, pavement.repeat.y * 3)])
-      .then(([asp, aspN, gr, gv, conc, pav]) => {
+    // Graphisme 2.0 : herbe et gravier Poly Haven avec relief (normale) et rugosité, et sol qui ne se répète plus (arcMacro)
+    const GS = 4.5, gRep = [grass.repeat.x * GS, grass.repeat.y * GS];
+    Promise.all([load("asphalt_track_diff", true, 3, 2), load("asphalt_track_nor_gl", false, 3, 2), load("ph_grass_ground_diff", true, ...gRep), load("ph_gravel_ground_01_diff", true, 4, 1.5), load("concrete_floor_02_diff", true, 2, 1), load("concrete_floor_02_diff", true, pavement.repeat.x * 3, pavement.repeat.y * 3),
+      load("ph_grass_ground_nor_gl", false, ...gRep), load("ph_gravel_ground_01_nor_gl", false, 4, 1.5), load("ph_gravel_ground_01_rough", false, 4, 1.5)])
+      .then(([asp, aspN, gr, gv, conc, pav, grN, gvN, gvR]) => {
         swap(asphalt, asp, aspN ? { normalMap: aspN, normalScale: new THREE.Vector2(0.6, 0.6), roughness: WET ? 0.35 : 0.85 } : {});
-        swap(grass, gr, { color: lin(0xa9dc86) }); swap(gravel, gv); swap(pavement, pav);   // herbe photo teintée vers le vert d'une pelouse de circuit
+        swap(grass, gr, { color: lin(0xb8d98f), ...(grN ? { normalMap: grN, normalScale: new THREE.Vector2(0.8, 0.8) } : {}) }); swap(gravel, gv, { color: lin(0xf2e6cf), ...(gvN ? { normalMap: gvN, roughnessMap: gvR, roughness: 1 } : {}) }); swap(pavement, pav);
+        scene.traverse((o) => { if (!o.isMesh || o.isInstancedMesh) return; const m = o.material; if (m && !Array.isArray(m) && (m.map === gr || m.map === gv || m.map === pav || o.userData.runoff)) arcMacro(THREE, m, { amp: m.map === gr ? 0.22 : 0.14 }); });
         if (conc) scene.traverse((o) => { if (o.isMesh && o.userData.runoff && o.material && !o.material.map) { o.material.map = conc; o.material.needsUpdate = true; } });
       }); }
   const fx = arcFx(THREE, scene, touch);
