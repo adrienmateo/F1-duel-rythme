@@ -2,6 +2,14 @@
 
 La plus récente en haut.
 
+## 2026-12-06 — Accueil animé (mix Apple + Airbnb)
+
+**Contexte :** la page d'accueil était jugée fade ; il fallait du dynamisme sans toucher aux couleurs.
+**Options étudiées :** récit façon Apple, cartes façon Airbnb, mélange des deux ; côtés en halos doux, en flux d'air, les deux ou rien ; feux à chaque visite ou une fois par jour ; cinq idées en plus (barre de progression, apparitions au défilement, lien bandeau-titre, carte « En piste maintenant », pied de page).
+**Décision :** mélange : arrivée façon Apple (feux plein écran une fois par jour, titre lettre par lettre, F1 sur le tracé du dernier GP) et cartes façon Airbnb (Reprendre, Prochain GP avec compte à rebours, GP récents). Carte du monde gardée sur ordinateur et reliée aux cartes. Halos doux sur les côtés. Barre du haut en pilule flottante comme le portfolio. Barre de progression, apparitions au défilement et « En piste maintenant » retenus. Bandeau aéro réservé et masqué tant que son animation n'est pas prête. Palette violette et halo inchangés. Accueil toujours sans résultat.
+**Écarté :** flux d'air sur les côtés (plus chargé) ; feux à chaque visite (lassant) ; lien bandeau-titre reporté à l'arrivée du bandeau ; pied de page soigné non retenu pour l'instant.
+**Trace :** artefact « Accueil · maquette animée (mix Apple + Airbnb) ».
+
 ## 2026-12-06 — Clarté des sections : panneaux (A)
 
 **Contexte :** sur la nouvelle page d'un GP, les sections ne se détachent pas assez ; le classement et le bas de page se perdent dans le fond. Le violet n'est pas en cause.

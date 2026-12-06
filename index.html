@@ -1890,6 +1890,180 @@ footer { padding: 16px 20px; margin-top: 16px; }
   #mchaps { padding: 16px 14px 4px; }
 }
 
+
+/* ======================= Accueil animé (décembre 2026) : accueil.js =======================
+   Palette violette et halo gardés. Barre du haut en pilule flottante (comme le portfolio), bandeau aéro réservé au-dessus. */
+@media (min-width: 1100px) { #home .home-in { max-width: 1180px; } }
+#home .home-in { padding-top: 12px; gap: 16px; }
+
+/* --- Barre du haut : pilule en verre dépoli, centrée, posée sur le bandeau quand il existe --- */
+#home .garde-scene { margin: 0; padding: 0; background: none; border: 0; clip-path: none; position: relative; }
+#home .garde-scene .home-top { width: max-content; max-width: 100%; margin: 0 auto; padding: 0 8px 0 16px; min-height: 56px; gap: 14px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent); -webkit-backdrop-filter: saturate(160%) blur(16px); backdrop-filter: saturate(160%) blur(16px);
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 16px; box-shadow: 0 8px 24px -16px rgba(30, 15, 70, .35); flex-wrap: nowrap; }
+#home .home-top .home-tools { flex-wrap: nowrap; }
+@media (max-width: 860px) { #home .garde-scene .home-top { width: 100%; padding: 0 6px 0 12px; } }
+@media (max-width: 640px) { #home .home-top .home-years button:not([aria-pressed="true"]) { display: none; } #home .home-top .home-coll { font-size: 0; gap: 0; padding: 0 10px; } }
+/* Bandeau aéro (animation à venir) : masqué tant qu'il est vide ; une fois rempli, la pilule flotte dessus */
+.hm-aero { height: 300px; margin: -12px -16px 0; background: linear-gradient(180deg, #fff, color-mix(in srgb, #fff 70%, var(--page))); border-bottom: 1px solid var(--line); overflow: hidden; }
+.hm-aero[hidden] { display: none; }
+#home .garde-scene:has(.hm-aero:not([hidden])) .home-top { position: absolute; top: 0; left: 0; right: 0; }
+@media (max-width: 640px) { .hm-aero { height: 150px; } #home .garde-scene:has(.hm-aero:not([hidden])) .home-top { position: static; margin-top: 12px; } }
+
+/* --- Héros --- */
+#home .garde { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: center; gap: 20px; padding: 40px 0 6px; justify-items: stretch; }
+#home .garde > * { grid-column: auto; }
+.hm-hero-t { display: grid; gap: 0; justify-items: start; min-width: 0; }
+.hm-kick { opacity: 0; }
+#home .garde-h { font: 900 clamp(44px, 6.6vw, 96px)/.92 var(--display); font-stretch: 125%; text-transform: uppercase; letter-spacing: -.01em; margin: 12px 0 18px; }
+.hm-ln { display: block; overflow: hidden; padding-bottom: .04em; }
+.hm-ln.acc { color: var(--accent); }
+.hm-ln .wd { display: inline-block; white-space: nowrap; }
+.hm-ln .ch { display: inline-block; opacity: 0; transform: translateY(110%) skewY(8deg); filter: blur(6px); }
+.home.go .hm-ln .ch { animation: hm-ch .7s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(var(--i) * 28ms + 80ms); }
+.hm-lap { display: inline-block; font: 700 .24em var(--mono); color: var(--muted); vertical-align: top; margin-left: .35em; letter-spacing: 0; transform: translateY(.45em); opacity: 0; font-variant-numeric: tabular-nums; }
+.hm-lap[hidden] { display: none; }
+.home.go .hm-lap { animation: hm-fade .4s 1.1s forwards; }
+#home .garde-p { font: 500 clamp(16px, 1.6vw, 19px)/1.5 var(--body); color: var(--ink-2); max-width: 520px; opacity: 0; transform: translateY(12px); }
+.hm-ctas { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 22px; opacity: 0; transform: translateY(12px); }
+#home .garde-cta { position: relative; overflow: hidden; font-size: 16px; padding: 12px 22px; min-height: 48px; }
+#home .garde-cta::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .35) 50%, transparent 70%); transform: translateX(-100%); animation: hm-shine 3.2s 2s infinite; pointer-events: none; }
+.hm-replay { min-height: 44px; border: 0; background: none; color: var(--ink); font: 600 14px var(--body); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; padding: 0 4px; }
+.home.go .hm-kick { animation: hm-fade .5s .05s forwards; }
+.home.go .garde-p { animation: hm-rise .6s .9s cubic-bezier(.2, .8, .2, 1) forwards; }
+.home.go .hm-ctas { animation: hm-rise .6s 1.05s cubic-bezier(.2, .8, .2, 1) forwards; }
+.hm-art { position: relative; width: 100%; max-width: 440px; aspect-ratio: 1; justify-self: center; opacity: 0; transform: scale(.9) rotate(-6deg); }
+.hm-art[hidden] { display: none; }
+.home.go .hm-art { animation: hm-art 1.1s .3s cubic-bezier(.2, .8, .2, 1) forwards; }
+.hm-art svg { width: 100%; height: 100%; overflow: visible; }
+.hm-edge { fill: none; stroke: color-mix(in srgb, var(--accent) 28%, transparent); stroke-width: 10; stroke-linejoin: round; }
+.hm-trk, .hm-trk2 { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; }
+.hm-art .hm-trk { stroke-dasharray: 100; stroke-dashoffset: 100; }
+.home.go .hm-art .hm-trk { animation: hm-draw 2s .5s cubic-bezier(.6, 0, .2, 1) forwards; }
+.hm-dash { fill: none; stroke: var(--page); stroke-width: .45; stroke-dasharray: 1.4 2.6; opacity: .8; }
+.hm-body { fill: #00A19C; } .hm-wing { fill: var(--page); }
+.hm-cap { position: absolute; left: 0; right: 0; bottom: -10px; text-align: center; font: 800 12px var(--display); font-stretch: 125%; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+@media (max-width: 860px) {
+  #home .garde { grid-template-columns: minmax(0, 1fr); padding-top: 26px; gap: 8px; }
+  .hm-art { max-width: 230px; margin-top: 8px; }
+  #home .garde-h { font-size: clamp(40px, 12.5vw, 64px); }
+}
+
+/* --- Tuiles --- */
+.hm-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.hm-tile { position: relative; display: block; text-align: left; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); font: inherit; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(40, 20, 90, .06), 0 14px 30px -18px rgba(40, 20, 90, .35); padding: 16px; overflow: hidden; transition: transform .3s, box-shadow .3s; }
+.hm-tile:hover { transform: translateY(-3px); box-shadow: 0 1px 2px rgba(40, 20, 90, .06), 0 22px 36px -18px rgba(91, 63, 196, .45); }
+.hm-tile > b { display: block; font: 800 18px var(--display); font-stretch: 112%; }
+.hm-tile small { display: block; color: var(--muted); font: 500 13px var(--body); margin-top: 2px; }
+.hm-tile svg { display: block; width: 100%; height: 92px; margin-top: 10px; overflow: visible; }
+.hm-l2 { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+#hm-duo .hm-trk2 { stroke-width: 8; }
+#home .hm-tile .garde-stats { border: 0; padding: 0; display: block; }
+#home .hm-tile .garde-stats > div { display: flex; flex-direction: column; gap: 4px; }
+#home .hm-tile .garde-stats b { font: 900 64px/.9 var(--display); font-stretch: 125%; color: var(--accent); }
+#home .hm-tile .garde-stats span { font: 800 18px/1.2 var(--display); font-stretch: 112%; letter-spacing: 0; text-transform: none; color: var(--ink); }
+#home .hm-tile .garde-stats[hidden] { display: none; }
+@media (max-width: 760px) {
+  .hm-tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 80%; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; padding: 4px 16px 12px; margin: 0 -16px; scrollbar-width: none; }
+  .hm-tiles::-webkit-scrollbar { display: none; }
+  .hm-tile { scroll-snap-align: start; }
+}
+:root[data-theme="dark"] .hm-tile, :root[data-theme="dark"] .hm-card { background: color-mix(in srgb, var(--surface) 92%, #fff); box-shadow: 0 12px 30px -16px rgba(0, 0, 0, .7); }
+
+/* --- Choisir : titre, cartes « À la une » --- */
+#home .home-gps { padding-top: 34px; }
+#home .home-gps .home-h { font: 900 clamp(30px, 4.6vw, 58px)/.95 var(--display); font-stretch: 125%; }
+.hm-sub { margin: 10px 0 0; font: 800 13px var(--display); font-stretch: 125%; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.hm-railwrap { position: relative; margin: 0 -16px; }
+.hm-railwrap[hidden] { display: none; }
+.hm-rail { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 14px 16px 40px; scroll-padding: 0 16px; scrollbar-width: none; }
+.hm-rail::-webkit-scrollbar { display: none; }
+.hm-rail > div { flex: none; scroll-snap-align: start; }
+.hm-card { display: block; width: 270px; padding: 0; text-align: left; font: inherit; color: var(--ink); border-radius: 22px; background: var(--surface); border: 1px solid var(--line); overflow: hidden;
+  box-shadow: 0 1px 2px rgba(40, 20, 90, .06), 0 20px 36px -20px rgba(40, 20, 90, .45); transition: transform .4s cubic-bezier(.2, .8, .2, 1), box-shadow .4s, opacity .6s, translate .6s cubic-bezier(.2, .8, .2, 1);
+  opacity: 0; translate: 0 30px; transition-delay: 0s, 0s, calc(var(--i, 0) * 70ms), calc(var(--i, 0) * 70ms); }
+button.hm-card { cursor: pointer; }
+.hm-card.in { opacity: 1; translate: 0 0; }
+.hm-card:hover, .hm-card.hl { box-shadow: 0 1px 2px rgba(40, 20, 90, .06), 0 30px 50px -22px rgba(91, 63, 196, .55); }
+.hm-pic { position: relative; display: block; height: 200px; background: radial-gradient(120% 90% at 30% 10%, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--surface-2)); }
+.hm-pic svg { position: absolute; inset: 22px; width: calc(100% - 44px); height: calc(100% - 44px); overflow: visible; }
+.hm-pic .hm-trk { stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 1.3s .2s cubic-bezier(.6, 0, .2, 1), stroke .3s; }
+.hm-card.in .hm-pic .hm-trk { stroke-dashoffset: 0; }
+.hm-card:hover .hm-pic .hm-trk, .hm-card.hl .hm-pic .hm-trk { stroke: var(--accent); }
+.hm-tag { position: absolute; left: 14px; top: 14px; z-index: 2; font: 800 11px var(--display); font-stretch: 125%; letter-spacing: .06em; text-transform: uppercase; background: var(--surface); color: var(--ink); padding: 6px 10px; border-radius: 20px; box-shadow: 0 2px 8px rgba(40, 20, 90, .15); }
+.hm-tag.acc { background: var(--accent); color: #fff; } .hm-tag.red { background: #E8002D; color: #fff; }
+.hm-tag.live::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #fff; margin-right: 6px; animation: hm-blink 1s infinite; }
+.hm-meta { display: block; padding: 14px 16px 16px; }
+.hm-meta b { display: block; font: 800 20px var(--display); font-stretch: 112%; }
+.hm-meta small { display: block; color: var(--muted); font: 500 12px var(--mono); margin-top: 2px; }
+.hm-card.resume .hm-pic { background: linear-gradient(150deg, var(--accent), #3b2690); }
+.hm-card.resume .hm-trk { stroke: #fff; } .hm-card.resume .hm-edge { stroke: rgba(255, 255, 255, .25); }
+.hm-card.resume:hover .hm-pic .hm-trk { stroke: #fff; }
+.hm-card.next .hm-pic { background: #1F1A2B; color: #fff; display: grid; place-items: center; }
+.hm-cd-n { display: flex; gap: 8px; font: 900 38px/1 var(--display); font-stretch: 125%; font-variant-numeric: tabular-nums; }
+.hm-cd-n span { text-align: center; } .hm-cd-n small { display: block; font: 600 11px var(--body); color: #a79fc2; margin-top: 4px; letter-spacing: .06em; }
+.hm-cd-n .sep { opacity: .35; }
+.hm-cd-live { margin: 0 24px; text-align: center; font: 600 14px/1.4 var(--body); color: #e6e1f5; }
+.hm-arrows { position: absolute; right: 16px; top: -50px; display: flex; gap: 8px; }
+.hm-arrows button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line), 0 4px 10px -6px rgba(40, 20, 90, .4); cursor: pointer; font-size: 18px; }
+@media (max-width: 760px) { .hm-arrows { display: none; } .hm-card { width: 76vw; max-width: 300px; } .hm-pic { height: 180px; } }
+/* Carte du monde : le point de la carte survolée pulse */
+#home-map .dot.hl .dv { fill: var(--accent); }
+#home-map .dot.hl .dh { fill: none; stroke: var(--accent); stroke-width: .6; animation: hm-pulse 1.2s infinite; transform-box: fill-box; transform-origin: center; }
+
+/* --- Apparitions au défilement --- */
+.hm-rv { opacity: 0; transform: translateY(24px); transition: opacity .7s cubic-bezier(.2, .8, .2, 1), transform .7s cubic-bezier(.2, .8, .2, 1); }
+.hm-rv.in { opacity: 1; transform: none; }
+.hm-tiles .hm-rv:nth-child(2) { transition-delay: .12s; } .hm-tiles .hm-rv:nth-child(3) { transition-delay: .24s; }
+.hm-tile.hm-rv.in:hover { transform: translateY(-3px); }
+
+/* --- Barre de progression --- */
+.hm-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 6; background: var(--accent); transform: scaleX(0); transform-origin: left; pointer-events: none; }
+
+/* --- Feux de départ (une fois par jour) --- */
+.hm-intro { position: fixed; inset: 0; z-index: 8; background: #1F1A2B; display: grid; place-items: center; cursor: pointer; transition: transform .7s cubic-bezier(.7, 0, .2, 1); }
+.hm-intro[hidden] { display: none; }
+.hm-intro.up { transform: translateY(-100%); }
+.hm-lights { display: flex; gap: clamp(10px, 2.4vw, 22px); }
+.hm-light { width: clamp(38px, 8vw, 64px); padding: 8px; border-radius: 12px; background: #120f19; box-shadow: inset 0 0 0 2px #2c2738; display: grid; gap: 8px; }
+.hm-light i { display: block; aspect-ratio: 1; border-radius: 50%; background: #2a2433; transition: background .08s, box-shadow .08s; }
+.hm-light.on i:nth-child(2) { background: #E8002D; box-shadow: 0 0 24px 4px rgba(232, 0, 45, .7); }
+.hm-intro small { position: absolute; bottom: 24px; color: #857D98; font: 600 12px var(--body); }
+
+/* --- Halos doux sur les côtés (ordinateur) --- */
+.hm-sides { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; display: none; }
+@media (min-width: 1000px) { .hm-sides { display: block; } }
+.hm-sides i { position: absolute; width: 34vw; height: 70vh; border-radius: 50%; filter: blur(80px); opacity: .55; }
+.hm-sides i:nth-child(1) { left: -16vw; top: 10vh; background: radial-gradient(closest-side, rgba(91, 63, 196, .55), transparent); animation: hm-s1 12s ease-in-out infinite alternate; }
+.hm-sides i:nth-child(2) { right: -16vw; top: 30vh; background: radial-gradient(closest-side, rgba(42, 120, 214, .4), transparent); animation: hm-s2 15s ease-in-out infinite alternate; }
+.hm-sides i:nth-child(3) { left: -12vw; bottom: -20vh; background: radial-gradient(closest-side, rgba(122, 46, 224, .4), transparent); animation: hm-s2 18s ease-in-out infinite alternate-reverse; }
+.hm-sides i:nth-child(4) { right: -12vw; top: -20vh; background: radial-gradient(closest-side, rgba(232, 0, 45, .14), transparent); animation: hm-s1 20s ease-in-out infinite alternate-reverse; }
+
+@keyframes hm-ch { to { opacity: 1; transform: none; filter: none; } }
+@keyframes hm-fade { to { opacity: 1; } }
+@keyframes hm-rise { to { opacity: 1; transform: none; } }
+@keyframes hm-art { to { opacity: 1; transform: none; } }
+@keyframes hm-draw { to { stroke-dashoffset: 0; } }
+@keyframes hm-shine { 0%, 70% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+@keyframes hm-blink { 50% { opacity: .2; } }
+@keyframes hm-pulse { 0% { opacity: .9; transform: scale(.6); } 100% { opacity: 0; transform: scale(2); } }
+@keyframes hm-s1 { to { transform: translate(4vw, 12vh) scale(1.15); } }
+@keyframes hm-s2 { to { transform: translate(-4vw, -10vh) scale(1.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .hm-kick, #home .garde-p, .hm-ctas, .hm-art, .hm-ln .ch, .hm-lap, .hm-rv, .hm-card { opacity: 1 !important; transform: none !important; translate: none !important; filter: none !important; animation: none !important; transition: none !important; }
+  .hm-art .hm-trk, .hm-pic .hm-trk { stroke-dashoffset: 0 !important; animation: none !important; }
+  .hm-sides i, #home .garde-cta::after, .hm-tag.live::before, #home-map .dot.hl .dh { animation: none !important; }
+}
+/* La rangée de cartes défile dans sa colonne sans élargir la page */
+#home .home-gps { grid-template-columns: minmax(0, 1fr); }
+#home .home-gps > * { min-width: 0; }
+#home .garde-champ { max-width: none; }
+/* Flèches sous la rangée, à droite ; masquées quand toutes les cartes tiennent */
+.hm-railwrap { display: flex; flex-direction: column; }
+.hm-arrows { position: static; order: 2; align-self: flex-end; margin: -24px 16px 0; }
+.hm-arrows[hidden] { display: none; }
+
 </style>
 </head>
 <body>
@@ -1928,23 +2102,35 @@ footer { padding: 16px 20px; margin-top: 16px; }
   </div>
 </section>
 <section class="home" id="home" aria-label="Choisir un Grand Prix" hidden>
+  <div class="hm-progress" id="hm-progress" aria-hidden="true"></div>
+  <div class="hm-intro" id="hm-intro" hidden><div class="hm-lights" aria-hidden="true"><div class="hm-light"><i></i><i></i></div><div class="hm-light"><i></i><i></i></div><div class="hm-light"><i></i><i></i></div><div class="hm-light"><i></i><i></i></div><div class="hm-light"><i></i><i></i></div></div><small>Touche pour passer</small></div>
+  <div class="hm-sides" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <div class="home-in">
-    <div class="garde-scene"><div class="home-top"><div class="brand home-brand"><span class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M4 17h7M9 12h10M6 7h12"/></svg></span>Duel de rythme</div><div class="home-tools"><button type="button" class="home-coll champ-open"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Championnat</button><button type="button" class="home-coll pk-open"><svg class="helm" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6c-4.9 0-8.4 3.6-8.4 8.5v4.1c0 3.4 2.4 6.2 5.5 6.2h5.8c3.1 0 5.5-2.8 5.5-6.2v-4.1c0-4.9-3.5-8.5-8.4-8.5z" fill="var(--surface)" stroke="currentColor" stroke-width="1.7"/><path d="M5.4 9.7h13.2v3.4c0 .8-.6 1.4-1.4 1.4H6.8c-.8 0-1.4-.6-1.4-1.4z" fill="currentColor"/><path d="M12 3v6.7" stroke="#e10600" stroke-width="2.2"/><path d="M10.2 18.3h3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Ma collection</button><div class="home-years" id="home-years" role="group" aria-label="Saison"></div></div></div><div class="garde-art" aria-hidden="true"></div></div>
+    <div class="garde-scene"><div class="hm-aero" id="hm-aero" hidden aria-hidden="true"></div><div class="home-top"><div class="brand home-brand"><span class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M4 17h7M9 12h10M6 7h12"/></svg></span>Duel de rythme</div><div class="home-tools"><button type="button" class="home-coll champ-open"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Championnat</button><button type="button" class="home-coll pk-open"><svg class="helm" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6c-4.9 0-8.4 3.6-8.4 8.5v4.1c0 3.4 2.4 6.2 5.5 6.2h5.8c3.1 0 5.5-2.8 5.5-6.2v-4.1c0-4.9-3.5-8.5-8.4-8.5z" fill="var(--surface)" stroke="currentColor" stroke-width="1.7"/><path d="M5.4 9.7h13.2v3.4c0 .8-.6 1.4-1.4 1.4H6.8c-.8 0-1.4-.6-1.4-1.4z" fill="currentColor"/><path d="M12 3v6.7" stroke="#e10600" stroke-width="2.2"/><path d="M10.2 18.3h3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>Ma collection</button><div class="home-years" id="home-years" role="group" aria-label="Saison"></div></div></div></div>
     <div class="garde">
-      <div class="garde-lights" id="garde-lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-      <h1 class="garde-h">La F1,<br>tour par tour</h1>
-      <p class="garde-p">Revis chaque Grand Prix par ses données et compare les pilotes de ton choix.</p>
-      <button type="button" class="btn garde-cta" id="garde-cta">Voir les Grands Prix</button>
-      <div class="garde-stats" id="garde-stats"><div><b data-to="0">0</b><span></span></div></div>
-      <div class="garde-champ" id="garde-champ" hidden></div>
+      <div class="hm-hero-t">
+        <div class="eyebrow hm-kick" id="hm-kick">La saison</div>
+        <h1 class="garde-h" aria-label="La F1, tour par tour"><span class="hm-ln" data-t="La F1,"></span><span class="hm-ln acc" data-t="tour par tour"></span></h1>
+        <p class="garde-p">Revis chaque Grand Prix par ses données : les moments clés, les duels, les stratégies. Puis compare les pilotes de ton choix.</p>
+        <div class="hm-ctas"><button type="button" class="btn garde-cta" id="garde-cta">Voir les Grands Prix</button><button type="button" class="hm-replay" id="hm-replay">Revoir l'arrivée</button></div>
+      </div>
+      <div class="hm-art" id="hm-art" aria-hidden="true"></div>
     </div>
+    <div class="hm-tiles" id="hm-tiles">
+      <button type="button" class="hm-tile hm-rv" data-go="list"><div class="garde-stats" id="garde-stats"><div><b data-to="0">0</b><span></span></div></div><small>Toute la saison, course par course.</small></button>
+      <button type="button" class="hm-tile hm-rv" data-go="list"><b>Rejoue la course</b><small>Les positions tour par tour.</small><svg viewBox="0 0 300 90" id="hm-lines" aria-hidden="true"></svg></button>
+      <button type="button" class="hm-tile hm-rv" data-go="list"><b>Compare deux pilotes</b><small>Sur le vrai tracé, secteur par secteur.</small><svg viewBox="0 0 120 120" id="hm-duo" aria-hidden="true"></svg></button>
+    </div>
+    <div class="garde-champ" id="garde-champ" hidden></div>
     <div class="halo home-halo" aria-hidden="true"><i></i><i></i><i></i></div>
     <section class="home-gps" id="home-gps" aria-label="Choisir un Grand Prix">
     <div class="eyebrow">Saison <span id="home-y"></span></div>
     <h2 class="home-h">Choisis ton Grand Prix</h2>
     <div class="home-mark" id="home-mark" aria-hidden="true"></div>
     <div class="home-season" id="home-season"></div>
-    <div class="home-map" id="home-map" hidden></div>
+    <div class="hm-railwrap" id="hm-railwrap" hidden><div class="hm-arrows"><button type="button" data-d="-1" aria-label="Cartes précédentes">‹</button><button type="button" data-d="1" aria-label="Cartes suivantes">›</button></div><div class="hm-rail" id="hm-rail" role="list" aria-label="À la une"></div></div>
+    <div class="home-map hm-rv" id="home-map" hidden></div>
+    <h3 class="hm-sub">Toute la saison</h3>
     <div class="home-tools" id="home-tools">
       <label class="hq"><span class="visually-hidden">Chercher un Grand Prix</span><input type="search" id="home-q" placeholder="Chercher un GP (Monaco, Brésil…)" autocomplete="off" enterkeyhint="search"></label>
       <button type="button" class="hq-b" id="home-first">Premier</button>
@@ -4344,6 +4530,192 @@ async function hcRun(tok) {
   setTimeout(() => { if (tok === HC.tok) hcArrive(); }, reduce ? 0 : 650);
 }
 
+/* ======================= Accueil animé (décembre 2026) =======================
+   Arrivée : feux plein écran une fois par jour, titre lettre par lettre, F1 qui tourne sur le tracé du dernier GP,
+   tuiles, cartes « À la une » (Reprendre, Prochain GP, GP récents) reliées à la carte du monde, apparitions au défilement,
+   barre de progression, halos doux sur les côtés (ordinateur). Aucun résultat affiché (accueil sans spoiler). */
+const HM = { raf: 0, lineT: 0, cdT: 0, io: null, laps: 0, lap: 1, t0: 0, next: null, built: false };
+const hmReduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const hmToday = () => new Date().toISOString().slice(0, 10);
+// Tracé normalisé dans un carré de 120 (chaîne vide si le tracé manque)
+function hmPath(r, size = 120, pad = 8) {
+  const ol = r && outlineOf(r); if (!ol || ol.length < 10) return "";
+  const m = outlineSvg(ol, size, size, pad, "x").match(/ d="([^"]+)"/); return m ? m[1] : "";
+}
+// Titre : une lettre par span (le mot ne se coupe jamais), délai croissant
+function hmTitle() {
+  if (HM.built) return; HM.built = true;
+  let i = 0;
+  $$("#home .hm-ln").forEach((l) => {
+    l.innerHTML = l.dataset.t.split(" ").map((w) => `<span class="wd">${[...w].map((c) => `<span class="ch" style="--i:${i++}">${esc(c)}</span>`).join("")}</span>`).join(" ");
+    l.setAttribute("aria-hidden", "true");
+  });
+  $("#home .hm-ln.acc")?.insertAdjacentHTML("beforeend", '<span class="hm-lap" id="hm-lap" hidden></span>');
+  $("#hm-replay")?.addEventListener("click", () => hmArrive(true));
+  $$("#hm-tiles .hm-tile").forEach((t) => t.addEventListener("click", () => $("#home-gps")?.scrollIntoView({ behavior: hmReduce() ? "auto" : "smooth", block: "start" })));
+  $$("#hm-railwrap .hm-arrows button").forEach((b) => b.addEventListener("click", () => $("#hm-rail").scrollBy({ left: +b.dataset.d * 600, behavior: hmReduce() ? "auto" : "smooth" })));
+  const home = $("#home");
+  home.addEventListener("scroll", () => { const p = home.scrollTop / Math.max(1, home.scrollHeight - home.clientHeight); $("#hm-progress").style.transform = `scaleX(${Math.min(1, p).toFixed(4)})`; }, { passive: true });
+  $("#hm-intro").addEventListener("click", hmGo);
+}
+// Apparitions au défilement (le défilement se fait dans #home)
+function hmReveal() {
+  const els = $$("#home .hm-rv:not(.in), #home .hm-card:not(.in)");
+  if (hmReduce() || !("IntersectionObserver" in window)) { els.forEach((e) => e.classList.add("in")); return; }
+  if (!HM.io) HM.io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); HM.io.unobserve(e.target); } }), { root: $("#home"), threshold: .12 });
+  els.forEach((e) => HM.io.observe(e));
+}
+/* --- Arrivée --- */
+function hmArrive(replay) {
+  hmTitle();
+  const home = $("#home"), intro = $("#hm-intro");
+  clearTimeout(HM.goT); (HM.lt || []).forEach(clearTimeout); HM.lt = [];
+  home.classList.remove("go");
+  let seen = ""; try { seen = localStorage.getItem("f1duel:intro") || ""; } catch {}
+  if (hmReduce() || (!replay && seen === hmToday())) { intro.hidden = true; return hmGo(); }
+  try { localStorage.setItem("f1duel:intro", hmToday()); } catch {}
+  home.scrollTop = 0;
+  const lights = [...intro.querySelectorAll(".hm-light")];
+  lights.forEach((l) => l.classList.remove("on")); intro.classList.remove("up"); intro.hidden = false;
+  lights.forEach((l, i) => HM.lt.push(setTimeout(() => l.classList.add("on"), 300 + i * 320)));
+  HM.goT = setTimeout(hmGo, 300 + lights.length * 320 + 500);
+}
+// Extinction des feux : le rideau monte, la page arrive
+function hmGo() {
+  clearTimeout(HM.goT); (HM.lt || []).forEach(clearTimeout); HM.lt = [];
+  const home = $("#home"), intro = $("#hm-intro");
+  intro.querySelectorAll(".hm-light").forEach((l) => l.classList.remove("on"));
+  if (!intro.hidden) { intro.classList.add("up"); setTimeout(() => { intro.hidden = true; intro.classList.remove("up"); }, hmReduce() ? 0 : 750); }
+  void home.offsetWidth; home.classList.add("go");
+  HM.t0 = 0; HM.lap = 1; hmLapText();
+  // Compteur de la première tuile
+  const num = $("#garde-stats [data-to]");
+  if (num) {
+    const to = +num.dataset.to || 0;
+    if (hmReduce()) num.textContent = to;
+    else { num.textContent = "0"; setTimeout(() => { const t0 = performance.now(), ease = (t) => 1 - Math.pow(1 - t, 4);
+      const tick = (now) => { const t = Math.min(1, (now - t0) / 1100); num.textContent = Math.round(to * ease(t)); if (t < 1) requestAnimationFrame(tick); else num.textContent = num.dataset.to; };
+      requestAnimationFrame(tick); }, 1000); }
+  }
+  setTimeout(hmLines, 1300);
+  hmReveal(); hmLoop();
+}
+/* --- Héros : F1 qui tourne sur le tracé du dernier GP, compteur de tours --- */
+function hmLapText() { const el = $("#hm-lap"); if (!el) return; el.hidden = !HM.laps; if (HM.laps) el.textContent = `T${HM.lap}/${HM.laps}`; }
+function hmArt(f) {
+  const box = $("#hm-art"), d = hmPath(f);
+  if (!d) { box.innerHTML = ""; box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = `<svg viewBox="0 0 120 120"><path d="${d}" class="hm-edge"/><path d="${d}" class="hm-trk" pathLength="100"/><path d="${d}" class="hm-dash" id="hm-tp"/>
+    <g id="hm-car"><rect x="-3.6" y="-1.3" width="7.2" height="2.6" rx="1.2" class="hm-body"/><rect x="2.4" y="-2.2" width="1.1" height="4.4" class="hm-wing"/><rect x="-3.8" y="-2.2" width="1.1" height="4.4" class="hm-wing"/></g></svg>
+    <div class="hm-cap">Dernier GP · ${esc(villeFr(f) || gpName(f))}</div>`;
+  HM.laps = 0; hmLapText();
+  gpHook(f).then((t) => { const n = +(String(t).match(/(\d+) tours/) || [])[1] || 0; if (RACES[RACES.length - 1] === f) { HM.laps = n; HM.lap = Math.min(HM.lap, n || 1); hmLapText(); } });
+}
+// Une seule boucle d'animation pour la voiture du héros et le duo de la tuile ; arrêtée hors de l'accueil
+function hmLoop() {
+  cancelAnimationFrame(HM.raf);
+  if (hmReduce()) { hmPlace(0); return; }
+  const step = (ts) => {
+    if (!NAV.home) { HM.raf = 0; return; }
+    if (!HM.t0) HM.t0 = ts;
+    const u = (ts - HM.t0) / 7000; hmPlace(u);
+    if (HM.laps) { const n = Math.min(HM.laps, 1 + Math.floor(u)); if (n !== HM.lap) { HM.lap = n; hmLapText(); } }
+    HM.raf = requestAnimationFrame(step);
+  };
+  HM.raf = requestAnimationFrame(step);
+}
+function hmPlace(u) {
+  const tp = $("#hm-tp"), car = $("#hm-car");
+  if (tp && car) { const L = tp.getTotalLength(), f = u % 1, a = tp.getPointAtLength(f * L), b = tp.getPointAtLength(((f + .004) % 1) * L);
+    car.setAttribute("transform", `translate(${a.x.toFixed(2)} ${a.y.toFixed(2)}) rotate(${(Math.atan2(b.y - a.y, b.x - a.x) * 57.3).toFixed(1)})`); }
+  const dp = $("#hm-dp"), d1 = $("#hm-d1"), d2 = $("#hm-d2");
+  if (dp && d1 && d2) { const L = dp.getTotalLength(), v = u * .58, a = dp.getPointAtLength((v % 1) * L), b = dp.getPointAtLength(((v * .982) % 1) * L);
+    d1.setAttribute("cx", a.x.toFixed(2)); d1.setAttribute("cy", a.y.toFixed(2)); d2.setAttribute("cx", b.x.toFixed(2)); d2.setAttribute("cy", b.y.toFixed(2)); }
+}
+/* --- Tuiles : positions qui se dessinent (illustration), deux pilotes sur un vrai tracé --- */
+function hmTiles(f) {
+  const S = $("#hm-lines"), cols = ["var(--accent)", "#00A19C", "#FF8000", "#E8002D"];
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  S.innerHTML = cols.map((c, k) => { let y = 15 + k * 20, d = "M0 " + y; for (let x = 20; x <= 300; x += 20) { if (rnd() < .22) y = Math.max(10, Math.min(80, y + (rnd() < .5 ? -20 : 20))); d += ` L${x} ${y}`; }
+    return `<path d="${d}" stroke="${c}" pathLength="100" class="hm-l2"/>`; }).join("");
+  const D = $("#hm-duo"), other = RACES[RACES.length - 2] || f, d = hmPath(other);
+  D.innerHTML = d ? `<path d="${d}" class="hm-trk2" id="hm-dp"/><circle r="5" fill="#00A19C" id="hm-d1"/><circle r="5" fill="#FF8000" id="hm-d2"/>` : "";
+}
+function hmLines() {
+  clearInterval(HM.lineT);
+  const draw = () => $$("#hm-lines .hm-l2").forEach((p, k) => { p.style.transition = "none"; p.style.strokeDashoffset = 100;
+    requestAnimationFrame(() => requestAnimationFrame(() => { p.style.transition = `stroke-dashoffset 1.8s ${k * .12}s ease-out`; p.style.strokeDashoffset = 0; })); });
+  if (hmReduce()) { $$("#hm-lines .hm-l2").forEach((p) => (p.style.strokeDashoffset = 0)); return; }
+  draw(); HM.lineT = setInterval(() => { if (NAV.home) draw(); }, 5200);
+}
+/* --- Cartes « À la une » --- */
+function hmRemember(r, c) { try { localStorage.setItem("f1duel:reprendre", JSON.stringify({ sk: r.session_key, c: c || "", t: Date.now() })); } catch {} }
+function hmResume() { try { return JSON.parse(localStorage.getItem("f1duel:reprendre")) || null; } catch { return null; } }
+// État du prochain GP : en piste (pendant la course), ce week-end (moins de 3 jours), ou compte à rebours
+function hmNextState(r) {
+  const t = new Date(r.date_start).getTime(), now = Date.now();
+  if (now >= t && now <= t + 2.5 * 36e5) return "live";
+  if (t - now <= 3 * 864e5) return "week";
+  return "far";
+}
+function hmCountdown() {
+  const el = $("#hm-cd"), r = HM.next; if (!el || !r) return;
+  const st = hmNextState(r), tag = $("#hm-next-tag");
+  if (tag) { tag.className = "hm-tag red" + (st === "live" ? " live" : ""); tag.textContent = st === "live" ? "En piste maintenant" : st === "week" ? "Ce week-end" : "Prochain GP"; }
+  if (st === "live") { el.innerHTML = `<p class="hm-cd-live">La course est en cours. Elle sera ici après l'arrivée.</p>`; return; }
+  let s = Math.max(0, Math.floor((new Date(r.date_start) - Date.now()) / 1000));
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p = (v) => String(v).padStart(2, "0");
+  const parts = d ? [[d, "J"], [p(h), "H"], [p(m), "MIN"]] : [[p(h), "H"], [p(m), "MIN"], [p(x), "S"]];
+  el.innerHTML = `<div class="hm-cd-n">${parts.map(([v, k]) => `<span>${v}<small>${k}</small></span>`).join('<span class="sep">:</span>')}</div>`;
+}
+function hmRail(all, next, f) {
+  const wrap = $("#hm-railwrap"), rail = $("#hm-rail");
+  clearInterval(HM.cdT); HM.next = next;
+  if (!f) { wrap.hidden = true; rail.innerHTML = ""; return; }
+  const pic = (r) => { const d = hmPath(r); return d ? `<svg viewBox="0 0 120 120" aria-hidden="true"><path d="${d}" class="hm-edge"/><path d="${d}" class="hm-trk" pathLength="100"/></svg>` : ""; };
+  const small = (r) => `${dateFr(r.date_start)}${r.location ? " · " + esc(villeFr(r)) : ""}`;
+  const cards = [];
+  const res = hmResume(), rr = res && RACES.find((x) => x.session_key === res.sk);
+  if (rr) { const ch = CHAPTERS.find((c) => c.id === res.c);
+    cards.push(`<div role="listitem"><button type="button" class="hm-card resume" data-sk="${rr.session_key}" data-k="${rr.session_key}" data-c="${esc(res.c)}"><span class="hm-pic"><span class="hm-tag">Reprendre</span>${pic(rr)}</span><span class="hm-meta"><b>${esc(gpName(rr))}</b><small>${ch ? esc(ch.k) : "Le GP en 30 secondes"}</small></span></button></div>`); }
+  if (next) cards.push(`<div role="listitem"><div class="hm-card next" data-k="${next.session_key}"><span class="hm-pic"><span class="hm-tag red" id="hm-next-tag">Prochain GP</span><span class="hm-cd" id="hm-cd"></span></span><span class="hm-meta"><b>${esc(gpName(next))}</b><small>${small(next)}</small></span></div></div>`);
+  RACES.slice().reverse().slice(0, 10).forEach((r, i) => {
+    cards.push(`<div role="listitem"><button type="button" class="hm-card" data-sk="${r.session_key}" data-k="${r.session_key}"><span class="hm-pic"><span class="hm-tag${i ? "" : " acc"}">${i ? "Manche " + (RACES.indexOf(r) + 1) : "Nouveau"}</span>${pic(r)}</span><span class="hm-meta"><b>${esc(gpName(r))}</b><small>${small(r)}</small></span></button></div>`);
+  });
+  rail.innerHTML = cards.join(""); wrap.hidden = false; rail.scrollLeft = 0;
+  rail.querySelectorAll(".hm-card").forEach((c, i) => c.style.setProperty("--i", Math.min(i, 6)));
+  rail.querySelectorAll("button.hm-card").forEach((b) => b.addEventListener("click", () => { const r = RACES.find((x) => x.session_key === +b.dataset.sk); if (!r) return; navGo("#" + slugOf(r) + (b.dataset.c ? "/" + b.dataset.c : "")); }));
+  // Inclinaison 3D au survol (souris) et lien avec la carte du monde
+  rail.querySelectorAll(".hm-card").forEach((c) => {
+    c.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse" || hmReduce()) return; const b = c.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - .5, y = (e.clientY - b.top) / b.height - .5;
+      c.style.transform = `perspective(800px) rotateY(${(x * 10).toFixed(2)}deg) rotateX(${(-y * 10).toFixed(2)}deg) translateY(-6px)`; });
+    c.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") hmHl(c.dataset.k); });
+    c.addEventListener("pointerleave", () => { c.style.transform = ""; hmHl(null); });
+  });
+  const ar = $("#hm-railwrap .hm-arrows"); requestAnimationFrame(() => { ar.hidden = rail.scrollWidth <= rail.clientWidth + 4; });
+  if (next) { hmCountdown(); HM.cdT = setInterval(() => { if (NAV.home) hmCountdown(); }, 1000); }
+  hmReveal();
+}
+// Carte survolée : son point pulse sur la carte du monde (et inversement, la carte de la rangée s'éclaire)
+function hmHl(k, fromMap) {
+  $$("#home-map .dot").forEach((g) => g.classList.toggle("hl", !!k && g.dataset.k === String(k)));
+  $$("#hm-rail .hm-card").forEach((c) => c.classList.toggle("hl", !!k && c.dataset.k === String(k)));
+  const g = k && $(`#home-map .dot[data-k="${k}"]`);
+  if (typeof mapFit === "function") mapFit();
+  if (!fromMap && typeof mapTip === "function") mapTip(g || null);
+  if (fromMap && k) { const c = $(`#hm-rail .hm-card[data-k="${k}"]`), rail = $("#hm-rail"); if (c && rail) rail.scrollTo({ left: c.parentElement.offsetLeft - 4, behavior: hmReduce() ? "auto" : "smooth" }); }
+}
+/* --- Point d'entrée, appelé par renderHome --- */
+function hmRender(all, next, f) {
+  hmTitle();
+  const n = (all || []).length;
+  $("#hm-kick").textContent = f ? `Saison ${f.year} · ${n} Grand${n > 1 ? "s" : ""} Prix` : "La saison";
+  if (f) { hmArt(f); hmTiles(f); } else { $("#hm-art").innerHTML = ""; }
+  hmRail(all, next, f);
+  if (NAV.home && $("#home").classList.contains("go")) { hmReveal(); hmLoop(); hmLines(); }
+}
+
 /* ======================= Parcours : accueil « Choisis ton Grand Prix », adresses, chapitres plein écran sur mobile ======================= */
 // Adresses : #<lieu>-<année> pour un GP, #<lieu>-<année>/<chapitre> pour un chapitre (mobile).
 // Le bouton retour du navigateur ou du téléphone suit toujours le parcours.
@@ -4416,19 +4788,10 @@ function renderGarde() {
     $("#gc-toggle").addEventListener("click", () => { champSet(!seen); renderGarde(); });
   }).catch(() => { box.hidden = true; });
 }
-// Feux un par un, éteints ensemble, puis le compteur monte : une seule fois par chargement de page
+// Arrivée sur l'accueil (feux plein écran une fois par jour, titre lettre par lettre, compteur) : accueil.js
 function gardeIntro() {
   if (NAV.introDone || !RACES.length) return; NAV.introDone = true;
-  const lights = [...$$("#garde-lights i")], num = $("#garde-stats [data-to]");
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const to = +num.dataset.to || 0; num.textContent = "0";
-  lights.forEach((l, i) => setTimeout(() => l.classList.add("on"), 200 * (i + 1)));
-  setTimeout(() => {
-    lights.forEach((l) => l.classList.remove("on"));
-    const t0 = performance.now(), ease = (t) => 1 - Math.pow(1 - t, 4);
-    const tick = (now) => { const t = Math.min(1, (now - t0) / 1100); num.textContent = Math.round(to * ease(t)); if (t < 1) requestAnimationFrame(tick); else num.textContent = num.dataset.to; };
-    requestAnimationFrame(tick);
-  }, 200 * lights.length + 300);
+  hmArrive();
 }
 $("#garde-cta")?.addEventListener("click", () => $("#home-gps")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
 function renderHome() {
@@ -4447,7 +4810,7 @@ function renderHome() {
   }));
   $("#home-y").textContent = $("#year").value;
   renderGarde();
-  if (!RACES.length) { $("#home-row").innerHTML = `<p class="home-empty">Aucun Grand Prix disponible pour le moment.</p>`; $("#home-pick").innerHTML = ""; $("#home-season").innerHTML = ""; $("#home-mark").innerHTML = ""; renderMap([]); $("#home-tools").hidden = true; return; }
+  if (!RACES.length) { hmRender([], null, null); $("#home-row").innerHTML = `<p class="home-empty">Aucun Grand Prix disponible pour le moment.</p>`; $("#home-pick").innerHTML = ""; $("#home-season").innerHTML = ""; $("#home-mark").innerHTML = ""; renderMap([]); $("#home-tools").hidden = true; return; }
   $("#home-tools").hidden = false;
   // Aucun résultat sur l'accueil (pas de spoiler) : le vainqueur se découvre sur la page du GP
   const f = RACES[RACES.length - 1];
@@ -4471,6 +4834,7 @@ function renderHome() {
     ? `<div role="listitem"><button type="button" class="gp${r === f ? " last" : ""}" data-sk="${r.session_key}"><small>${mois(r)}${r === f ? " · dernier" : ""}</small>${outlineSvg(outlineOf(r), 64, 40, 4, "gp-map")}<b>${esc(gpName(r))}</b></button></div>`
     : `<div role="listitem"><span class="gp soon" aria-disabled="true"><small>${mois(r)} · à venir</small>${outlineSvg(outlineOf(r), 64, 40, 4, "gp-map")}<b>${esc(gpName(r))}</b></span></div>`).join("");
   $$("#home-row .gp[data-sk]").forEach((b) => b.addEventListener("click", () => pickGP(b.dataset.sk)));
+  hmRender(all, next, f);
   pickGP(RACES.some((r) => r.session_key === NAV.pick) ? NAV.pick : f.session_key);
 }
 // Recherche sans accents ni majuscules, parmi les GP courus
@@ -4589,9 +4953,9 @@ function mapFit() {
   const k = MAP.vb[2] / w;
   svg.setAttribute("viewBox", MAP.vb.map((v) => +v.toFixed(3)).join(" "));
   svg.querySelectorAll(".dot").forEach((g) => {
-    const on = g.classList.contains("on"), run = g.classList.contains("run"), ring = on || g.classList.contains("foc");
+    const on = g.classList.contains("on"), run = g.classList.contains("run"), hl = g.classList.contains("hl"), ring = on || hl || g.classList.contains("foc");
     g.querySelector(".dh").setAttribute("r", (ring ? 12 : 0) * k);
-    const v = g.querySelector(".dv"); v.setAttribute("r", (on ? 6.5 : run ? 5 : 4) * k); v.setAttribute("stroke-width", 1.5 * k);
+    const v = g.querySelector(".dv"); v.setAttribute("r", (on || hl ? 6.5 : run ? 5 : 4) * k); v.setAttribute("stroke-width", 1.5 * k);
   });
   if (MAP.tipG && MAP.tipG.isConnected) mapTip(MAP.tipG);
 }
@@ -4624,7 +4988,7 @@ function renderMap(all) {
     cancelAnimationFrame(MAP.raf); clearTimeout(MAP.tm); MAP.vb = MAP_VIEWS[MAP.view].slice();
     const dots = pts.map((p) => {
       const [x, y] = xy(p.c), done = RACES.includes(p.r), t = `R${String((done ? RACES.indexOf(p.r) : p.i) + 1).padStart(2, "0")} · ${gpName(p.r)} · ${dateFr(p.r.date_start)}`;
-      return `<g class="dot ${done ? "run" : "soon"}${p.r === last ? " last" : ""}" data-t="${esc(t)}"${done ? ` data-sk="${p.r.session_key}" tabindex="0" role="button" aria-label="${esc(t)}"` : ""}><circle class="dh" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="0"/><circle class="dv" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="5"/></g>`;
+      return `<g class="dot ${done ? "run" : "soon"}${p.r === last ? " last" : ""}" data-k="${p.r.session_key}" data-t="${esc(t)}"${done ? ` data-sk="${p.r.session_key}" tabindex="0" role="button" aria-label="${esc(t)}"` : ""}><circle class="dh" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="0"/><circle class="dv" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="5"/></g>`;
     }).join("");
     const line = pts.map((p) => xy(p.c).map((v) => v.toFixed(1)).join(",")).join(" ");
     box.hidden = false;
@@ -4635,8 +4999,9 @@ function renderMap(all) {
     const focused = () => svg.querySelector(".dot.foc");
     // Souris : un seul gestionnaire, le point le plus proche du pointeur gagne (voisins serrés à l'échelle du monde)
     // Survol : le point clicable voisin passe avant un GP à venir (qui reste visible s'il est seul à portée)
-    svg.addEventListener("pointermove", (e) => { const c = mapNearest(e, true), g = c || mapNearest(e); svg.style.cursor = c ? "pointer" : ""; mapTip(g || focused()); });
-    svg.addEventListener("pointerleave", () => { svg.style.cursor = ""; mapTip(focused()); });
+    svg.addEventListener("pointermove", (e) => { const c = mapNearest(e, true), g = c || mapNearest(e); svg.style.cursor = c ? "pointer" : ""; mapTip(g || focused());
+      const k = g ? g.dataset.k : null; if (k !== MAP.hlK) { MAP.hlK = k; hmHl(k, true); } });
+    svg.addEventListener("pointerleave", () => { svg.style.cursor = ""; mapTip(focused()); MAP.hlK = null; hmHl(null, true); });
     svg.addEventListener("click", (e) => { const g = mapNearest(e, true); if (g) pickGP(g.dataset.sk); });
     svg.querySelectorAll(".dot").forEach((g) => {
       g.addEventListener("focus", () => { if (!g.matches(":focus-visible")) return; g.classList.add("foc"); mapFit(); mapTip(g); });
@@ -4815,6 +5180,7 @@ async function navRoute() {
     if (!(navLoading && navLoading.sk === r.session_key)) { navLoading = { sk: r.session_key, p: loadGP(r.session_key) }; navLoading.p.finally(() => { if (navLoading?.sk === r.session_key) { navLoading = null; document.body.classList.remove("gp-wait"); } }); }
   }
   if (c) openChapter(c); else closeChapter();
+  hmRemember(r, c);
 }
 addEventListener("popstate", navRoute);
 // Liens internes (menu du haut, raccourcis) : un chapitre s'ouvre, le reste défile jusqu'à la bonne partie

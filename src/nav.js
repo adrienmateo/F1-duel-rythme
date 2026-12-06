@@ -71,19 +71,10 @@ function renderGarde() {
     $("#gc-toggle").addEventListener("click", () => { champSet(!seen); renderGarde(); });
   }).catch(() => { box.hidden = true; });
 }
-// Feux un par un, éteints ensemble, puis le compteur monte : une seule fois par chargement de page
+// Arrivée sur l'accueil (feux plein écran une fois par jour, titre lettre par lettre, compteur) : accueil.js
 function gardeIntro() {
   if (NAV.introDone || !RACES.length) return; NAV.introDone = true;
-  const lights = [...$$("#garde-lights i")], num = $("#garde-stats [data-to]");
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const to = +num.dataset.to || 0; num.textContent = "0";
-  lights.forEach((l, i) => setTimeout(() => l.classList.add("on"), 200 * (i + 1)));
-  setTimeout(() => {
-    lights.forEach((l) => l.classList.remove("on"));
-    const t0 = performance.now(), ease = (t) => 1 - Math.pow(1 - t, 4);
-    const tick = (now) => { const t = Math.min(1, (now - t0) / 1100); num.textContent = Math.round(to * ease(t)); if (t < 1) requestAnimationFrame(tick); else num.textContent = num.dataset.to; };
-    requestAnimationFrame(tick);
-  }, 200 * lights.length + 300);
+  hmArrive();
 }
 $("#garde-cta")?.addEventListener("click", () => $("#home-gps")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }));
 function renderHome() {
@@ -102,7 +93,7 @@ function renderHome() {
   }));
   $("#home-y").textContent = $("#year").value;
   renderGarde();
-  if (!RACES.length) { $("#home-row").innerHTML = `<p class="home-empty">Aucun Grand Prix disponible pour le moment.</p>`; $("#home-pick").innerHTML = ""; $("#home-season").innerHTML = ""; $("#home-mark").innerHTML = ""; renderMap([]); $("#home-tools").hidden = true; return; }
+  if (!RACES.length) { hmRender([], null, null); $("#home-row").innerHTML = `<p class="home-empty">Aucun Grand Prix disponible pour le moment.</p>`; $("#home-pick").innerHTML = ""; $("#home-season").innerHTML = ""; $("#home-mark").innerHTML = ""; renderMap([]); $("#home-tools").hidden = true; return; }
   $("#home-tools").hidden = false;
   // Aucun résultat sur l'accueil (pas de spoiler) : le vainqueur se découvre sur la page du GP
   const f = RACES[RACES.length - 1];
@@ -126,6 +117,7 @@ function renderHome() {
     ? `<div role="listitem"><button type="button" class="gp${r === f ? " last" : ""}" data-sk="${r.session_key}"><small>${mois(r)}${r === f ? " · dernier" : ""}</small>${outlineSvg(outlineOf(r), 64, 40, 4, "gp-map")}<b>${esc(gpName(r))}</b></button></div>`
     : `<div role="listitem"><span class="gp soon" aria-disabled="true"><small>${mois(r)} · à venir</small>${outlineSvg(outlineOf(r), 64, 40, 4, "gp-map")}<b>${esc(gpName(r))}</b></span></div>`).join("");
   $$("#home-row .gp[data-sk]").forEach((b) => b.addEventListener("click", () => pickGP(b.dataset.sk)));
+  hmRender(all, next, f);
   pickGP(RACES.some((r) => r.session_key === NAV.pick) ? NAV.pick : f.session_key);
 }
 // Recherche sans accents ni majuscules, parmi les GP courus
@@ -244,9 +236,9 @@ function mapFit() {
   const k = MAP.vb[2] / w;
   svg.setAttribute("viewBox", MAP.vb.map((v) => +v.toFixed(3)).join(" "));
   svg.querySelectorAll(".dot").forEach((g) => {
-    const on = g.classList.contains("on"), run = g.classList.contains("run"), ring = on || g.classList.contains("foc");
+    const on = g.classList.contains("on"), run = g.classList.contains("run"), hl = g.classList.contains("hl"), ring = on || hl || g.classList.contains("foc");
     g.querySelector(".dh").setAttribute("r", (ring ? 12 : 0) * k);
-    const v = g.querySelector(".dv"); v.setAttribute("r", (on ? 6.5 : run ? 5 : 4) * k); v.setAttribute("stroke-width", 1.5 * k);
+    const v = g.querySelector(".dv"); v.setAttribute("r", (on || hl ? 6.5 : run ? 5 : 4) * k); v.setAttribute("stroke-width", 1.5 * k);
   });
   if (MAP.tipG && MAP.tipG.isConnected) mapTip(MAP.tipG);
 }
@@ -279,7 +271,7 @@ function renderMap(all) {
     cancelAnimationFrame(MAP.raf); clearTimeout(MAP.tm); MAP.vb = MAP_VIEWS[MAP.view].slice();
     const dots = pts.map((p) => {
       const [x, y] = xy(p.c), done = RACES.includes(p.r), t = `R${String((done ? RACES.indexOf(p.r) : p.i) + 1).padStart(2, "0")} · ${gpName(p.r)} · ${dateFr(p.r.date_start)}`;
-      return `<g class="dot ${done ? "run" : "soon"}${p.r === last ? " last" : ""}" data-t="${esc(t)}"${done ? ` data-sk="${p.r.session_key}" tabindex="0" role="button" aria-label="${esc(t)}"` : ""}><circle class="dh" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="0"/><circle class="dv" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="5"/></g>`;
+      return `<g class="dot ${done ? "run" : "soon"}${p.r === last ? " last" : ""}" data-k="${p.r.session_key}" data-t="${esc(t)}"${done ? ` data-sk="${p.r.session_key}" tabindex="0" role="button" aria-label="${esc(t)}"` : ""}><circle class="dh" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="0"/><circle class="dv" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="5"/></g>`;
     }).join("");
     const line = pts.map((p) => xy(p.c).map((v) => v.toFixed(1)).join(",")).join(" ");
     box.hidden = false;
@@ -290,8 +282,9 @@ function renderMap(all) {
     const focused = () => svg.querySelector(".dot.foc");
     // Souris : un seul gestionnaire, le point le plus proche du pointeur gagne (voisins serrés à l'échelle du monde)
     // Survol : le point clicable voisin passe avant un GP à venir (qui reste visible s'il est seul à portée)
-    svg.addEventListener("pointermove", (e) => { const c = mapNearest(e, true), g = c || mapNearest(e); svg.style.cursor = c ? "pointer" : ""; mapTip(g || focused()); });
-    svg.addEventListener("pointerleave", () => { svg.style.cursor = ""; mapTip(focused()); });
+    svg.addEventListener("pointermove", (e) => { const c = mapNearest(e, true), g = c || mapNearest(e); svg.style.cursor = c ? "pointer" : ""; mapTip(g || focused());
+      const k = g ? g.dataset.k : null; if (k !== MAP.hlK) { MAP.hlK = k; hmHl(k, true); } });
+    svg.addEventListener("pointerleave", () => { svg.style.cursor = ""; mapTip(focused()); MAP.hlK = null; hmHl(null, true); });
     svg.addEventListener("click", (e) => { const g = mapNearest(e, true); if (g) pickGP(g.dataset.sk); });
     svg.querySelectorAll(".dot").forEach((g) => {
       g.addEventListener("focus", () => { if (!g.matches(":focus-visible")) return; g.classList.add("foc"); mapFit(); mapTip(g); });
@@ -470,6 +463,7 @@ async function navRoute() {
     if (!(navLoading && navLoading.sk === r.session_key)) { navLoading = { sk: r.session_key, p: loadGP(r.session_key) }; navLoading.p.finally(() => { if (navLoading?.sk === r.session_key) { navLoading = null; document.body.classList.remove("gp-wait"); } }); }
   }
   if (c) openChapter(c); else closeChapter();
+  hmRemember(r, c);
 }
 addEventListener("popstate", navRoute);
 // Liens internes (menu du haut, raccourcis) : un chapitre s'ouvre, le reste défile jusqu'à la bonne partie
