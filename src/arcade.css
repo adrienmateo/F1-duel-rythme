@@ -182,10 +182,11 @@ html.arc-lock, html.arc-lock body { overflow: hidden !important; overscroll-beha
 #arc .a-board:empty { display: none; }
 #arc .a-board h3 { margin: 0; font: 10px var(--arc-pix); color: var(--arc-gold); }
 #arc .a-top { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
-#arc .a-top li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 6px; background: var(--arc-panel); border: 1px solid var(--arc-line); font-size: 14px; }
+#arc .a-top li { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 10px; align-items: center; padding: 6px 10px; border-radius: 6px; background: var(--arc-panel); border: 1px solid var(--arc-line); font-size: 14px; }
 #arc .a-top li span { font: 9px var(--arc-pix); color: var(--arc-mute); }
 #arc .a-top li b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #arc .a-top li em { font-style: normal; font-variant-numeric: tabular-nums; }
+#arc .a-top li .a-lv { font-size: 11px; color: var(--arc-mute); }
 #arc .a-top li.me { border-color: var(--arc-gold); background: rgba(242,194,0,.12); }
 #arc .a-top li.a-load { display: block; color: var(--arc-mute); }
 #arc .a-send { display: flex; gap: 8px; flex-wrap: wrap; }

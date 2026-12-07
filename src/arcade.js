@@ -1521,16 +1521,16 @@ async function arcOpen(cfg) {
   // Classement : top 10 du circuit et du niveau choisis ; à l'arrivée, on peut envoyer son temps avec un pseudo
   let boardT = null, boardSent = false;
   function fillTop(el, rows, hi) {
-    el.querySelector(".a-top").innerHTML = rows.length ? rows.map((r, k) => `<li class="${hi != null && r.ms === hi ? "me" : ""}"><span>${k + 1}</span><b>${esc2(r.name)}</b><em>${fmt(r.ms / 1000)}</em></li>`).join("")
+    el.querySelector(".a-top").innerHTML = rows.length ? rows.map((r, k) => `<li class="${hi != null && r.ms === hi ? "me" : ""}"><span>${k + 1}</span><b>${esc2(r.name)}</b>${ARC_LVLS[r.lvl] ? `<small class="a-lv">${ARC_LVLS[r.lvl][0]}</small>` : "<small></small>"}<em>${fmt(r.ms / 1000)}</em></li>`).join("")
       : `<li class="a-load">Aucun temps pour l'instant : sois le premier.</li>`;
   }
   async function renderBoard(el, mine) {
     const c = cfg.circuitId || "x", l = set.lvl;
     if (mine != null) { boardT = mine; boardSent = false; }
-    el.innerHTML = `<h3>CLASSEMENT · ${esc2(cfg.circuit.toUpperCase())} · ${ARC_LVLS[l][0].toUpperCase()}</h3><ol class="a-top"><li class="a-load">Chargement…</li></ol>`
+    el.innerHTML = `<h3>CLASSEMENT · ${esc2(cfg.circuit.toUpperCase())}</h3><ol class="a-top"><li class="a-load">Chargement…</li></ol>`
       + (mine != null ? `<div class="a-send"><input type="text" maxlength="16" placeholder="Ton pseudo" aria-label="Ton pseudo" autocomplete="nickname"><button class="a-btn" data-a="boardsend">Envoyer mon temps</button></div>` : "") + `<p class="a-hint" data-k="bnote"></p>`;
     const inp = el.querySelector("input"); if (inp) { try { inp.value = localStorage.getItem(ARC_PSEUDO) || ""; } catch {} }
-    try { const r = await arcBoardTop(c, l); fillTop(el, r.rows); el.querySelector('[data-k="bnote"]').textContent = r.online ? "Classement en ligne, tous joueurs confondus." : "Classement de ce navigateur : le classement en ligne n'est pas encore activé."; }
+    try { const r = await arcBoardTop(c, l); fillTop(el, r.rows); el.querySelector('[data-k="bnote"]').textContent = r.online ? "Classement en ligne, tous joueurs et tous niveaux confondus." : "Classement de ce navigateur : le classement en ligne n'est pas encore activé."; }
     catch { el.querySelector(".a-top").innerHTML = `<li class="a-load">Classement indisponible pour le moment.</li>`; }
   }
   async function sendScore() {
@@ -1812,18 +1812,20 @@ const arcBoardHeaders = () => (ARC_BOARD.key.startsWith("sb_") ? { apikey: ARC_B
 const ARC_PSEUDO = "f1duel:arcade:pseudo";
 const arcOnline = () => !!(ARC_BOARD.url && ARC_BOARD.key);
 function arcLocal(c, l) { try { return JSON.parse(localStorage.getItem(`f1duel:arcade:scores:${c}:${l}`)) || []; } catch { return []; } }
+// Classement unique par circuit, tous niveaux confondus : le niveau ne change que le fantôme, pas la voiture (le niveau reste affiché à côté du temps)
+function arcLocalAll(c) { return [0, 1, 2].flatMap((l) => arcLocal(c, l).map((e) => ({ ...e, lvl: l }))).sort((x, y) => x.ms - y.ms); }
 function arcLocalAdd(c, l, name, ms) { const a = arcLocal(c, l); a.push({ name, ms, at: Date.now() }); a.sort((x, y) => x.ms - y.ms); try { localStorage.setItem(`f1duel:arcade:scores:${c}:${l}`, JSON.stringify(a.slice(0, 20))); } catch {} }
 async function arcBoardTop(c, l) {
-  if (!arcOnline()) return { online: false, rows: arcLocal(c, l).slice(0, 10) };
-  const r = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=name,ms&circuit=eq.${c}&lvl=eq.${l}&order=ms.asc&limit=10`, { headers: arcBoardHeaders() });
+  if (!arcOnline()) return { online: false, rows: arcLocalAll(c).slice(0, 10) };
+  const r = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=name,ms,lvl&circuit=eq.${c}&order=ms.asc&limit=10`, { headers: arcBoardHeaders() });
   if (!r.ok) throw new Error("board"); return { online: true, rows: await r.json() };
 }
 async function arcBoardSend(c, l, name, ms) {
-  if (!arcOnline()) { arcLocalAdd(c, l, name, ms); return { online: false, rank: arcLocal(c, l).findIndex((e) => e.ms === ms) + 1 }; }
+  if (!arcOnline()) { arcLocalAdd(c, l, name, ms); return { online: false, rank: arcLocalAll(c).findIndex((e) => e.ms === ms) + 1 }; }
   const h = { ...arcBoardHeaders(), "Content-Type": "application/json" };
   const r = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores`, { method: "POST", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify({ circuit: c, lvl: l, name, ms }) });
   if (!r.ok) throw new Error("send");
-  const q2 = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=id&circuit=eq.${c}&lvl=eq.${l}&ms=lt.${ms}`, { headers: { ...h, Prefer: "count=exact", Range: "0-0" } });
+  const q2 = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=id&circuit=eq.${c}&ms=lt.${ms}`, { headers: { ...h, Prefer: "count=exact", Range: "0-0" } });
   const tot = +(q2.headers.get("content-range") || "").split("/")[1]; return { online: true, rank: Number.isFinite(tot) ? tot + 1 : null };
 }
 // Pseudo : 2 à 16 caractères, lettres, chiffres, espace, tiret, point
