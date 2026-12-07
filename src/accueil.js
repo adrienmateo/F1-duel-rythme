@@ -124,14 +124,16 @@ function hmResume() { try { return JSON.parse(localStorage.getItem("f1duel:repre
 // État du prochain GP : en piste (pendant la course), ce week-end (moins de 3 jours), ou compte à rebours
 function hmNextState(r) {
   const t = new Date(r.date_start).getTime(), now = Date.now();
-  if (now >= t && now <= t + 2.5 * 36e5) return "live";
+  if (now > t + 2.5 * 36e5) return "done";
+  if (now >= t) return "live";
   if (t - now <= 3 * 864e5) return "week";
   return "far";
 }
 function hmCountdown() {
   const el = $("#hm-cd"), r = HM.next; if (!el || !r) return;
   const st = hmNextState(r), tag = $("#hm-next-tag");
-  if (tag) { tag.className = "hm-tag red" + (st === "live" ? " live" : ""); tag.textContent = st === "live" ? "En piste maintenant" : st === "week" ? "Ce week-end" : "Prochain GP"; }
+  if (tag) { tag.className = "hm-tag red" + (st === "live" ? " live" : ""); tag.textContent = st === "done" ? "Arrivée" : st === "live" ? "En piste maintenant" : st === "week" ? "Ce week-end" : "Prochain GP"; }
+  if (st === "done") { el.innerHTML = `<p class="hm-cd-live">Course terminée. Elle arrive ici très vite.</p>`; return; }
   if (st === "live") { el.innerHTML = `<p class="hm-cd-live">La course est en cours. Elle sera ici après l'arrivée.</p>`; return; }
   let s = Math.max(0, Math.floor((new Date(r.date_start) - Date.now()) / 1000));
   const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p = (v) => String(v).padStart(2, "0");
@@ -175,6 +177,28 @@ function hmHl(k, fromMap) {
   if (!fromMap && typeof mapTip === "function") mapTip(g || null);
   if (fromMap && k) { const c = $(`#hm-rail .hm-card[data-k="${k}"]`), rail = $("#hm-rail"); if (c && rail) rail.scrollTo({ left: c.parentElement.offsetLeft - 4, behavior: hmReduce() ? "auto" : "smooth" }); }
 }
+/* --- Icônes en relief (raccourcis, façon Airbnb) --- */
+const HM_IC = [
+  ["last", "Dernier GP", '<g class="flag"><path d="M6 26V5h16l-3.5 5L22 15H6" fill="#5B3FC4"/></g><path d="M6 5v23" stroke="#1F1A2B" stroke-width="2.6" stroke-linecap="round"/>'],
+  ["season", "La saison", '<rect x="3" y="7" width="26" height="21" rx="4" fill="#fff" stroke="#1F1A2B" stroke-width="2"/><rect x="3" y="7" width="26" height="7" rx="3" fill="#5B3FC4"/><circle cx="10" cy="20" r="2" fill="#1F1A2B"/><circle cx="16" cy="20" r="2" fill="#1F1A2B"/><circle cx="22" cy="20" r="2" fill="#E8002D"/>'],
+  ["champ", "Championnat", '<g class="cup"><path d="M9 5h14v6a7 7 0 01-14 0z" fill="#E3B341"/><path d="M13 18h6v4h3v4H10v-4h3z" fill="#1F1A2B"/><path d="M9 7H5a4 4 0 004 5M23 7h4a4 4 0 01-4 5" stroke="#E3B341" stroke-width="2" fill="none"/></g>'],
+  ["coll", "Ma collection", '<circle cx="16" cy="16" r="12" fill="#fff" stroke="#1F1A2B" stroke-width="2"/><path d="M4 16h24" stroke="#1F1A2B" stroke-width="2"/><rect x="8" y="17" width="16" height="6" rx="3" fill="#1F1A2B"/><path d="M16 4v8" stroke="#E8002D" stroke-width="3"/>'],
+  ["explorer", "Explorer", '<circle cx="14" cy="14" r="9" fill="#fff" stroke="#1F1A2B" stroke-width="2.4"/><path d="M21 21l7 7" stroke="#5B3FC4" stroke-width="3.4" stroke-linecap="round"/>'],
+];
+function hmIcons(f) {
+  const box = $("#hm-icons"); if (!box) return;
+  if (!f) { box.innerHTML = ""; return; }
+  const champ = $$(".champ-open").some((b) => !b.hidden);
+  box.innerHTML = HM_IC.filter(([k]) => k !== "champ" || champ).map(([k, t, svg]) =>
+    `<button type="button" class="hm-ic${k === "champ" ? " champ-open" : k === "coll" ? " pk-open" : ""}" data-a="${k}"><span class="g"><svg viewBox="0 0 32 32" aria-hidden="true">${svg}</svg></span>${t}</button>`).join("");
+  box.querySelectorAll(".hm-ic").forEach((b) => b.addEventListener("click", () => {
+    b.classList.add("pop"); setTimeout(() => b.classList.remove("pop"), 300);
+    const a = b.dataset.a;
+    if (a === "last") navGo("#" + slugOf(f));
+    else if (a === "explorer") navGo("#" + slugOf(f) + "/explorer");
+    else if (a === "season") { const h = $("#home .hm-sub"); if (h) h.scrollIntoView({ behavior: hmReduce() ? "auto" : "smooth", block: "start" }); }
+  }));
+}
 /* --- Point d'entrée, appelé par renderHome --- */
 function hmRender(all, next, f) {
   hmTitle();
@@ -182,5 +206,6 @@ function hmRender(all, next, f) {
   $("#hm-kick").textContent = f ? `Saison ${f.year} · ${n} Grand${n > 1 ? "s" : ""} Prix` : "La saison";
   if (f) { hmArt(f); hmTiles(f); } else { $("#hm-art").innerHTML = ""; }
   hmRail(all, next, f);
+  hmIcons(f);
   if (NAV.home && $("#home").classList.contains("go")) { hmReveal(); hmLoop(); hmLines(); }
 }

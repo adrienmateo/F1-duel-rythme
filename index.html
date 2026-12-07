@@ -1926,6 +1926,13 @@ footer { padding: 16px 20px; margin-top: 16px; }
 @media(max-width:640px){.mom{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.mom-ba{flex-wrap:wrap!important}.mom-ba .mom-who{display:none}.mom-play{margin-left:auto}}
 
+/* Chapitres (téléphone) : plus d'air autour du numéro */
+@media(max-width:640px){
+#mchaps .ch-btn{padding:0 18px 20px 20px!important;grid-template-columns:52px minmax(0,1fr) 28px!important}
+#mchaps .mc-pv{margin:0 -18px 6px -20px!important}
+#mchaps .mc-num{margin-top:8px!important}
+}
+
 
 /* ======================= Accueil animé (décembre 2026) : accueil.js =======================
    Palette violette et halo gardés. Barre du haut en pilule flottante (comme le portfolio), bandeau aéro réservé au-dessus. */
@@ -2100,6 +2107,24 @@ button.hm-card { cursor: pointer; }
 .hm-arrows { position: static; order: 2; align-self: flex-end; margin: -24px 16px 0; }
 .hm-arrows[hidden] { display: none; }
 
+/* Icônes en relief (maquette validée : rangée sous la barre de saison) */
+.hm-icons { display: flex; gap: 8px; margin: 18px 0 2px; overflow-x: auto; scrollbar-width: none; padding: 4px 0; }
+.hm-icons::-webkit-scrollbar { display: none; }
+.hm-ic { flex: none; min-width: 88px; text-align: center; font: 600 13px var(--body, inherit); color: var(--muted); background: none; border: 0; cursor: pointer; padding: 4px 4px 10px; border-bottom: 2px solid transparent; }
+.hm-ic:hover, .hm-ic:focus-visible { color: var(--ink); border-color: var(--ink); }
+.hm-ic .g { width: 54px; height: 54px; margin: 0 auto 6px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(160deg, #fff, var(--surface-2)); box-shadow: 0 1px 1px rgba(40, 20, 90, .08), 0 10px 16px -8px rgba(40, 20, 90, .35), inset 0 -2px 0 rgba(40, 20, 90, .06); transition: transform .45s cubic-bezier(.3, 1.7, .5, 1); }
+.hm-ic:hover .g { transform: translateY(-4px) rotate(-4deg); }
+.hm-ic.pop .g { transform: scale(.82) rotate(-10deg); }
+.hm-ic svg { width: 32px; height: 32px; overflow: visible; }
+.hm-ic .flag { transform-origin: 6px 26px; animation: hmWave 2.4s ease-in-out infinite; }
+@keyframes hmWave { 50% { transform: skewY(-6deg) scaleX(.94); } }
+.hm-ic .cup { transform-origin: 16px 28px; }
+.hm-ic:hover .cup, .hm-ic.pop .cup { animation: hmBounce .6s; }
+@keyframes hmBounce { 30% { transform: translateY(-5px) scale(1.1); } 60% { transform: translateY(1px); } }
+@media (max-width: 640px) { .hm-icons { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; } .hm-ic { min-width: 80px; } }
+@media (prefers-reduced-motion: reduce) { .hm-ic .flag, .hm-ic .cup { animation: none !important; } .hm-ic .g { transition: none; } }
+:root[data-theme="dark"] .hm-ic .g { background: linear-gradient(160deg, color-mix(in srgb, var(--surface) 85%, #fff), var(--surface-2)); }
+
 </style>
 </head>
 <body>
@@ -2164,6 +2189,7 @@ button.hm-card { cursor: pointer; }
     <h2 class="home-h">Choisis ton Grand Prix</h2>
     <div class="home-mark" id="home-mark" aria-hidden="true"></div>
     <div class="home-season" id="home-season"></div>
+    <div class="hm-icons" id="hm-icons" role="group" aria-label="Raccourcis"></div>
     <div class="hm-railwrap" id="hm-railwrap" hidden><div class="hm-arrows"><button type="button" data-d="-1" aria-label="Cartes précédentes">‹</button><button type="button" data-d="1" aria-label="Cartes suivantes">›</button></div><div class="hm-rail" id="hm-rail" role="list" aria-label="À la une"></div></div>
     <div class="home-map hm-rv" id="home-map" hidden></div>
     <h3 class="hm-sub">Toute la saison</h3>
@@ -4691,14 +4717,16 @@ function hmResume() { try { return JSON.parse(localStorage.getItem("f1duel:repre
 // État du prochain GP : en piste (pendant la course), ce week-end (moins de 3 jours), ou compte à rebours
 function hmNextState(r) {
   const t = new Date(r.date_start).getTime(), now = Date.now();
-  if (now >= t && now <= t + 2.5 * 36e5) return "live";
+  if (now > t + 2.5 * 36e5) return "done";
+  if (now >= t) return "live";
   if (t - now <= 3 * 864e5) return "week";
   return "far";
 }
 function hmCountdown() {
   const el = $("#hm-cd"), r = HM.next; if (!el || !r) return;
   const st = hmNextState(r), tag = $("#hm-next-tag");
-  if (tag) { tag.className = "hm-tag red" + (st === "live" ? " live" : ""); tag.textContent = st === "live" ? "En piste maintenant" : st === "week" ? "Ce week-end" : "Prochain GP"; }
+  if (tag) { tag.className = "hm-tag red" + (st === "live" ? " live" : ""); tag.textContent = st === "done" ? "Arrivée" : st === "live" ? "En piste maintenant" : st === "week" ? "Ce week-end" : "Prochain GP"; }
+  if (st === "done") { el.innerHTML = `<p class="hm-cd-live">Course terminée. Elle arrive ici très vite.</p>`; return; }
   if (st === "live") { el.innerHTML = `<p class="hm-cd-live">La course est en cours. Elle sera ici après l'arrivée.</p>`; return; }
   let s = Math.max(0, Math.floor((new Date(r.date_start) - Date.now()) / 1000));
   const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60, p = (v) => String(v).padStart(2, "0");
@@ -4742,6 +4770,28 @@ function hmHl(k, fromMap) {
   if (!fromMap && typeof mapTip === "function") mapTip(g || null);
   if (fromMap && k) { const c = $(`#hm-rail .hm-card[data-k="${k}"]`), rail = $("#hm-rail"); if (c && rail) rail.scrollTo({ left: c.parentElement.offsetLeft - 4, behavior: hmReduce() ? "auto" : "smooth" }); }
 }
+/* --- Icônes en relief (raccourcis, façon Airbnb) --- */
+const HM_IC = [
+  ["last", "Dernier GP", '<g class="flag"><path d="M6 26V5h16l-3.5 5L22 15H6" fill="#5B3FC4"/></g><path d="M6 5v23" stroke="#1F1A2B" stroke-width="2.6" stroke-linecap="round"/>'],
+  ["season", "La saison", '<rect x="3" y="7" width="26" height="21" rx="4" fill="#fff" stroke="#1F1A2B" stroke-width="2"/><rect x="3" y="7" width="26" height="7" rx="3" fill="#5B3FC4"/><circle cx="10" cy="20" r="2" fill="#1F1A2B"/><circle cx="16" cy="20" r="2" fill="#1F1A2B"/><circle cx="22" cy="20" r="2" fill="#E8002D"/>'],
+  ["champ", "Championnat", '<g class="cup"><path d="M9 5h14v6a7 7 0 01-14 0z" fill="#E3B341"/><path d="M13 18h6v4h3v4H10v-4h3z" fill="#1F1A2B"/><path d="M9 7H5a4 4 0 004 5M23 7h4a4 4 0 01-4 5" stroke="#E3B341" stroke-width="2" fill="none"/></g>'],
+  ["coll", "Ma collection", '<circle cx="16" cy="16" r="12" fill="#fff" stroke="#1F1A2B" stroke-width="2"/><path d="M4 16h24" stroke="#1F1A2B" stroke-width="2"/><rect x="8" y="17" width="16" height="6" rx="3" fill="#1F1A2B"/><path d="M16 4v8" stroke="#E8002D" stroke-width="3"/>'],
+  ["explorer", "Explorer", '<circle cx="14" cy="14" r="9" fill="#fff" stroke="#1F1A2B" stroke-width="2.4"/><path d="M21 21l7 7" stroke="#5B3FC4" stroke-width="3.4" stroke-linecap="round"/>'],
+];
+function hmIcons(f) {
+  const box = $("#hm-icons"); if (!box) return;
+  if (!f) { box.innerHTML = ""; return; }
+  const champ = $$(".champ-open").some((b) => !b.hidden);
+  box.innerHTML = HM_IC.filter(([k]) => k !== "champ" || champ).map(([k, t, svg]) =>
+    `<button type="button" class="hm-ic${k === "champ" ? " champ-open" : k === "coll" ? " pk-open" : ""}" data-a="${k}"><span class="g"><svg viewBox="0 0 32 32" aria-hidden="true">${svg}</svg></span>${t}</button>`).join("");
+  box.querySelectorAll(".hm-ic").forEach((b) => b.addEventListener("click", () => {
+    b.classList.add("pop"); setTimeout(() => b.classList.remove("pop"), 300);
+    const a = b.dataset.a;
+    if (a === "last") navGo("#" + slugOf(f));
+    else if (a === "explorer") navGo("#" + slugOf(f) + "/explorer");
+    else if (a === "season") { const h = $("#home .hm-sub"); if (h) h.scrollIntoView({ behavior: hmReduce() ? "auto" : "smooth", block: "start" }); }
+  }));
+}
 /* --- Point d'entrée, appelé par renderHome --- */
 function hmRender(all, next, f) {
   hmTitle();
@@ -4749,6 +4799,7 @@ function hmRender(all, next, f) {
   $("#hm-kick").textContent = f ? `Saison ${f.year} · ${n} Grand${n > 1 ? "s" : ""} Prix` : "La saison";
   if (f) { hmArt(f); hmTiles(f); } else { $("#hm-art").innerHTML = ""; }
   hmRail(all, next, f);
+  hmIcons(f);
   if (NAV.home && $("#home").classList.contains("go")) { hmReveal(); hmLoop(); hmLines(); }
 }
 
@@ -4854,12 +4905,12 @@ function renderHome() {
   // La saison : une case par GP (pleine = couru, rouge = le dernier, vide = à venir) et le prochain GP
   const season = (SEASON.length ? SEASON : RACES).filter((r) => r.year === f.year);
   const all = [...new Map([...season, ...RACES].map((r) => [r.session_key, r])).values()].sort((a, b) => new Date(a.date_start) - new Date(b.date_start));
-  const next = all.find((r) => new Date(r.date_start) > new Date() && !RACES.includes(r));
+  const next = all.find((r) => new Date(r.date_start).getTime() > Date.now() - 3 * 864e5 && !RACES.includes(r));
   const days = next ? Math.ceil((new Date(next.date_start) - Date.now()) / 864e5) : 0;
   $("#home-season").innerHTML = `<div class="hs-dots">${all.map((r, i) => { const done = RACES.includes(r), last = r === f, t = `${done ? round(r) + " · " : ""}${gpName(r)} · ${dateFr(r.date_start)}${done ? "" : " · à venir"}`;
       return done ? `<button class="hs-dot on${last ? " last" : ""}" data-i="${i}" data-go="${r.session_key}" aria-label="${esc(t)}"></button>` : `<span class="hs-dot" data-i="${i}"></span>`; }).join("")}</div>
     <div class="hs-peek" id="hs-peek" aria-live="polite"><div class="hs-peek-in" id="hs-peek-in"></div></div>
-    <div class="hs-txt"><span><b>${RACES.length}</b> GP courus sur ${all.length}<span class="hs-hint"> · glisse le doigt sur la saison</span></span>${next ? `<span>Prochain : <b>${esc(gpName(next))}</b> · ${dateFr(next.date_start)}${days <= 14 ? ` · ${days <= 1 ? "demain" : `dans ${days} jours`}` : ""}</span>` : ""}</div>`;
+    <div class="hs-txt"><span><b>${RACES.length}</b> GP courus sur ${all.length}<span class="hs-hint"> · glisse le doigt sur la saison</span></span>${next ? (Date.now() > new Date(next.date_start).getTime() ? `<span>Dernière course : <b>${esc(gpName(next))}</b> · bientôt ici</span>` : `<span>Prochain : <b>${esc(gpName(next))}</b> · ${dateFr(next.date_start)}${days <= 14 ? ` · ${days <= 1 ? "demain" : `dans ${days} jours`}` : ""}</span>`) : ""}</div>`;
   seasonPeek(all, round);
   renderMap(all);
   const ol = outlineOf(f) || [];
