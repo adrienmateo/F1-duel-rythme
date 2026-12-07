@@ -101,12 +101,12 @@ function renderHome() {
   // La saison : une case par GP (pleine = couru, rouge = le dernier, vide = à venir) et le prochain GP
   const season = (SEASON.length ? SEASON : RACES).filter((r) => r.year === f.year);
   const all = [...new Map([...season, ...RACES].map((r) => [r.session_key, r])).values()].sort((a, b) => new Date(a.date_start) - new Date(b.date_start));
-  const next = all.find((r) => new Date(r.date_start) > new Date() && !RACES.includes(r));
+  const next = all.find((r) => new Date(r.date_start).getTime() > Date.now() - 3 * 864e5 && !RACES.includes(r));
   const days = next ? Math.ceil((new Date(next.date_start) - Date.now()) / 864e5) : 0;
   $("#home-season").innerHTML = `<div class="hs-dots">${all.map((r, i) => { const done = RACES.includes(r), last = r === f, t = `${done ? round(r) + " · " : ""}${gpName(r)} · ${dateFr(r.date_start)}${done ? "" : " · à venir"}`;
       return done ? `<button class="hs-dot on${last ? " last" : ""}" data-i="${i}" data-go="${r.session_key}" aria-label="${esc(t)}"></button>` : `<span class="hs-dot" data-i="${i}"></span>`; }).join("")}</div>
     <div class="hs-peek" id="hs-peek" aria-live="polite"><div class="hs-peek-in" id="hs-peek-in"></div></div>
-    <div class="hs-txt"><span><b>${RACES.length}</b> GP courus sur ${all.length}<span class="hs-hint"> · glisse le doigt sur la saison</span></span>${next ? `<span>Prochain : <b>${esc(gpName(next))}</b> · ${dateFr(next.date_start)}${days <= 14 ? ` · ${days <= 1 ? "demain" : `dans ${days} jours`}` : ""}</span>` : ""}</div>`;
+    <div class="hs-txt"><span><b>${RACES.length}</b> GP courus sur ${all.length}<span class="hs-hint"> · glisse le doigt sur la saison</span></span>${next ? (Date.now() > new Date(next.date_start).getTime() ? `<span>Dernière course : <b>${esc(gpName(next))}</b> · bientôt ici</span>` : `<span>Prochain : <b>${esc(gpName(next))}</b> · ${dateFr(next.date_start)}${days <= 14 ? ` · ${days <= 1 ? "demain" : `dans ${days} jours`}` : ""}</span>`) : ""}</div>`;
   seasonPeek(all, round);
   renderMap(all);
   const ol = outlineOf(f) || [];

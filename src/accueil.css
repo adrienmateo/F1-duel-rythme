@@ -171,3 +171,21 @@ button.hm-card { cursor: pointer; }
 .hm-railwrap { display: flex; flex-direction: column; }
 .hm-arrows { position: static; order: 2; align-self: flex-end; margin: -24px 16px 0; }
 .hm-arrows[hidden] { display: none; }
+
+/* Icônes en relief (maquette validée : rangée sous la barre de saison) */
+.hm-icons { display: flex; gap: 8px; margin: 18px 0 2px; overflow-x: auto; scrollbar-width: none; padding: 4px 0; }
+.hm-icons::-webkit-scrollbar { display: none; }
+.hm-ic { flex: none; min-width: 88px; text-align: center; font: 600 13px var(--body, inherit); color: var(--muted); background: none; border: 0; cursor: pointer; padding: 4px 4px 10px; border-bottom: 2px solid transparent; }
+.hm-ic:hover, .hm-ic:focus-visible { color: var(--ink); border-color: var(--ink); }
+.hm-ic .g { width: 54px; height: 54px; margin: 0 auto 6px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(160deg, #fff, var(--surface-2)); box-shadow: 0 1px 1px rgba(40, 20, 90, .08), 0 10px 16px -8px rgba(40, 20, 90, .35), inset 0 -2px 0 rgba(40, 20, 90, .06); transition: transform .45s cubic-bezier(.3, 1.7, .5, 1); }
+.hm-ic:hover .g { transform: translateY(-4px) rotate(-4deg); }
+.hm-ic.pop .g { transform: scale(.82) rotate(-10deg); }
+.hm-ic svg { width: 32px; height: 32px; overflow: visible; }
+.hm-ic .flag { transform-origin: 6px 26px; animation: hmWave 2.4s ease-in-out infinite; }
+@keyframes hmWave { 50% { transform: skewY(-6deg) scaleX(.94); } }
+.hm-ic .cup { transform-origin: 16px 28px; }
+.hm-ic:hover .cup, .hm-ic.pop .cup { animation: hmBounce .6s; }
+@keyframes hmBounce { 30% { transform: translateY(-5px) scale(1.1); } 60% { transform: translateY(1px); } }
+@media (max-width: 640px) { .hm-icons { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; } .hm-ic { min-width: 80px; } }
+@media (prefers-reduced-motion: reduce) { .hm-ic .flag, .hm-ic .cup { animation: none !important; } .hm-ic .g { transition: none; } }
+:root[data-theme="dark"] .hm-ic .g { background: linear-gradient(160deg, color-mix(in srgb, var(--surface) 85%, #fff), var(--surface-2)); }
