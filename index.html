@@ -6678,7 +6678,7 @@ async function arcOpen(cfg) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb9cde6, 350, 1700);
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 4000);
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 4000);
   const hemi = new THREE.HemisphereLight(0xdbe8ff, 0x46603a, 0.8); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1dc, 1.0); sun.position.set(-120, 220, 80); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
@@ -6697,7 +6697,7 @@ async function arcOpen(cfg) {
   const crowd = canvasTex(128, 64, (c, w, h) => { c.fillStyle = "#3a3f4a"; c.fillRect(0, 0, w, h); const cols = ["#8a3b3b", "#c9ccd2", "#3d5f94", "#a8902e", "#2f8a7c", "#9a5a2a"]; for (let i = 0; i < 500; i++) { c.fillStyle = cols[i % cols.length]; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
   // Terrain : collé sous la piste (un peu plus bas), puis il rejoint en douceur une moyenne des hauteurs, avec de légères ondulations au loin
   const SMP = []; for (let i = 0; i < N; i += 6) SMP.push([P[i].x, P[i].z, H[i]]);
-  let TERR = null; const AO_PTS = [];   // terrain, et objets qui assombrissent le sol autour d'eux (arbres, bâtiments) : lumière douce précalculée
+  let TERR = null, TG = null; const AO_PTS = [], PARK_TINT = [];   // terrain, et objets qui assombrissent le sol autour d'eux (arbres, bâtiments) : lumière douce précalculée
   const FAR = SMP.filter((_, k) => k % 3 === 0), SG = new Map(), sgk = (x, z) => `${Math.floor(x / 60)},${Math.floor(z / 60)}`;
   SMP.forEach((p) => { const k = sgk(p[0], p[1]); if (!SG.has(k)) SG.set(k, []); SG.get(k).push(p); });
   const H0 = H.reduce((a, b) => a + b, 0) / N;
@@ -6717,9 +6717,18 @@ async function arcOpen(cfg) {
     const pa = g.attributes.position, ua = g.attributes.uv;
     for (let k = 0; k < pa.count; k++) { const x = pa.getX(k), z = pa.getZ(k), e = Math.min(x - (bx.min.x - M0), (bx.max.x + M0) - x, z - (bx.min.z - M0), (bx.max.z + M0) - z), te = Math.max(0, Math.min(1, e / 150));
       pa.setY(k, groundH(x, z) * te + (H0 - 1) * (1 - te)); ua.setXY(k, x / 50, z / 50); }
+    // Grille gardée pour poser parcs et bassins exactement sur la surface du terrain affichée (et pas sur groundH, plus fin que la grille)
+    TG = { x0: pa.getX(0), z0: pa.getZ(0), dx: (pa.getX(nx) - pa.getX(0)) / nx, dz: (pa.getZ((nx + 1) * nz) - pa.getZ(0)) / nz, nx, nz, h: Float32Array.from({ length: pa.count }, (_, k) => pa.getY(k)) };
     g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: MON ? pavement : grass })); m.receiveShadow = true; scene.add(m); TERR = m;
     grass.repeat.set(1, 1);
     // (plus de grand plan plat à la hauteur moyenne : il recouvrait les parties basses de la piste, comme le fond de l'Eau Rouge à Spa)
+  }
+  // Hauteur de la surface du terrain telle qu'affichée (interpolée dans la grille) ; groundH hors de la grille
+  function terrH(x, z) {
+    if (!TG) return groundH(x, z); const fx = (x - TG.x0) / TG.dx, fz = (z - TG.z0) / TG.dz;
+    if (fx < 0 || fz < 0 || fx >= TG.nx || fz >= TG.nz) return groundH(x, z);
+    const ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, r = TG.nx + 1, h = TG.h, k = iz * r + ix;
+    return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + r] * (1 - u) + h[k + r + 1] * u) * v;
   }
   function strip(o1, o2, y, mat, filter, vScale = 8) {
     const pos = [], uv = [], idx = []; let open = false;
@@ -6751,9 +6760,9 @@ async function arcOpen(cfg) {
   const RO = MON ? P.map(() => W / 2 + 1.6) : smooth((i) => W / 2 + (Math.abs(K[i]) > 0.008 && sideOf(i) < 0 ? 28 : 9)), LO = MON ? P.map(() => -W / 2 - 1.6) : smooth((i) => -W / 2 - (Math.abs(K[i]) > 0.008 && sideOf(i) > 0 ? 28 : 9));
   function wall(off, h, mat, o = {}) {
     const y0 = o.y0 ?? -0.4, rep = o.rep || 4, pos = [], uv = [], idx = []; let open = false;
-    for (let k = 0; k <= N; k++) { const i = k % N, ok = (!o.filter || o.filter(i)) && clear(i, off[i]), a = P[i].clone().addScaledVector(L[i], off[i]);
+    for (let k = 0; k <= N; k++) { const i = k % N, ok = (!o.filter || o.filter(i)) && (o.noClear || clear(i, off[i])), a = P[i].clone().addScaledVector(L[i], off[i]);
       if (ok) { const n = pos.length / 3; if (open && Math.hypot(a.x - pos[n * 3 - 6], a.z - pos[n * 3 - 4]) > 6) open = false; pos.push(a.x, H[i] + y0, a.z, a.x, H[i] + h, a.z); uv.push(k * DS / rep, 0, k * DS / rep, 1); if (open) idx.push(n - 2, n, n - 1, n - 1, n, n + 1); open = true; } else open = false; }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.castShadow = !o.noShadow; scene.add(m);
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); mat.side = THREE.DoubleSide; const m = new THREE.Mesh(g, mat); m.castShadow = !o.noShadow; scene.add(m);   // visible des deux côtés (avant : le mur droit du tunnel, vu de dos, disparaissait)
   }
   // Ligne des stands : sur la ligne droite de départ, côté opposé aux tribunes (si elle est bien droite)
   const PIT = []; for (let k = -36; k <= 24; k++) PIT.push((k + N) % N);
@@ -6800,7 +6809,7 @@ async function arcOpen(cfg) {
       // Trois arbres sur quatre en bande le long de la piste (entre 20 et 110 m du bord) : une vraie forêt qui borde le circuit, pas des arbres éparpillés
       let x, z; if (Math.random() < 0.75) { const i = Math.floor(Math.random() * N), off = (Math.random() < 0.5 ? -1 : 1) * (W / 2 + 20 + Math.random() * 90); x = P[i].x + L[i].x * off; z = P[i].z + L[i].z * off; }
       else { x = box.min.x - 250 + Math.random() * (box.max.x - box.min.x + 500); z = box.min.z - 250 + Math.random() * (box.max.z - box.min.z + 500); }
-      if (near(x, z)) continue; const k = 0.7 + Math.random() * 0.8, gy = groundH(x, z); qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6);
+      if (near(x, z)) continue; const k = 0.7 + Math.random() * 0.8, gy = terrH(x, z); qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6);
       if (TB) { const pn = Math.random() < TH.pine; TB.add(pn ? "sapin_a" : Math.random() < 0.5 ? "feuillu_a" : "feuillu_b", x, gy, z, pn ? k * 0.9 : k, Math.random() * 6.3, arcTint(cc)); c++; continue; }
       m.compose(new THREE.Vector3(x, gy + 1.6, z), qq, new THREE.Vector3(k, k, k)); trunks.add(m);
       if (Math.random() < TH.pine) { s.set(k, k * (0.9 + Math.random() * .4), k); cc.setHSL(.33 + Math.random() * .05, .45, .16 + Math.random() * .08);
@@ -6811,9 +6820,9 @@ async function arcOpen(cfg) {
     // Montagnes : vrai relief bruité autour du circuit (fini les pyramides), même relief à chaque partie sur un circuit donné
     { const bx = new THREE.Box3().setFromPoints(P), R0 = Math.hypot(bx.max.x - bx.min.x, bx.max.z - bx.min.z) / 2 + 750;
       const MTN = arcMountains(THREE, { cx: (bx.min.x + bx.max.x) / 2, cz: (bx.min.z + bx.max.z) / 2, R0, base: H0, hole: [bx.min.x - 600, bx.max.x + 600, bx.min.z - 600, bx.max.z + 600], low: -20, seed: Math.round(LEN * 7) % 100000 + 1, seg: touch ? 140 : 220 }); scene.add(MTN);
-      // Graphisme 2.0 : vrai paysage photo à l'horizon (panorama Poly Haven CC0 « Ludwikowice Farmland » : collines et campagne ; pas à Monaco, ville et mer), sur un grand
+      // Graphisme 2.0 : vrai paysage photo à l'horizon (panorama Poly Haven CC0 « Ludwikowice Farmland » : collines et campagne ; seulement à Monza, plat : à Spa, avec le relief, la bande coupait les collines en deux), sur un grand
       // cylindre au-delà de tout ; les montagnes calculées sont alors abaissées en collines douces au premier plan, la photo prend le relais au loin.
-      if (EXL >= 1 && !MON) { const hzF = "monza", R = 6200, deg = Math.PI / 180, hTop = R * Math.tan(20 * deg), hBot = R * Math.tan(5 * deg);   // bande étirée en hauteur : collines plus présentes
+      if (EXL >= 1 && CID === "monza") { const hzF = "monza", R = 6200, deg = Math.PI / 180, hTop = R * Math.tan(20 * deg), hBot = R * Math.tan(5 * deg);   // bande étirée en hauteur : collines plus présentes
         new THREE.TextureLoader().load(`assets/tex/horizon_${hzF}.webp`, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1;
           const g = new THREE.CylinderGeometry(R, R, hTop + hBot, 160, 1, true), m = new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.BackSide, fog: false, depthWrite: false, color: new THREE.Color(0.95, 0.97, 1) });
           const cyl = new THREE.Mesh(g, m); cyl.position.set((bx.min.x + bx.max.x) / 2, H0 + (hTop - hBot) / 2, (bx.min.z + bx.max.z) / 2); cyl.rotation.y = (LEN % 360) * deg; cyl.renderOrder = -2; scene.add(cyl);
@@ -6895,7 +6904,9 @@ async function arcOpen(cfg) {
       let cx = 0, cz = 0; pts.forEach((p) => { cx += p[0] / pts.length; cz += p[1] / pts.length; });
       if (Math.hypot(cx - OSM.pc[0], cz - OSM.pc[1]) > 1100) continue;
       let dmin = 1e9; for (const p of pts) dmin = Math.min(dmin, OSM.near(p[0], p[1])); if (dmin < W / 2 + 1.4) continue;   // empiète sur la piste (petit décalage de carte) : écarté
-      const base = groundH(cx, cz) - 1.5, top = base + 1.5 + h, col = isStand ? standC : pal[Math.floor(rnd() * pal.length)], rf = isStand ? standR : roofs[Math.floor(rnd() * roofs.length)];
+      // Pied posé au point le plus bas du terrain sous l'immeuble (avant : au centre, d'où des murs coupés ou en l'air en pente), toit au-dessus du point le plus haut
+      let gMin = 1e9, gMax = -1e9; for (const p of pts) { const g = terrH(p[0], p[1]); gMin = Math.min(gMin, g); gMax = Math.max(gMax, g); } { const g = terrH(cx, cz); gMin = Math.min(gMin, g); gMax = Math.max(gMax, g); }
+      const base = gMin - 1.5, top = Math.max(gMin + h, gMax + 2.5), col = isStand ? standC : pal[Math.floor(rnd() * pal.length)], rf = isStand ? standR : roofs[Math.floor(rnd() * roofs.length)];
       // Les tribunes reçoivent une texture de gradins avec du public (une rangée tous les 0,9 m) au lieu des fenêtres
       { let rr = 0; pts.forEach((p) => (rr = Math.max(rr, Math.hypot(p[0] - cx, p[1] - cz)))); AO_PTS.push([cx, cz, rr + 7, 0.5]); }
       if (isStand) { standList.push({ pts, base, h }); nb++; continue; }   // tribunes : vrais gradins, construits plus bas
@@ -6932,15 +6943,31 @@ async function arcOpen(cfg) {
     // Eau (port Hercule, bassins) et parcs, posés à plat juste au-dessus du sol
     // Toutes les zones d'une même matière sont réunies en un seul objet (avant : un objet par parc ou bassin, plus de 300 à Monza)
     const flatAcc = new Map(), flat = (pts, y, mat) => { if (!flatAcc.has(mat)) flatAcc.set(mat, []); const pos = flatAcc.get(mat); THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []).forEach((t) => t.forEach((ix) => pos.push(pts[ix][0], y, pts[ix][1]))); };
+    // Zone drapée sur le relief : triangles redécoupés jusqu'à 12 m de côté, chaque sommet posé sur le sol (avant : plan à la hauteur moyenne, qui flottait en l'air ou s'enterrait en pente)
+    const drape = (pts, dy, mat) => { if (!flatAcc.has(mat)) flatAcc.set(mat, []); const pos = flatAcc.get(mat);
+      const put = (a) => pos.push(a[0], terrH(a[0], a[1]) + dy, a[1]);
+      // Coupe en deux par le plus long côté (les zones longues et fines ne se démultiplient pas)
+      const tri = (a, b, c, d) => { const lab = Math.hypot(a[0] - b[0], a[1] - b[1]), lbc = Math.hypot(b[0] - c[0], b[1] - c[1]), lca = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        if (Math.max(lab, lbc, lca) <= 12 || d > 16) { put(a); put(b); put(c); return; }
+        if (lab >= lbc && lab >= lca) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; tri(a, m, c, d + 1); tri(m, b, c, d + 1); }
+        else if (lbc >= lca) { const m = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]; tri(a, b, m, d + 1); tri(a, m, c, d + 1); }
+        else { const m = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2]; tri(a, b, m, d + 1); tri(m, b, c, d + 1); } };
+      THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []).forEach((t) => tri(pts[t[0]], pts[t[1]], pts[t[2]], 0)); };
     const flatDone = () => flatAcc.forEach((pos, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); });
     const waterM = new THREE.MeshStandardMaterial({ color: lc("#1f5f7c"), roughness: 0.12, metalness: 0.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
     // Une zone qui contient un morceau de piste (le parc de Monza englobe tout le circuit) n'est pas posée : elle recouvrirait l'asphalte
     const hasTrack = (pts) => { for (let i = 0; i < N; i += 15) { const x = P[i].x, z = P[i].z; let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } if (ins) return true; } return false; };
-    (o.water || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3 && !hasTrack(pts)) flat(pts, Math.max(SEA_Y + 0.05, Math.min(...pts.map((p) => groundH(p[0], p[1]))) + 0.15), waterM); });
+    (o.water || []).forEach((a) => { const pts = poly(a); if (pts.length < 3 || hasTrack(pts)) return; const gs = pts.map((p) => terrH(p[0], p[1])), g0 = Math.min(...gs);
+      if (Math.max(...gs) - g0 > 3) return;   // bassin sur un terrain en pente (relief mal connu) : une eau plate flotterait, on l'écarte
+      flat(pts, Math.max(SEA_Y + 0.05, g0 + 0.15), waterM); });
     // La mer : surface d'eau côté large, à hauteur de la mer ; visible là où le terrain a été creusé
     if (SEA && SEA_C) { const g = new THREE.PlaneGeometry(9000, 9000); g.rotateX(-Math.PI / 2); const sea = new THREE.Mesh(g, waterM); sea.position.set(SEA_C[0], SEA_Y, SEA_C[1]); sea.receiveShadow = true; scene.add(sea); console.info("Monaco : mer posée le long de la vraie côte"); }
     const parkM = new THREE.MeshStandardMaterial({ color: lc("#5e8f45"), roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }), parkPolys = [];
-    (o.park || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3 && !hasTrack(pts)) { let y = 0; pts.forEach((p) => (y += groundH(p[0], p[1]) / pts.length)); flat(pts, y + 0.08, parkM); parkPolys.push(pts); } });
+    (o.park || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3 && !hasTrack(pts)) { parkPolys.push(pts);
+      // Grand parc ou prairie (plus de 0,6 ha, hors ville) : on teinte le terrain lui-même, rien ne peut flotter ni s'enfoncer ; petit parc : surface drapée sur le relief
+      let ar = 0; for (let k = 0; k < pts.length; k++) { const a = pts[k], b = pts[(k + 1) % pts.length]; ar += a[0] * b[1] - b[0] * a[1]; }
+      if (!MON && Math.abs(ar) / 2 > 6000) { const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]); PARK_TINT.push([pts, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]); }
+      else drape(pts, 0.12, parkM); } });
     flatDone();
     // Arbres dans les parcs (pins parasols et feuillus en boule)
     { const inside = (pts, x, z) => { let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } return ins; };
@@ -6949,7 +6976,7 @@ async function arcOpen(cfg) {
       const tk = arcInstBatch(THREE, scene, new THREE.CylinderGeometry(0.25, 0.35, 3, 6), new THREE.MeshStandardMaterial({ color: lc("#6a5040"), roughness: 1 })), m4 = new THREE.Matrix4(), cl = new THREE.Color(); let n = 0;
       for (let tries = 0; n < nT && tries < nT * 30 && parkPolys.length; tries++) { const pp = parkPolys[Math.floor(rnd() * parkPolys.length)], xs = pp.map((p) => p[0]), zs = pp.map((p) => p[1]);
         const x = Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), z = Math.min(...zs) + rnd() * (Math.max(...zs) - Math.min(...zs)); if (!inside(pp, x, z) || OSM.near(x, z) < W / 2 + 4) continue;
-        const gy = groundH(x, z), k = 0.7 + rnd() * 0.6;
+        const gy = terrH(x, z), k = 0.7 + rnd() * 0.6;
         if (PB) { PB.add(rnd() < 0.5 ? "feuillu_a" : "feuillu_b", x, gy, z, k * 0.85, rnd() * 6.3, arcTint(cl, rnd)); n++; continue; }
         cl.setHSL(0.24 + rnd() * 0.08, 0.45, 0.22 + rnd() * 0.1); m4.makeScale(k, k * 0.8, k).setPosition(x, gy + 4 * k, z); tr2.add(m4, cl); m4.makeScale(k, k, k).setPosition(x, gy + 1.5 * k, z); tk.add(m4); n++; }
       tr2.done(); tk.done(); if (PB) PB.done(); }
@@ -6971,7 +6998,7 @@ async function arcOpen(cfg) {
         let r = rnd() * tot, k = 0; while (k < polys.length - 1 && r > area[k]) { r -= area[k]; k++; }
         const f = polys[k], x = f.x0 + rnd() * (f.x1 - f.x0), z = f.z0 + rnd() * (f.z1 - f.z0);
         if (!inside(f.pts, x, z) || OSM.near(x, z) < W / 2 + 12 || !close(x, z) || standBoxes.some((b) => x > b[0] && x < b[1] && z > b[2] && z < b[3] && inside(b[4], x, z))) continue;   // jamais dans une tribune
-        const gy = groundH(x, z), s = 0.75 + rnd() * 0.7;
+        const gy = terrH(x, z), s = 0.75 + rnd() * 0.7;
         if (FB) { const pn = rnd() >= (CID === "spa" ? 0.3 : 0.82); FB.add(pn ? "sapin_a" : rnd() < 0.5 ? "feuillu_a" : "feuillu_b", x, gy, z, pn ? s * 0.95 : s * 1.05, rnd() * 6.3, arcTint(cl, rnd)); nt++; continue; }
         m4.makeScale(s, s, s).setPosition(x, gy + 2 * s, z); trunk.add(m4); nt++;
         if (rnd() < (CID === "spa" ? 0.3 : 0.82)) { m4.makeScale(s * (0.9 + rnd() * 0.3), s * (0.85 + rnd() * 0.3), s * (0.9 + rnd() * 0.3)).setPosition(x, gy + 6.2 * s, z); cl.setHSL(0.22 + rnd() * 0.08, 0.42 + rnd() * 0.15, 0.2 + rnd() * 0.09); leaf.add(m4, cl); nl++; }
@@ -6979,7 +7006,7 @@ async function arcOpen(cfg) {
       leaf.done(); pine.done(); trunk.done(); if (FB) FB.done();
       console.info(`${cfg.circuit} : ${nt} arbres dans les vraies zones boisées OpenStreetMap`);
     }
-    // Tunnel : sur la portion du tracé marquée « tunnel » dans OSM, plafond à 6 m, murs pleins et rampe lumineuse
+    // Tunnel : sur la portion du tracé marquée « tunnel » dans OSM, plafond à 6 m, murs pleins, lampes, immeuble au-dessus
     // Un point de piste est « en tunnel » s'il est à moins de 7 m d'un tronçon de rue en tunnel ; on ne garde que les suites d'au moins 60 m
     // (les tunnels routiers qui passent sous le circuit en le croisant ne doivent pas mettre un plafond sur la piste)
     const segs = []; (o.tunnel || []).forEach((a) => { const pts = poly(a); for (let k = 1; k < pts.length; k++) segs.push([pts[k - 1], pts[k]]); });
@@ -6987,9 +7014,24 @@ async function arcOpen(cfg) {
     const inTun = P.map((p) => segs.some((sg) => dSeg(p.x, p.z, sg) < 7)), TUN = new Set();
     for (let i = 0; i < N; i++) { if (!inTun[i] || inTun[(i - 1 + N) % N]) continue; let j = i; while (inTun[j % N] && j - i < N) j++; if (j - i >= 20) for (let k = i; k < j; k++) TUN.add(k % N); }
     if (TUN.size > 10) { const inT = (i) => TUN.has(i), conc = new THREE.MeshLambertMaterial({ color: 0x8d8a84 });
-      const roof = strip(-W / 2 - 2.2, W / 2 + 2.2, 6.2, conc, inT); roof.castShadow = true;
-      wall(P.map(() => W / 2 + 2.2), 6.3, conc, { filter: inT, y0: -0.4 }); wall(P.map(() => -W / 2 - 2.2), 6.3, conc, { filter: inT, y0: -0.4 });
-      strip(-0.5, 0.5, 6.15, new THREE.MeshBasicMaterial({ color: 0xfff1cf }), inT); }
+      // Plafond un peu éclairé par les lampes (avant : noir, avec une bande blanche continue qui ressemblait à une fente sur le ciel)
+      const ceil = new THREE.MeshLambertMaterial({ color: 0x8a857c, emissive: 0x24211c }), roof = strip(-W / 2 - 2.7, W / 2 + 2.7, 6.2, ceil, inT); roof.castShadow = true;
+      // murs toujours posés (avant : coupés par endroits là où le tracé ondule, d'où des trous sur le ciel)
+      wall(P.map(() => W / 2 + 2.2), 6.3, conc, { filter: inT, y0: -0.4, noClear: true }); wall(P.map(() => -W / 2 - 2.2), 6.3, conc, { filter: inT, y0: -0.4, noClear: true });
+      // Lampes en deux rangées au plafond, une tous les 6 m environ (comme dans le vrai tunnel)
+      { const step = Math.max(1, Math.round(6 / DS)), ids = [...TUN].filter((i) => i % step === 0), lg = new THREE.BoxGeometry(0.45, 0.1, 1.6);
+        const lm = new THREE.InstancedMesh(lg, new THREE.MeshBasicMaterial({ color: 0xffe7b8 }), ids.length * 2), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1); let n = 0;
+        ids.forEach((i) => [-1, 1].forEach((sd) => { const p = P[i].clone().addScaledVector(L[i], sd * (W / 2 - 1.2)); p.y = H[i] + 6.12; q.setFromAxisAngle(up, Math.atan2(T[i].x, T[i].z)); m4.compose(p, q, one); lm.setMatrixAt(n++, m4); }));
+        lm.instanceMatrix.needsUpdate = true; scene.add(lm); }
+      // Vu de dehors : le tunnel passe sous un immeuble (l'hôtel du vrai circuit), plus une simple dalle qui flottait comme un pont
+      { const ft = facTex("monaco"); ft.repeat.set(1, 2.2); const fm = new THREE.MeshStandardMaterial({ map: ft, color: lc("#efe2c8"), emissive: lc("#5e574a"), roughness: 0.85, side: THREE.DoubleSide }), TOP = 13;
+        wall(P.map(() => W / 2 + 2.7), TOP, fm, { filter: inT, y0: 5.9, rep: 3.6, noClear: true }); wall(P.map(() => -W / 2 - 2.7), TOP, fm, { filter: inT, y0: 5.9, rep: 3.6, noClear: true });
+        strip(-W / 2 - 2.7, W / 2 + 2.7, TOP, new THREE.MeshLambertMaterial({ color: 0x9a948a }), inT).castShadow = true;
+        // Faces au-dessus des deux entrées
+        const cap = [], cuv = [], e = W / 2 + 2.7; for (let i = 0; i < N; i++) { if (!inT(i)) continue; const a = !inT((i - 1 + N) % N), b = !inT((i + 1) % N); if (!a && !b) continue;
+          const l = P[i].clone().addScaledVector(L[i], -e), r = P[i].clone().addScaledVector(L[i], e), y0 = H[i] + 6.2, y1 = H[i] + TOP;
+          cap.push(l.x, y0, l.z, r.x, y0, r.z, r.x, y1, r.z, l.x, y0, l.z, r.x, y1, r.z, l.x, y1, l.z); const uu = (2 * e) / 3.6, vv = (TOP - 6.2) / 3.2; cuv.push(0, 0, uu, 0, uu, vv, 0, 0, uu, vv, 0, vv); }
+        if (cap.length) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(cap, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(cuv, 2)); g.computeVertexNormals(); const ct = facTex("monaco"), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: ct, color: 0xf0e4cc, emissive: 0x8a8272, side: THREE.DoubleSide })); m.castShadow = true; scene.add(m); } } }
     console.info(`${cfg.circuit} : ${nb} bâtiments OpenStreetMap, tunnel sur ${Math.round(TUN.size * DS)} m`);
   }
   // Monaco sans données OSM : immeubles aux façades colorées des deux côtés, juste derrière les murs (jamais sur une autre portion de piste)
@@ -7168,11 +7210,15 @@ async function arcOpen(cfg) {
   const ghostAt = (t) => { let lo = 0, hi = FIN; while (lo < hi) { const m = (lo + hi) >> 1; if (gT[m] < t) lo = m + 1; else hi = m; } const i = Math.max(0, Math.min(FIN - 1, lo - 1)), f = Math.max(0, Math.min(1, (t - gT[i]) / ((gT[i + 1] - gT[i]) || 1))); return (i + f) * LEN / N; };
 
   // Lumière douce précalculée sur le sol : plus sombre sous les arbres (sous-bois) et au pied des bâtiments, une seule fois au chargement
-  if (TERR && AO_PTS.length) { const g = TERR.geometry, pa = g.attributes.position, col = new Float32Array(pa.count * 3), cs = 30, GA = new Map();
+  if (TERR && (AO_PTS.length || PARK_TINT.length)) { const g = TERR.geometry, pa = g.attributes.position, col = new Float32Array(pa.count * 3), cs = 30, GA = new Map();
     AO_PTS.forEach((q) => { const k = `${Math.floor(q[0] / cs)},${Math.floor(q[1] / cs)}`; if (!GA.has(k)) GA.set(k, []); GA.get(k).push(q); });
     for (let k = 0; k < pa.count; k++) { const x = pa.getX(k), z = pa.getZ(k), gx = Math.floor(x / cs), gz = Math.floor(z / cs); let occ = 0;
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [qx, qz, r, st] of GA.get(`${gx + a},${gz + b}`) || []) { const d = Math.hypot(qx - x, qz - z); if (d < r * 2) occ += st * (1 - d / (r * 2)) ** 1.5; }
-      const f = Math.max(0.5, 1 - occ * 0.5); col[k * 3] = f * 0.96; col[k * 3 + 1] = f; col[k * 3 + 2] = f * 0.92; }
+      let pr = 0.96, pg = 1, pb = 0.92;
+      for (const [pp, x0, x1, z0, z1] of PARK_TINT) { if (x < x0 || x > x1 || z < z0 || z > z1) continue; let ins = false;
+        for (let a = 0, b = pp.length - 1; a < pp.length; b = a++) { const [xa, za] = pp[a], [xb, zb] = pp[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; }
+        if (ins) { pr = 0.84; pg = 0.98; pb = 0.78; break; } }
+      const f = Math.max(0.5, 1 - occ * 0.5); col[k * 3] = f * pr; col[k * 3 + 1] = f * pg; col[k * 3 + 2] = f * pb; }
     g.setAttribute("color", new THREE.BufferAttribute(col, 3)); TERR.material.vertexColors = true; }
   await ld.step(84, "Lumière et matières…");
   /* Réalisme : matières physiques, ciel calculé, météo du vrai GP, effets (Ultra sur ordinateur) */
@@ -7215,7 +7261,7 @@ async function arcOpen(cfg) {
   const LUM = { sun: [-0.62, 0.64, 0.45], col: 0xfff2e0, I: 3.5, hemi: .28, hcol: 0xbcd2ff, env: .42, exp: .58, turb: 2.4, ray: 1, mie: .004, fog: 0xb9cbe0 };
   const SUN = new THREE.Vector3(...LUM.sun).normalize();
   // Sensation de vitesse, dosage discret (choix validé) : flou léger sur les bords, champ de vision +6° au plus, caméra inclinée de 1,4° au plus
-  const SPD = { blur: 0.45, fov: 6, roll: 0.025, shake: 0.05 };
+  const SPD = { blur: 0.45, fov: 5, roll: 0.025, shake: 0.05 };
   sun.intensity = WET ? 1.05 : LUM.I; sun.color.copy(lin(WET ? 0xdfe5ec : LUM.col)); hemi.intensity = WET ? .9 : LUM.hemi; hemi.color.copy(lin(WET ? 0xb8c0ca : LUM.hcol));
   if (!WET) renderer.toneMappingExposure = LUM.exp;
   scene.fog = new THREE.Fog(lin(WET ? 0x8e979f : LUM.fog), WET ? 220 : 700, WET ? 2400 : 5200); camera.far = 7000; camera.updateProjectionMatrix();
@@ -7467,7 +7513,7 @@ async function arcOpen(cfg) {
   const car = { x: 0, z: 0, h: 0, v: 0, y: 0, i: START, gr: 0, dir: 1 };
   const reset = () => { const p = P[START]; car.x = p.x + L[START].x * -2; car.z = p.z + L[START].z * -2; car.h = Math.atan2(T[START].x, T[START].z); car.v = 0; car.y = H[START]; car.i = START; car.gr = 0; car.dir = 1; idx = START; progress = 0; halfway = false; steerS = 0; };
   // Mode test (adresse avec ?arcdebug) : placer la voiture à un point du tracé pour les captures et les tests automatiques
-  if (/[?&]arcdebug/.test(location.search)) window.ARC_DBG = { N, place: (i, off = 0) => { i = ((i % N) + N) % N; car.x = P[i].x + L[i].x * off; car.z = P[i].z + L[i].z * off; car.h = Math.atan2(T[i].x, T[i].z); idx = car.i = i; snapCam = true; prev.x = car.x; prev.z = car.z; prev.h = car.h; }, state: () => state, info: () => renderer.info.render, speed: (v) => { car.v = v; }, steer: (v) => { steerS = v; } };
+  if (/[?&]arcdebug/.test(location.search)) window.ARC_DBG = { N, place: (i, off = 0) => { i = ((i % N) + N) % N; car.x = P[i].x + L[i].x * off; car.z = P[i].z + L[i].z * off; car.h = Math.atan2(T[i].x, T[i].z); idx = car.i = i; snapCam = true; prev.x = car.x; prev.z = car.z; prev.h = car.h; }, state: () => state, info: () => renderer.info.render, probe: (i, off, y) => { const o = P[i].clone().addScaledVector(L[i], off); o.y = H[i] + y; const rc = new THREE.Raycaster(o, L[i].clone().multiplyScalar(Math.sign(off) || 1).setY(0).normalize(), 0, 30); rc.camera = camera; return rc.intersectObjects(scene.children, true).slice(0, 4).map((h) => [h.distance.toFixed(2), h.object.type, h.object.material && h.object.material.color && h.object.material.color.getHexString(), h.object.material && h.object.material.type]); }, terr: (i, off) => { const o = P[i].clone().addScaledVector(L[i], off); return [H[i], terrH(o.x, o.z), groundH(o.x, o.z)]; }, speed: (v) => { car.v = v; }, steer: (v) => { steerS = v; } };
   const nearest = (x, z) => { let bi = idx, bd = Infinity; for (let k = -25; k <= 60; k++) { const i = (idx + k + N) % N, dx = P[i].x - x, dz = P[i].z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; bi = i; } } return [bi, (x - P[bi].x) * L[bi].x + (z - P[bi].z) * L[bi].z]; };
   const lights = root.querySelector(".a-lights"), dEl = root.querySelector(".a-delta");
   function start() {
@@ -7690,14 +7736,14 @@ async function arcOpen(cfg) {
     { const ae = player.userData.aero; if (ae) { const want = state === "race" && inp.thr > 0.9 && inp.brk < 0.1 && Math.abs(steerS) < 0.25 && car.v > 45 ? 1 : 0; ae.open += (want - ae.open) * Math.min(1, dt * (want ? 3 : 8)); ae.rear.rotation.x = 0.45 - 0.38 * ae.open; ae.front.rotation.x = 0.2 - 0.14 * ae.open; } }
     // Caméra
     const fwd = tmp.set(Math.sin(rh), 0, Math.cos(rh));
-    if ((state !== "race" && state !== "pause") || snapCam) { camYaw = rh; camY = car.y + 2.3; snapCam = false; }
+    if ((state !== "race" && state !== "pause") || snapCam) { camYaw = rh; camY = car.y + 2.1; snapCam = false; }
     if (state === "menu") { const a = now / 6000; camPos.set(rx + Math.sin(a) * 8, car.y + 2.6, rz + Math.cos(a) * 8); camLook.set(rx, car.y + 0.5, rz); }
     else if (view === 0) {
       // Caméra arrière à distance fixe : seul son angle suit la voiture avec un léger retard (avant, sa position traînait derrière et elle s'éloignait avec la vitesse)
       let dy = rh - camYaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI; camYaw += dy * Math.min(1, dt * 8);
       const back = tmp2.set(Math.sin(camYaw), 0, Math.cos(camYaw));
-      camY += (car.y + 2.3 - camY) * Math.min(1, dt * 10);
-      camPos.set(rx, camY, rz).addScaledVector(back, -6.6); camLook.set(rx, car.y + 0.9 + (car.gr || 0) * 6, rz).addScaledVector(back, 6); }
+      camY += (car.y + 2.1 - camY) * Math.min(1, dt * 10);
+      camPos.set(rx, camY, rz).addScaledVector(back, -6.0); camLook.set(rx, car.y + 0.9 + (car.gr || 0) * 6, rz).addScaledVector(back, 6); }
     else { camPos.set(rx, car.y + 1.12, rz).addScaledVector(fwd, -0.55); camLook.copy(camPos).addScaledVector(fwd, 30).setY(H[(car.i + car.dir * 10 + N) % N] + 1.0); }
     camera.position.copy(camPos); camera.lookAt(camLook);
     // Accident : secousse de caméra brève qui s'amortit, bandeau « ACCIDENT » le temps de l'arrêt
@@ -7712,7 +7758,7 @@ async function arcOpen(cfg) {
       if (onKerb) { const a = SPD.shake * Math.min(1, car.v / 40); camera.position.y += (Math.random() - .5) * a; camera.position.x += (Math.random() - .5) * a * .5;
         if (touch && now - lastBuzz > 110) { lastBuzz = now; try { navigator.vibrate?.(14); } catch {} } } }
     if (blurPass) { const b = racing ? SPD.blur * Math.max(0, Math.min(1, (car.v - 45) / 40)) : 0; blurPass.uniforms.uAmt.value += (b - blurPass.uniforms.uAmt.value) * Math.min(1, dt * 4); blurPass.enabled = blurPass.uniforms.uAmt.value > 0.01; }
-    const fovT = 62 + Math.min(SPD.fov, Math.max(0, car.v) / (93 / SPD.fov)); if (Math.abs(camera.fov - fovT) > 0.01) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+    const fovT = 55 + Math.min(SPD.fov, Math.max(0, car.v) / (93 / SPD.fov)); if (Math.abs(camera.fov - fovT) > 0.01) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     // Zone d'ombre calée devant la voiture (là où l'on regarde) : les ombres du décor apparaissent loin devant, plus sous nos yeux
     const sx = rx + fwd.x * SH_AHEAD, sz = rz + fwd.z * SH_AHEAD; sun.target.position.set(sx, car.y, sz); sun.position.copy(sun.target.position).addScaledVector(SUN, 400);
     const kmh = Math.round(Math.abs(car.v) * 3.6); setT("spd", String(kmh)); gbUpdate(dt, inp.thr, inp.brk); son.update({ rpm: gb.rpm, thr: inp.thr, brk: inp.brk, v: car.v, cut: gb.shift === 1, blip: gb.shift === -1, quiet: state !== "race" && state !== "lights" }); setT("gear", car.v < -0.3 ? "R" : car.v < 0.5 ? "N" : String(gb.g));
