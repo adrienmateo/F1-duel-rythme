@@ -18,6 +18,7 @@ function arcGpu() {
       gl.getExtension("WEBGL_lose_context")?.loseContext(); } } catch {}
   if (/swiftshader|llvmpipe|softpipe|software|basic render|microsoft basic/i.test(name)) tier = "soft";
   else if (tier === "high" && (/intel|radeon\(tm\) graphics|radeon graphics|vega \d+ graphics|mali|adreno|powervr/i.test(name) || (navigator.hardwareConcurrency || 8) <= 4)) tier = "low";
+  { const f = /[?&]arcgpu=(high|low|soft)/.exec(location.search); if (f) tier = f[1]; }   // mode test : forcer le niveau de la carte graphique (mesures)
   return (ARC.gpu = { name, tier });
 }
 // Mémoire par PC : niveau de réglage automatique atteint la dernière fois (0 normal, 1 sans effets, 2 sans ombres ni herbe, 3 netteté réduite)
@@ -327,8 +328,8 @@ function arcMacroTex(THREE) {
   x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; return (ARC_MACRO = t);
 }
 function arcMacro(THREE, mat, { amp = 0.2, mix2 = 0.45, scale = 1 } = {}) {
-  if (!mat || mat.userData.macro) return mat; mat.userData.macro = true; const uM = { value: arcMacroTex(THREE) };
-  mat.onBeforeCompile = (sh) => { sh.uniforms.uMacro = uM;
+  if (!mat || mat.userData.macro) return mat; mat.userData.macro = true; const uM = { value: arcMacroTex(THREE) }, prevOBC = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey;
+  mat.onBeforeCompile = function (sh, r) { if (prevOBC) prevOBC.call(this, sh, r); sh.uniforms.uMacro = uM;
     sh.vertexShader = "varying vec3 vWpM;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vWpM = (modelMatrix * vec4(position, 1.0)).xyz;");
     sh.fragmentShader = "uniform sampler2D uMacro; varying vec3 vWpM;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
       float mA = texture2D(uMacro, vWpM.xz * ${(0.0035 * scale).toFixed(5)}).r, mB = texture2D(uMacro, vWpM.xz * ${(0.021 * scale).toFixed(5)} + vec2(.37, .71)).r;
@@ -336,7 +337,7 @@ function arcMacro(THREE, mat, { amp = 0.2, mix2 = 0.45, scale = 1 } = {}) {
         vec3 t2 = diffuse * texture2D(map, vMapUv * .29 + vec2(.31, .17)).rgb; diffuseColor.rgb = mix(diffuseColor.rgb, t2, smoothstep(.35, .65, mB) * ${mix2.toFixed(2)});
       #endif
       diffuseColor.rgb *= mix(${(1 - amp).toFixed(2)}, ${(1 + amp * 0.6).toFixed(2)}, mA);`); };
-  mat.customProgramCacheKey = () => "macro" + amp + mix2 + scale; mat.needsUpdate = true; return mat;
+  mat.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : "") + "macro" + amp + mix2 + scale; }; mat.needsUpdate = true; return mat;
 }
 
 /* --- Voiture : les pièces fixes qui partagent une matière sont fusionnées en un seul objet (de ~110 objets à ~20 par voiture).
@@ -550,7 +551,7 @@ async function arcOpen(cfg) {
   // sinon la courbe refermée fait un aller-retour au départ (voiture et fantôme dans le mauvais sens)
   const tr = arcTrimLoop(cfg.trace);
   // Identité de chaque circuit vitrine : Monza = parc de feuillus, Spa = forêt de sapins dense, Monaco = rues étroites entre murs et immeubles
-  const CID = cfg.circuitId || "", MON = CID === "monaco";
+  const CID = cfg.circuitId || "", MON = CID === "monaco", LUMP = arcLumLoad(THREE, CID);   // lumière précalculée (Monaco), chargée pendant la construction
   const TH = { monza: { trees: 1300, pine: 0.15, cell: 30 }, spa: { trees: 1700, pine: 0.85, cell: 25 }, monaco: { trees: 0, pine: 0, cell: 40 } }[CID] || { trees: 700, pine: 0.55, cell: 40 };
   // Décor réel fourni (forêt OSM) : on ne sème plus d'arbres au hasard le long de la piste, la vraie forêt les remplace
   const ODEC_DATA = !MON && cfg.osmTrack && Array.isArray(cfg.osmTrack.bs) ? cfg.osmTrack : null;
@@ -669,7 +670,7 @@ async function arcOpen(cfg) {
       pa.setY(k, groundH(x, z) * te + (H0 - 1) * (1 - te)); ua.setXY(k, x / 50, z / 50); }
     // Grille gardée pour poser parcs et bassins exactement sur la surface du terrain affichée (et pas sur groundH, plus fin que la grille)
     TG = { x0: pa.getX(0), z0: pa.getZ(0), dx: (pa.getX(nx) - pa.getX(0)) / nx, dz: (pa.getZ((nx + 1) * nz) - pa.getZ(0)) / nz, nx, nz, h: Float32Array.from({ length: pa.count }, (_, k) => pa.getY(k)) };
-    g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: MON ? pavement : grass })); m.receiveShadow = true; scene.add(m); TERR = m;
+    g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: MON ? pavement : grass })); m.receiveShadow = true; m.userData.lum = "plan"; m.userData.lumRole = "terrain"; scene.add(m); TERR = m;
     grass.repeat.set(1, 1);
     // (plus de grand plan plat à la hauteur moyenne : il recouvrait les parties basses de la piste, comme le fond de l'Eau Rouge à Spa)
   }
@@ -688,7 +689,7 @@ async function arcOpen(cfg) {
       if (ok) { const n = pos.length / 3, yy = y + H[i]; pos.push(a.x, yy, a.z, b.x, yy, b.z); uv.push(0, S[i] / vScale, 1, S[i] / vScale); if (open) idx.push(n - 2, n, n - 1, n - 1, n, n + 1); open = true; } else open = false;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    mat.side = THREE.DoubleSide; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); return m;
+    mat.side = THREE.DoubleSide; const m = new THREE.Mesh(g, mat); m.receiveShadow = true; if (y < 1) { m.userData.lum = "plan"; m.userData.lumRole = "strip"; } scene.add(m); return m;
   }
   const sideOf = (i) => Math.sign(K[i]) || 1, hard = (i) => Math.abs(K[i]) > 0.012;
   const runoffMat = new THREE.MeshLambertMaterial({ color: 0x5d6168 }); strip(-W / 2 - 3.5, W / 2 + 3.5, 0.0, runoffMat).userData.runoff = true;
@@ -712,7 +713,7 @@ async function arcOpen(cfg) {
     const y0 = o.y0 ?? -0.4, rep = o.rep || 4, pos = [], uv = [], idx = []; let open = false;
     for (let k = 0; k <= N; k++) { const i = k % N, ok = (!o.filter || o.filter(i)) && (o.noClear || clear(i, off[i])), a = P[i].clone().addScaledVector(L[i], off[i]);
       if (ok) { const n = pos.length / 3; if (open && Math.hypot(a.x - pos[n * 3 - 6], a.z - pos[n * 3 - 4]) > 6) open = false; pos.push(a.x, H[i] + y0, a.z, a.x, H[i] + h, a.z); uv.push(k * DS / rep, 0, k * DS / rep, 1); if (open) idx.push(n - 2, n, n - 1, n - 1, n, n + 1); open = true; } else open = false; }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); mat.side = THREE.DoubleSide; const m = new THREE.Mesh(g, mat); m.castShadow = !o.noShadow; scene.add(m);   // visible des deux côtés (avant : le mur droit du tunnel, vu de dos, disparaissait)
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); mat.side = THREE.DoubleSide; const m = new THREE.Mesh(g, mat); m.castShadow = !o.noShadow; scene.add(m); return m;   // visible des deux côtés (avant : le mur droit du tunnel, vu de dos, disparaissait)
   }
   // Ligne des stands : sur la ligne droite de départ, côté opposé aux tribunes (si elle est bien droite)
   const PIT = []; for (let k = -36; k <= 24; k++) PIT.push((k + N) % N);
@@ -887,7 +888,7 @@ async function arcOpen(cfg) {
       nb++; }
     const mk = (pos, colr, uvs, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(colr, 3)); if (uvs) g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
-    if (nb) { Object.entries(FAC).forEach(([name, F]) => F.p.length && mk(F.p, F.c, F.u, new THREE.MeshStandardMaterial({ map: facTex(name), vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }))); mk(rp, rcol, null, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+    if (nb) { Object.entries(FAC).forEach(([name, F]) => F.p.length && mk(F.p, F.c, F.u, new THREE.MeshStandardMaterial({ map: facTex(name), vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }))); mk(rp, rcol, null, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide })).userData.lumRoof = true;
       if (sp.length) mk(sp, sc, su, new THREE.MeshStandardMaterial({ map: seats, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })); }
     if (standList.length) arcStands(THREE, scene, standList, OSM.near, rnd, lc);
     // Eau (port Hercule, bassins) et parcs, posés à plat juste au-dessus du sol
@@ -903,7 +904,7 @@ async function arcOpen(cfg) {
         else if (lbc >= lca) { const m = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]; tri(a, b, m, d + 1); tri(a, m, c, d + 1); }
         else { const m = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2]; tri(a, b, m, d + 1); tri(m, b, c, d + 1); } };
       THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0], p[1])), []).forEach((t) => tri(pts[t[0]], pts[t[1]], pts[t[2]], 0)); };
-    const flatDone = () => flatAcc.forEach((pos, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; scene.add(m); });
+    const flatDone = () => flatAcc.forEach((pos, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.userData.lum = "plan"; scene.add(m); });
     const waterM = new THREE.MeshStandardMaterial({ color: lc("#1f5f7c"), roughness: 0.12, metalness: 0.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
     // Une zone qui contient un morceau de piste (le parc de Monza englobe tout le circuit) n'est pas posée : elle recouvrirait l'asphalte
     const hasTrack = (pts) => { for (let i = 0; i < N; i += 15) { const x = P[i].x, z = P[i].z; let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xa, za] = pts[a], [xb, zb] = pts[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; } if (ins) return true; } return false; };
@@ -911,7 +912,7 @@ async function arcOpen(cfg) {
       if (Math.max(...gs) - g0 > 3) return;   // bassin sur un terrain en pente (relief mal connu) : une eau plate flotterait, on l'écarte
       flat(pts, Math.max(SEA_Y + 0.05, g0 + 0.15), waterM); });
     // La mer : surface d'eau côté large, à hauteur de la mer ; visible là où le terrain a été creusé
-    if (SEA && SEA_C) { const g = new THREE.PlaneGeometry(9000, 9000); g.rotateX(-Math.PI / 2); const sea = new THREE.Mesh(g, waterM); sea.position.set(SEA_C[0], SEA_Y, SEA_C[1]); sea.receiveShadow = true; scene.add(sea); console.info("Monaco : mer posée le long de la vraie côte"); }
+    if (SEA && SEA_C) { const g = new THREE.PlaneGeometry(9000, 9000); g.rotateX(-Math.PI / 2); const sea = new THREE.Mesh(g, waterM); sea.position.set(SEA_C[0], SEA_Y, SEA_C[1]); sea.receiveShadow = true; sea.userData.lum = "plan"; scene.add(sea); console.info("Monaco : mer posée le long de la vraie côte"); }
     const parkM = new THREE.MeshStandardMaterial({ color: lc("#5e8f45"), roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }), parkPolys = [];
     (o.park || []).forEach((a) => { const pts = poly(a); if (pts.length >= 3 && !hasTrack(pts)) { parkPolys.push(pts);
       // Grand parc ou prairie (plus de 0,6 ha, hors ville) : on teinte le terrain lui-même, rien ne peut flotter ni s'enfoncer ; petit parc : surface drapée sur le relief
@@ -967,7 +968,7 @@ async function arcOpen(cfg) {
       // Plafond un peu éclairé par les lampes (avant : noir, avec une bande blanche continue qui ressemblait à une fente sur le ciel)
       const ceil = new THREE.MeshLambertMaterial({ color: 0x8a857c, emissive: 0x24211c }), roof = strip(-W / 2 - 2.7, W / 2 + 2.7, 6.2, ceil, inT); roof.castShadow = true;
       // murs toujours posés (avant : coupés par endroits là où le tracé ondule, d'où des trous sur le ciel)
-      wall(P.map(() => W / 2 + 2.2), 6.3, conc, { filter: inT, y0: -0.4, noClear: true }); wall(P.map(() => -W / 2 - 2.2), 6.3, conc, { filter: inT, y0: -0.4, noClear: true });
+      wall(P.map(() => W / 2 + 2.2), 6.3, conc, { filter: inT, y0: -0.4, noClear: true }).userData.lumTunnel = true; wall(P.map(() => -W / 2 - 2.2), 6.3, conc, { filter: inT, y0: -0.4, noClear: true }).userData.lumTunnel = true;
       // Lampes en deux rangées au plafond, une tous les 6 m environ (comme dans le vrai tunnel)
       { const step = Math.max(1, Math.round(6 / DS)), ids = [...TUN].filter((i) => i % step === 0), lg = new THREE.BoxGeometry(0.45, 0.1, 1.6);
         const lm = new THREE.InstancedMesh(lg, new THREE.MeshBasicMaterial({ color: 0xffe7b8 }), ids.length * 2), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1); let n = 0;
@@ -1023,6 +1024,9 @@ async function arcOpen(cfg) {
     const tyres = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.36, 0.36, 0.9, 10), new THREE.MeshLambertMaterial({ color: 0x1b1c20 }), Math.max(1, pos.length)), mm = new THREE.Matrix4();
     pos.forEach((p, k) => { mm.makeTranslation(p[0], p[1], p[2]); tyres.setMatrixAt(k, mm); }); tyres.count = pos.length; tyres.castShadow = true; scene.add(tyres); }
 
+  // Lumière précalculée (arcade-lumiere.js) : liste du décor fixe, avant les voitures et les effets
+  const LUM_LIST = arcLumSnap(scene);
+  if (/[?&]lumexport/.test(location.search)) window.ARC_LUM_DUMP = arcLumExport(THREE, LUM_LIST, { track: P });
   await ld.step(72, "Voitures et trajectoire…");
   const CARM = EXL >= 1 ? await arcCarModel(THREE) : null;
   const player = CARM ? arcCarFromModel(THREE, CARM, 0xd8231f, 0xf4f4f4, false) : arcMergeCar(THREE, arcCar(THREE, 0xd8231f, 0xf4f4f4, false, 1)); scene.add(player);
@@ -1160,7 +1164,7 @@ async function arcOpen(cfg) {
   const ghostAt = (t) => { let lo = 0, hi = FIN; while (lo < hi) { const m = (lo + hi) >> 1; if (gT[m] < t) lo = m + 1; else hi = m; } const i = Math.max(0, Math.min(FIN - 1, lo - 1)), f = Math.max(0, Math.min(1, (t - gT[i]) / ((gT[i + 1] - gT[i]) || 1))); return (i + f) * LEN / N; };
 
   // Lumière douce précalculée sur le sol : plus sombre sous les arbres (sous-bois) et au pied des bâtiments, une seule fois au chargement
-  if (TERR && (AO_PTS.length || PARK_TINT.length)) { const g = TERR.geometry, pa = g.attributes.position, col = new Float32Array(pa.count * 3), cs = 30, GA = new Map();
+  if (TERR && (AO_PTS.length || PARK_TINT.length)) { const g = TERR.geometry, pa = g.attributes.position, col = new Float32Array(pa.count * 3), col2 = new Float32Array(pa.count * 3), cs = 30, GA = new Map();
     AO_PTS.forEach((q) => { const k = `${Math.floor(q[0] / cs)},${Math.floor(q[1] / cs)}`; if (!GA.has(k)) GA.set(k, []); GA.get(k).push(q); });
     for (let k = 0; k < pa.count; k++) { const x = pa.getX(k), z = pa.getZ(k), gx = Math.floor(x / cs), gz = Math.floor(z / cs); let occ = 0;
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [qx, qz, r, st] of GA.get(`${gx + a},${gz + b}`) || []) { const d = Math.hypot(qx - x, qz - z); if (d < r * 2) occ += st * (1 - d / (r * 2)) ** 1.5; }
@@ -1168,8 +1172,8 @@ async function arcOpen(cfg) {
       for (const [pp, x0, x1, z0, z1] of PARK_TINT) { if (x < x0 || x > x1 || z < z0 || z > z1) continue; let ins = false;
         for (let a = 0, b = pp.length - 1; a < pp.length; b = a++) { const [xa, za] = pp[a], [xb, zb] = pp[b]; if ((za > z) !== (zb > z) && x < ((xb - xa) * (z - za)) / (zb - za) + xa) ins = !ins; }
         if (ins) { pr = 0.84; pg = 0.98; pb = 0.78; break; } }
-      const f = Math.max(0.5, 1 - occ * 0.5); col[k * 3] = f * pr; col[k * 3 + 1] = f * pg; col[k * 3 + 2] = f * pb; }
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3)); TERR.material.vertexColors = true; }
+      const f = Math.max(0.5, 1 - occ * 0.5); col[k * 3] = f * pr; col[k * 3 + 1] = f * pg; col[k * 3 + 2] = f * pb; col2[k * 3] = pr; col2[k * 3 + 1] = pg; col2[k * 3 + 2] = pb; }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3)); TERR.material.vertexColors = true; TERR.userData.colLum = new THREE.BufferAttribute(col2, 3); }
   await ld.step(84, "Lumière et matières…");
   /* Réalisme : matières physiques, ciel calculé, météo du vrai GP, effets (Ultra sur ordinateur) */
   const WET = !!cfg.wet, ULTRA = GFX === "ultra" && EXL >= 2, lin = (c) => new THREE.Color(c).convertSRGBToLinear();
@@ -1296,7 +1300,7 @@ async function arcOpen(cfg) {
   const draw = () => (composer && !fxOff ? composer.render() : renderer.render(scene, camera));
   /* Textures photo (Poly Haven, CC0, assets/tex, 0,9 Mo en tout) : chargées après le démarrage, elles remplacent les textures dessinées en code
      dès qu'elles arrivent (asphalte de circuit avec relief, herbe, gravier, béton des dégagements et du sol de ville). En cas d'échec, on garde les anciennes. */
-  let phReady = null, phRes = null, phApply = null, phDone = false;
+  let phReady = null, phRes = null, phApply = null, phDone = false, monTexApply = null;
   { const loader = new THREE.TextureLoader(), aniso = renderer.capabilities.getMaxAnisotropy ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
     const load = (f, srgb, rx, ry) => new Promise((ok) => loader.load(`assets/tex/${f}.jpg`, (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; ok(t); }, undefined, () => ok(null)));
     // Remplace la texture « ancienne » partout où elle sert (matières déjà converties en physiques comprises)
@@ -1307,6 +1311,8 @@ async function arcOpen(cfg) {
       LIGHT ? null : load("ph_grass_ground_nor_gl", false, ...gRep), LIGHT ? null : load("ph_gravel_ground_01_nor_gl", false, 4, 1.5), LIGHT ? null : load("ph_gravel_ground_01_rough", false, 4, 1.5),
       load("ph_asphalt_diff", true, 3, 2), LIGHT ? null : load("ph_asphalt_nor_gl", false, 3, 2), LIGHT ? null : load("ph_asphalt_arm", false, 3, 2)])
       .then((R) => { phRes = R; });
+    // Monaco : dalles, tuiles, enduit et béton du tunnel (arcade-lumiere.js), attendus avec les autres textures
+    const monTex = MON && OSM ? arcMonacoTex(THREE, scene, { light: LIGHT, aniso }) : null; if (monTex) phReady = Promise.all([phReady, monTex.then((f) => { monTexApply = f; })]);
     // Appliquées pendant l'écran de chargement (ou plus tard, mais jamais en pleine course : changer une texture recompile des programmes graphiques, d'où une image figée de plusieurs secondes sur un PC modeste)
     phApply = ([asp, aspN, gr, gv, conc, pav, grN, gvN, gvR, pa, paN, paA]) => {
         if (LIGHT) { swap(asphalt, asp); if (pa) { const am = asphaltMat.material; am.map = pa; am.color.setScalar(WET ? 1.5 : 2.7); am.needsUpdate = true; }   // mode léger : seulement les photos, sans relief
@@ -1321,16 +1327,23 @@ async function arcOpen(cfg) {
         scene.traverse((o) => { if (!o.isMesh || o.isInstancedMesh) return; const m = o.material; if (m && !Array.isArray(m) && (m.map === gr || m.map === gv || m.map === pav || o.userData.runoff)) arcMacro(THREE, m, { amp: m.map === gr ? 0.22 : 0.14 }); });
         if (conc) scene.traverse((o) => { if (o.isMesh && o.userData.runoff && o.material && !o.material.map) { o.material.map = conc; o.material.needsUpdate = true; } });
       }; }
+  { const ph0 = phApply; phApply = (R) => { ph0(R); if (monTexApply) monTexApply(); }; }
   const fx = arcFx(THREE, scene, touch);
   // La « plaque » sombre qui suivait la voiture était son ombre portée par le soleil : la voiture ne projette plus d'ombre,
   // seule l'ombre de contact douce (dessous) la pose sur la piste. La zone d'ombre du décor est agrandie et décalée vers l'avant.
   // La voiture projette de nouveau son ombre (sauf le fond plat, qui faisait une plaque) ; l'ombre de contact douce reste, plus légère.
   // Zone d'ombre portée à 300 m sur ordinateur (180 m sur téléphone) au lieu de 140 m : les ombres du décor ne surgissent plus devant la voiture.
   if (player.userData.cs) player.userData.cs.material.opacity = 0.55;
-  const SH_HALF = touch ? 90 : LIGHT ? 100 : 150, SH_AHEAD = SH_HALF * 0.55;
+  // Lumière précalculée dans Blender (arcade-lumiere.js) : ombres et ombrage d'ambiance du décor lus dans deux images, attendues 8 s au plus.
+  // Le décor ne projette plus d'ombre en direct : seule la voiture le fait encore, sur une petite zone (bien moins de calcul à chaque image).
+  let LUMX = null;
+  { const D = await Promise.race([LUMP, new Promise((r) => setTimeout(() => r(null), 8000))]);
+    if (D) { try { LUMX = arcLumApply(THREE, LUM_LIST, D, { track: P }); } catch (e) { console.warn("Lumière précalculée :", e); LUMX = null; } }
+    if (LUMX) { LUMX.car(player); LUMX.car(ghost); if (TERR && TERR.userData.colLum) TERR.geometry.setAttribute("color", TERR.userData.colLum); } }
+  const SH_HALF = LUMX ? 16 : touch ? 90 : LIGHT ? 100 : 150, SH_AHEAD = LUMX ? 2 : SH_HALF * 0.55;
   sun.shadow.camera.near = 10; sun.shadow.camera.far = 900; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
   Object.assign(sun.shadow.camera, { left: -SH_HALF, right: SH_HALF, top: SH_HALF, bottom: -SH_HALF }); sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(...(touch ? [2048, 2048] : ULTRA ? [4096, 4096] : LIGHT ? [1024, 1024] : [2048, 2048]));
+  sun.shadow.mapSize.set(...(LUMX ? (touch || LIGHT ? [1024, 1024] : [2048, 2048]) : touch ? [2048, 2048] : ULTRA ? [4096, 4096] : LIGHT ? [1024, 1024] : [2048, 2048]));
   // Mode léger : les arbres ne projettent plus d'ombre (des milliers de feuillages redessinés une 2e fois pour la carte d'ombre)
   if (LIGHT) scene.traverse((o) => { if (o.isInstancedMesh && o.name !== "arc-tyres") o.castShadow = false; });
   // Boîte de vitesses simulée : 8 rapports, régime de 5 200 à 12 000 tr/min en 8e, passages automatiques (montée à 12 600, descente au freinage) ; elle pilote aussi le son (arcson.js)
@@ -1479,7 +1492,7 @@ async function arcOpen(cfg) {
   const car = { x: 0, z: 0, h: 0, v: 0, y: 0, i: START, gr: 0, dir: 1 };
   const reset = () => { const p = P[START]; car.x = p.x + L[START].x * -2; car.z = p.z + L[START].z * -2; car.h = Math.atan2(T[START].x, T[START].z); car.v = 0; car.y = H[START]; car.i = START; car.gr = 0; car.dir = 1; idx = START; progress = 0; halfway = false; steerS = 0; };
   // Mode test (adresse avec ?arcdebug) : placer la voiture à un point du tracé pour les captures et les tests automatiques
-  if (/[?&]arcdebug/.test(location.search)) window.ARC_DBG = { N, light: () => LIGHT, place: (i, off = 0) => { i = ((i % N) + N) % N; car.x = P[i].x + L[i].x * off; car.z = P[i].z + L[i].z * off; car.h = Math.atan2(T[i].x, T[i].z); idx = car.i = i; snapCam = true; prev.x = car.x; prev.z = car.z; prev.h = car.h; }, state: () => state, perf: () => ({ lvl, pr, PR_MIN, slow, warm, fxOff, eco, tier: GPU.tier, gfx: GFX }), toggle: (k) => {
+  if (/[?&]arcdebug/.test(location.search)) window.ARC_DBG = { N, light: () => LIGHT, lum: () => LUMX, ren: () => renderer, scn: () => scene, pt: (i) => [P[i].x, P[i].z], place: (i, off = 0) => { i = ((i % N) + N) % N; car.x = P[i].x + L[i].x * off; car.z = P[i].z + L[i].z * off; car.h = Math.atan2(T[i].x, T[i].z); idx = car.i = i; snapCam = true; prev.x = car.x; prev.z = car.z; prev.h = car.h; }, state: () => state, perf: () => ({ lvl, pr, PR_MIN, slow, warm, fxOff, eco, tier: GPU.tier, gfx: GFX }), toggle: (k) => {
       if (k === "fx") fxOffNow(); else if (k === "shadows") { sun.castShadow = false; renderer.shadowMap.enabled = false; scene.traverse((o) => o.isMesh && [].concat(o.material).forEach((m) => m && (m.needsUpdate = true))); }
       else if (k === "grass") { const gr = scene.getObjectByName("arc-grass"); if (gr) gr.visible = false; grassF = null; }
       else if (k === "trees") scene.traverse((o) => { if (o.isInstancedMesh && o.name !== "arc-grass") o.visible = false; });
@@ -1721,6 +1734,7 @@ async function arcOpen(cfg) {
     ghost.visible = state !== "menu";
     // Voiture du joueur, inclinée dans les montées et descentes
     player.position.set(rx, car.y, rz); player.rotation.set(-Math.atan(car.gr || 0), rh, 0);
+    if (LUMX) LUMX.tick(dt);
     const spin = car.v * dt / 0.36; player.userData.wheels.forEach((w) => { w.spin.rotation.x += spin; if (w.front) w.g.rotation.y = steerS * 0.3; });
     // Ailerons mobiles 2026 : ouverts en ligne droite à pleine charge (moins de traînée), refermés au freinage et en virage
     { const ae = player.userData.aero; if (ae) { const want = state === "race" && inp.thr > 0.9 && inp.brk < 0.1 && Math.abs(steerS) < 0.25 && car.v > 45 ? 1 : 0; ae.open += (want - ae.open) * Math.min(1, dt * (want ? 3 : 8)); ae.rear.rotation.x = 0.45 - 0.38 * ae.open; ae.front.rotation.x = 0.2 - 0.14 * ae.open; } }
