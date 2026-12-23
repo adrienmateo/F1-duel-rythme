@@ -12,3 +12,6 @@
 Principe : canal R = soleil reçu, G = ciel visible. Les matières du décor gardent le soleil et le ciel en direct et les multiplient
 par ces valeurs ; le décor ne projette plus d'ombre en direct (seule la voiture). Les UV de lumière des objets « murs » sont
 recalculés par le jeu à l'identique (`arcLumAtlas`) : seules les images et le calage sont téléchargés.
+
+Le décor doit être construit à l'identique sur ordinateur et sur téléphone (sinon la lumière est ignorée sur téléphone) :
+`python3 tools/lumiere/export.py monaco /tmp/lumi iphone`, puis comparer avec l'export ordinateur (mêmes sommets pour les objets « sol » et « murs »).
