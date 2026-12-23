@@ -1464,6 +1464,72 @@ html.arc-lock, html.arc-lock body { overflow: hidden !important; overscroll-beha
 #arc .a-drive small { font-size: 11px; }
 #arc.touch .a-drive { top: calc(46px + env(safe-area-inset-top, 0px)); right: calc(50% - min(220px, 29vw) + 12px); padding: 0; background: none; border: 0; z-index: 3; }
 #arc.touch .a-drive .a-ers { width: 44px; }
+/* ======================= Pilote (arcade-pilote.js) : bandeau compact, manette, secteurs ======================= */
+/* Ordinateur : bandeau en bas au centre (voyants de régime, vitesse, rapport, DRS, batterie) ; il remplace la case vitesse du haut */
+#arc:not(.touch) .a-speed { display: none; }
+#arc .a-dash { position: absolute; z-index: 2; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: grid; gap: 6px; padding: 7px 12px 8px; background: var(--arc-panel); border: 2px solid var(--arc-line); border-radius: 8px; pointer-events: none; }
+#arc .a-dash[hidden] { display: none; }
+#arc .a-leds { display: flex; gap: 4px; justify-content: center; }
+#arc .a-leds i { width: 11px; height: 6px; border-radius: 3px; background: #1d2027; }
+#arc .a-leds i.on:nth-child(-n+5) { background: #3be37a; }
+#arc .a-leds i.on:nth-child(n+6):nth-child(-n+10) { background: var(--arc-red); }
+#arc .a-leds i.on:nth-child(n+11) { background: var(--arc-purple); }
+#arc .a-dash.max .a-leds i { background: #2f7bff; animation: arcLed .18s steps(2) infinite; }
+@keyframes arcLed { 50% { background: #1d2027; } }
+#arc .a-dr { display: grid; grid-template-columns: 78px 44px 92px; align-items: center; gap: 10px; }
+#arc .a-dv { display: grid; justify-items: end; gap: 3px; }
+#arc .a-dv b { font: 20px var(--arc-pix); font-variant-numeric: tabular-nums; color: var(--arc-gold); }
+#arc .a-dv small, #arc .a-dash small { font: 7px var(--arc-pix); color: var(--arc-mute); }
+#arc .a-dg { font: 26px var(--arc-pix); font-weight: 400; text-align: center; color: var(--arc-ink); }
+#arc .a-dx { display: grid; gap: 5px; }
+#arc .a-drs { justify-self: start; font: 8px var(--arc-pix); padding: 3px 5px 2px; border-radius: 3px; border: 1px solid #3a3f4a; color: #5d6370; }
+#arc .a-drs.av { border-color: var(--arc-good); color: var(--arc-good); }
+#arc .a-drs.on { border-color: var(--arc-good); background: var(--arc-good); color: var(--arc-black); }
+#arc .a-drs.na, #arc .a-ers.na { display: none; }
+#arc .a-ers { display: block; height: 6px; border-radius: 3px; background: #1d2027; overflow: hidden; }
+#arc .a-ers i { display: block; height: 100%; width: 0; background: #2f7bff; transition: width .1s linear; }
+#arc .a-ers.boost i { background: var(--arc-gold); }
+@media (max-height: 460px) { #arc .a-dash { padding: 5px 10px 6px; gap: 4px; } #arc .a-dv b { font-size: 15px; } #arc .a-dg { font-size: 19px; } }
+/* Téléphone : rien de plus en bas (boutons) ; une rangée fine sous la bande du haut : voyants, rapport, DRS, batterie (la vitesse reste dans la bande) */
+#arc.touch .a-dash { bottom: auto; top: calc(46px + env(safe-area-inset-top, 0px)); padding: 0 8px; height: 14px; gap: 0; background: rgba(10,12,16,.55); border: 0; border-radius: 0 0 6px 6px; width: min(300px, 40vw); }
+#arc.touch .a-dr { position: absolute; inset: 0; grid-template-columns: 1fr auto auto; gap: 6px; padding: 0 8px; }
+#arc.touch .a-dv { display: none; }
+#arc.touch .a-leds { position: absolute; left: 8px; right: 92px; top: 4px; gap: 2px; }
+#arc.touch .a-leds i { flex: 1; width: auto; height: 5px; border-radius: 2px; }
+#arc.touch .a-dg { grid-column: 2; font-size: 9px; }
+#arc.touch .a-dx { grid-column: 3; grid-auto-flow: column; align-items: center; gap: 4px; }
+#arc.touch .a-drs { font-size: 6px; padding: 1px 3px; }
+#arc.touch .a-ers { width: 28px; height: 4px; }
+/* Message « Manette connectée » */
+#arc .a-padmsg { position: absolute; z-index: 5; left: 50%; top: calc(76px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); padding: 8px 14px; border-radius: 8px; background: rgba(10,12,16,.88); border: 1px solid var(--arc-line); font-size: 13px; color: var(--arc-ink); pointer-events: none; animation: arcFade .2s ease-out both; white-space: nowrap; }
+#arc .a-padmsg[hidden] { display: none; }
+/* Passage de secteur : temps et écart à ton record (ou au fantôme la première fois), à la couleur du secteur */
+#arc .a-secpop { position: absolute; z-index: 3; left: 14px; top: calc(92px + env(safe-area-inset-top, 0px)); display: grid; grid-template-columns: auto auto auto; align-items: baseline; gap: 4px 10px; padding: 6px 10px; border-radius: 6px; background: var(--arc-panel); border-left: 4px solid var(--arc-gold); pointer-events: none; animation: arcFade .15s ease-out both; }
+#arc .a-secpop[hidden] { display: none; }
+#arc .a-secpop b { font: 10px var(--arc-pix); font-weight: 400; color: var(--arc-mute); }
+#arc .a-secpop span { font: 600 15px "IBM Plex Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#arc .a-secpop em { font: 600 15px "IBM Plex Sans", system-ui, sans-serif; font-style: normal; font-variant-numeric: tabular-nums; }
+#arc .a-secpop small { grid-column: 1 / -1; font-size: 11px; color: var(--arc-mute); }
+#arc .a-secpop.p { border-left-color: var(--arc-purple); } #arc .a-secpop.p em { color: var(--arc-purple); }
+#arc .a-secpop.g { border-left-color: var(--arc-good); } #arc .a-secpop.g em { color: var(--arc-good); }
+#arc .a-secpop.y { border-left-color: var(--arc-gold); } #arc .a-secpop.y em { color: var(--arc-gold); }
+#arc.touch .a-secpop { top: calc(66px + env(safe-area-inset-top, 0px)); left: calc(50% - min(220px, 29vw)); padding: 3px 8px; gap: 2px 8px; }
+#arc.touch .a-secpop span, #arc.touch .a-secpop em { font-size: 12px; }
+#arc.touch .a-secpop small { display: none; }
+/* Réglages manette */
+#arc .a-pmap summary { cursor: pointer; font-size: 13px; color: var(--arc-ink); padding: 4px 0; }
+#arc .a-pmap ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 3px; }
+#arc .a-pmap li { display: grid; grid-template-columns: 96px 1fr auto; gap: 10px; align-items: center; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--arc-line); font-size: 13px; transition: background-color .1s ease-out, border-color .1s ease-out; }
+#arc .a-pmap li b { font: 9px var(--arc-pix); font-weight: 400; color: var(--arc-gold); }
+#arc .a-pmap li small { font-size: 11px; color: var(--arc-mute); }
+#arc .a-pmap li.on { border-color: var(--arc-gold); background: rgba(242,194,0,.14); }
+#arc .a-pmap li.off { opacity: .45; }
+@media (prefers-reduced-motion: reduce) { #arc .a-dash.max .a-leds i { animation: none; } }
+#arc .a-dash.nodx .a-dx { display: none; }
+#arc:not(.touch) .a-dash.nodx .a-dr { grid-template-columns: 78px 44px; }
+
+/* Intégration : le bandeau du pilote affiche DRS et batterie, l'affichage provisoire de la conduite est masqué */
+#arc .a-drive { display: none; }
 
 /* Habillage « télé calme » : angles nets, barrettes en biais, titres Archivo en capitales, filets à l'accent.
    Organisé par zone ; chargé après tous les autres styles. Couleurs = variables de head.html (palette Indigo, clair).
@@ -6652,6 +6718,15 @@ async function arcOpen(cfg) {
   const keyHelp = () => { q("keys").innerHTML = `<span>${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER</span><span>${keys.left.map(arcKeyName).join(" ")} / ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE</span><span>${(keys.drs || []).map(arcKeyName).join(" ")} DRS (ZONES) · ${(keys.ers || []).map(arcKeyName).join(" ")} BOOST</span><span>FREIN MAINTENU À L'ARRÊT = MARCHE ARRIÈRE · R REJOUER</span>`;
     q("help").textContent = touch ? (set.mode === "inclinaison" ? "TOURNE LE TÉLÉPHONE POUR TOURNER · FREIN À GAUCHE, GAZ À DROITE · FREIN MAINTENU = MARCHE ARRIÈRE" : "FLÈCHES À GAUCHE POUR TOURNER · GAZ ET FREIN À DROITE · FREIN MAINTENU = MARCHE ARRIÈRE") : `${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER · ${keys.left.map(arcKeyName).join(" ")} ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE`; };
   keyHelp();
+  // Poste de pilotage (arcade-pilote.js) : manette, volant à écran en cockpit, bandeau compact, secteurs façon télévision
+  // Vues : 0 = derrière, 2 = T-cam (au-dessus de l'arceau), 1 = cockpit ; C (ou Y sur la manette) les fait défiler dans cet ordre
+  const nextView = () => (view = [2, 0, 1][view] ?? 0);
+  let pilD = null;
+  const pil = typeof arcPilot === "function" ? arcPilot({ root, touch, nextView, pause: () => pause(), resume: () => resume(), start: () => { tiltOn(); start(); },
+    canStart: () => scr("set").hidden && !root.querySelector(".a-reveal"),
+    // Raccords de la conduite (DRS, boost) : utilisés seulement s'ils existent
+    hook: (n) => { try { return n === "arcDrsToggle" ? (typeof arcDrsToggle === "function" ? arcDrsToggle : null) : n === "arcErsOn" ? (typeof arcErsOn === "function" ? arcErsOn : null) : null; } catch { return null; } },
+    get state() { return state; }, get view() { return view; }, get car() { return car; }, get gb() { return gb; }, get steerS() { return steerS; }, get delta() { return pilD; } }) : null;
 
   /* Piste : spline fermée rééchantillonnée tous les 3 m */
   // Le tour enregistré dépasse souvent un peu la ligne : on coupe ce qui revient sur le début du tracé,
@@ -7480,7 +7555,7 @@ async function arcOpen(cfg) {
     if (!acts.length && !e.repeat && kl === "r") { e.preventDefault(); e.stopPropagation(); if (scr("set").hidden && state !== "menu") { tiltOn(); start(); } return; }
     if (!acts.length && e.key !== " ") return;
     e.preventDefault(); e.stopPropagation();
-    acts.forEach((a) => down.add(a)); if (acts.includes("view")) view = (view + 1) % 2;
+    acts.forEach((a) => down.add(a)); if (acts.includes("view") && !e.repeat) nextView();
     if (e.key === " " && state === "menu" && scr("set").hidden) start();
   };
   const onKeyUp = (e) => { actOf(e.key).forEach((a) => down.delete(a)); };
@@ -7535,20 +7610,13 @@ async function arcOpen(cfg) {
     let steer = 0, thr = 0, brk = 0, drs = down.has("drs"), ers = down.has("ers");
     if (down.has("left")) steer += 1; if (down.has("right")) steer -= 1; if (down.has("up")) thr = 1; if (down.has("down")) brk = 1;
     if (touch) { for (const a of pressed.values()) { if (a === "up") thr = 1; else if (a === "down") brk = 1; else if (a === "left") steer += 1; else if (a === "right") steer -= 1; } if (set.mode === "inclinaison") steer += tilt; }
-    // Manette : stick gauche pour tourner, gâchettes droite / gauche (ou A / B) pour gaz / frein, Y = vue, Start = pause
-    const gp = pad();
-    if (gp) { const ax = gp.axes[0] || 0, bv = (n) => (gp.buttons[n] ? gp.buttons[n].value || (gp.buttons[n].pressed ? 1 : 0) : 0);
-      if (Math.abs(ax) > 0.12) steer -= Math.sign(ax) * (Math.abs(ax) - 0.12) / 0.88 * 1.3;
-      thr = Math.max(thr, bv(7), bv(0)); brk = Math.max(brk, bv(6), bv(1)); drs = drs || bv(4) > 0.5 || bv(2) > 0.5; ers = ers || bv(5) > 0.5;   // LB / X = DRS, RB = boost
-      const edge = (n) => bv(n) > 0.5 && !(padPrev[n] > 0.5);
-      if (edge(3)) view = (view + 1) % 2;
-      if (edge(9)) { if (state === "race" || state === "lights") pause(); else if (state === "pause") resume(); }
-      if (edge(0) && (state === "menu" || state === "end") && scr("set").hidden && !root.querySelector(".a-reveal")) start();
-      gp.buttons.forEach((b, n) => (padPrev[n] = b.value || (b.pressed ? 1 : 0))); }
+    // Manette (arcade-pilote.js) : stick gauche pour tourner, gâchettes droite / gauche pour gaz / frein (progressifs), A = DRS, B = boost, Y = vue, Start = pause
+    const g = pil && pil.input();
+    if (g) { steer += g.steer; thr = Math.max(thr, g.thr); brk = Math.max(brk, g.brk); }
+    // DRS / boost demandés par la manette (A / B, arcade-pilote.js → arcDrsToggle / arcErsOn dans arcade-conduite.js)
+    if (performance.now() - ARC_PAD_DRS < 300) drs = true; if (ARC_PAD_ERS) ers = true;
     return { steer: steer * set.sens, thr, brk, drs, ers };
   };
-  const padPrev = [];
-  const pad = () => { if (!navigator.getGamepads) return null; try { for (const g of navigator.getGamepads()) if (g && g.connected) return g; } catch {} return null; };
   function saveKeys() { try { localStorage.setItem(ARC.keysKey, JSON.stringify(keys)); } catch {} keyHelp(); }
   function renderSet() {
     q("acts").innerHTML = ARC_ACTIONS.map(([a, label]) => `<div class="a-act"><span>${label}</span><div class="a-chips">${keys[a].map((k, i) => `<button class="a-chip" data-rm="${a}:${i}" aria-label="Retirer ${esc2(arcKeyName(k))}">${esc2(arcKeyName(k))} <i>×</i></button>`).join("")}<button class="a-chip add ${capture === a ? "wait" : ""}" data-add="${a}">${capture === a ? "Appuie sur une touche…" : "+"}</button></div></div>`).join("");
@@ -7602,7 +7670,7 @@ async function arcOpen(cfg) {
   const nearest = (x, z) => { let bi = idx, bd = Infinity; for (let k = -25; k <= 60; k++) { const i = (idx + k + N) % N, dx = P[i].x - x, dz = P[i].z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; bi = i; } } return [bi, (x - P[bi].x) * L[bi].x + (z - P[bi].z) * L[bi].z]; };
   const lights = root.querySelector(".a-lights"), dEl = root.querySelector(".a-delta");
   function start() {
-    timers.forEach(clearTimeout); timers = []; reset(); resetSecs(); fx.clear(); state = "lights"; show(null); son.start();
+    timers.forEach(clearTimeout); timers = []; reset(); resetSecs(); fx.clear(); state = "lights"; pilD = null; show(null); son.start();
     lights.hidden = false; dEl.hidden = true; setT("lap", fmt(0));
     // Nouveau départ : l'écart de la course précédente ne doit pas rester affiché
     setT("delta", fmtD(0)); dCls = "a-hud a-delta"; dEl.className = dCls; revT = 0; acc = 0; thrS = 0; crash = 0; crashFx = false;
@@ -7674,7 +7742,7 @@ async function arcOpen(cfg) {
     next();
   }
   function quit() {
-    cancelAnimationFrame(raf); timers.forEach(clearTimeout); son.close();
+    cancelAnimationFrame(raf); timers.forEach(clearTimeout); son.close(); pil && pil.close();
     removeEventListener("deviceorientation", onTilt); removeEventListener("keydown", onKey, true); removeEventListener("keyup", onKeyUp, true); removeEventListener("resize", resize);
     removeEventListener("blur", release); document.removeEventListener("visibilitychange", onHide); removeEventListener("pagehide", onHide);
     ["gesturestart", "gesturechange", "gestureend"].forEach((ev) => document.removeEventListener(ev, noGesture)); document.documentElement.classList.remove("arc-lock");
@@ -7799,7 +7867,7 @@ async function arcOpen(cfg) {
   function resetSecs() { secI = 0; secLast = 0; secT = []; secEls.forEach((e) => { e.className = ""; e.removeAttribute("title"); }); }
   function secDone(t) {
     const k = secI++, you = t - secLast, gh = gT[SB[k]] - (k ? gT[SB[k - 1]] : 0); secLast = t; secT[k] = { you, gh };
-    const pb = !bestSec[k] || you < bestSec[k]; secEls[k].className = you < gh ? "p" : pb ? "g" : "y";
+    const pb = !bestSec[k] || you < bestSec[k]; secEls[k].className = pil ? pil.sector(k, you, gh, bestSec) : you < gh ? "p" : pb ? "g" : "y";
     secEls[k].title = `Secteur ${k + 1} : ${fmtS(you)} (${fmtD(you - gh)})`;
     if (pb) { bestSec[k] = you; try { localStorage.setItem(cfg.recKey + ":s", JSON.stringify(bestSec)); } catch {} }
   }
@@ -7826,7 +7894,7 @@ async function arcOpen(cfg) {
       const t = (now - t0) / 1000; setT("lap", fmt(t));
       while (secI < 2 && progress >= SB[secI]) secDone(t);
       if (halfway && progress >= FIN) { finish(t); }
-      else if (progress > 30) { const pi = Math.max(0, Math.min(FIN, progress)), delta = t - gT[Math.floor(pi)]; setT("delta", fmtD(delta)); const c = "a-hud a-delta " + (delta < 0 ? "ahead" : "behind"); if (c !== dCls) { dCls = c; dEl.className = c; } }
+      else if (progress > 30) { const pi = Math.max(0, Math.min(FIN, progress)), delta = t - gT[Math.floor(pi)]; pilD = delta; setT("delta", fmtD(delta)); const c = "a-hud a-delta " + (delta < 0 ? "ahead" : "behind"); if (c !== dCls) { dCls = c; dEl.className = c; } }
     } else { acc = 0; prev.x = car.x; prev.z = car.z; prev.h = car.h; }
     const al = state === "race" ? acc / STEP : 1; let dh = car.h - prev.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
     const rx = prev.x + (car.x - prev.x) * al, rz = prev.z + (car.z - prev.z) * al, rh = prev.h + dh * al;
@@ -7857,6 +7925,7 @@ async function arcOpen(cfg) {
       const back = tmp2.set(Math.sin(camYaw), 0, Math.cos(camYaw));
       camY += (car.y + 2.1 - camY) * Math.min(1, dt * 10);
       camPos.set(rx, camY, rz).addScaledVector(back, -6.0); camLook.set(rx, car.y + 0.9 + (car.gr || 0) * 6, rz).addScaledVector(back, 6); }
+    else if (view === 2) { camPos.set(rx, car.y + 1.42, rz).addScaledVector(fwd, -0.95); camLook.copy(camPos).addScaledVector(fwd, 30).setY(H[(car.i + car.dir * 10 + N) % N] + 1.1); }   // T-cam : au-dessus de l'arceau
     else { camPos.set(rx, car.y + 1.12, rz).addScaledVector(fwd, -0.55); camLook.copy(camPos).addScaledVector(fwd, 30).setY(H[(car.i + car.dir * 10 + N) % N] + 1.0); }
     camera.position.copy(camPos); camera.lookAt(camLook);
     // Accident : secousse de caméra brève qui s'amortit, bandeau « ACCIDENT » le temps de l'arrêt
@@ -7869,6 +7938,7 @@ async function arcOpen(cfg) {
     { const offC = (rx - P[car.i].x) * L[car.i].x + (rz - P[car.i].z) * L[car.i].z, kI = Math.abs(K[car.i]);
       const onKerb = racing && car.v > 8 && Math.abs(offC) > W / 2 - 0.45 && Math.abs(offC) < W / 2 + 1.5 && (kI > 0.02 || (kI > 0.012 && Math.sign(offC) === sideOf(car.i)));
       if (onKerb) { const a = SPD.shake * Math.min(1, car.v / 40); camera.position.y += (Math.random() - .5) * a; camera.position.x += (Math.random() - .5) * a * .5;
+        pil && pil.rumble("kerb");
         if (touch && now - lastBuzz > 110) { lastBuzz = now; try { navigator.vibrate?.(14); } catch {} } } }
     if (blurPass) { const b = racing ? SPD.blur * Math.max(0, Math.min(1, (car.v - 45) / 40)) : 0; blurPass.uniforms.uAmt.value += (b - blurPass.uniforms.uAmt.value) * Math.min(1, dt * 4); blurPass.enabled = !fxOff && blurPass.uniforms.uAmt.value > 0.01; }
     const fovT = 55 + Math.min(SPD.fov, Math.max(0, car.v) / (93 / SPD.fov)); if (Math.abs(camera.fov - fovT) > 0.01) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
@@ -7877,6 +7947,7 @@ async function arcOpen(cfg) {
     const kmh = Math.round(Math.abs(car.v) * 3.6); setT("spd", String(kmh)); gbUpdate(dt, inp.thr, inp.brk); driveHud(car); son.update({ rpm: gb.rpm, thr: inp.thr, brk: inp.brk, v: car.v, boost: state === "race" && car.ersOn ? 1 : 0, cut: gb.shift === 1, blip: gb.shift === -1, quiet: state !== "race" && state !== "lights" }); setT("gear", car.v < -0.3 ? "R" : car.v < 0.5 ? "N" : String(gb.g));
     drawMap(player.position, ghost.position);
     if (set.line) rlUpdate();
+    pil && pil.frame(dt);
     // Lignes de vitesse au-delà de 250 km/h, très discrètes
     const o = state === "race" ? Math.round(Math.max(0, Math.min(1, (car.v - 69) / 20)) * 20) / 20 : 0; if (o !== fxO) { fxO = o; speedFx.style.opacity = o; }
     // Fumée et traces au freinage fort, étincelles et vibration contre un rail
@@ -7886,8 +7957,9 @@ async function arcOpen(cfg) {
         fx.track(w > 0 ? 1 : 0, skid, wx, car.y + 0.03, wz, lx * 0.17, lz * 0.17);
         if (skid && Math.random() < el * 30) fx.smoke(wx, car.y + 0.25, wz, fwd.x * car.v * 0.25 + (Math.random() - .5), fwd.z * car.v * 0.25 + (Math.random() - .5)); }
       if (crashFx) { crashFx = false; for (let k = 0; k < 18; k++) fx.smoke(hitX + (Math.random() - .5) * 2, car.y + 0.4, hitZ + (Math.random() - .5) * 2, (Math.random() - .5) * 4, (Math.random() - .5) * 4);
-        try { navigator.vibrate?.([0, 160, 60, 90]); } catch {} lastBuzz = now; }
+        try { navigator.vibrate?.([0, 160, 60, 90]); } catch {} lastBuzz = now; pil && pil.rumble("crash"); }
       if (hitV > 6) { const n = Math.min(26, 6 + hitV * 0.4); for (let k = 0; k < n; k++) fx.spark(hitX, car.y + 0.35, hitZ, fwd.x * hitV * 0.5 + (Math.random() - .5) * 9, 1.5 + Math.random() * 4, fwd.z * hitV * 0.5 + (Math.random() - .5) * 9);
+        if (hitV > 10 && !crashShown) pil && pil.rumble("hit", hitV);
         if (hitV > 10 && now - lastBuzz > 350) { lastBuzz = now; try { navigator.vibrate?.(25); } catch {} } }
       hitV = 0;
       fx.update(dt, renderer.domElement.height * camera.projectionMatrix.elements[5] / 2);
@@ -7905,6 +7977,7 @@ async function arcOpen(cfg) {
   addEventListener("resize", resize); resize(); reset();
   // Programmes graphiques préparés avant la première image (sinon gros à-coup au départ), puis l'écran de chargement s'efface
   await ld.step(94, "Préparation de l'image…");
+  try { pil && pil.build(THREE, scene, camera); } catch (e) { console.warn("Volant :", e); }
   if (PERF0) setLvl(PERF0, false);   // PC déjà repéré comme juste : on démarre directement au bon niveau (avant la préparation des programmes graphiques)
   // Textures photo attendues 8 s au plus pendant le chargement, pour être prises en compte dans la préparation des programmes graphiques
   try { await Promise.race([Promise.all([phReady, envReady]), new Promise((r) => setTimeout(r, 8000))]); if (phRes && !phDone) { phDone = true; phApply(phRes); } } catch {}
@@ -8080,6 +8153,11 @@ const arcSoft = (x) => { const a = Math.abs(x); return a < 0.85 ? x : Math.sign(
 
 // Zones DRS : longues lignes droites (courbure faible sur au moins 480 m), ouverture permise 90 m après le début
 // et jusqu'au freinage ; 3 zones au plus, les plus longues. Retourne un tableau 0/1 par point du tracé.
+// Manette (arcade-pilote.js) : A demande le DRS (impulsion), B tient le boost ; lus par input() dans arcade.js
+let ARC_PAD_DRS = -1e9, ARC_PAD_ERS = false;
+function arcDrsToggle() { ARC_PAD_DRS = performance.now(); }
+function arcErsOn(on) { ARC_PAD_ERS = !!on; }
+
 function arcDriveZones(K, DS, N) {
   const Z = new Uint8Array(N), str = new Uint8Array(N);
   for (let i = 0; i < N; i++) { let m = 0; for (let k = -3; k <= 3; k++) m = Math.max(m, Math.abs(K[(i + k + N) % N])); str[i] = m < 0.0028 ? 1 : 0; }
@@ -8187,6 +8265,202 @@ function arcDriveBench1(E, o) {
     return { steer, thr, brk, drsKey: !o.noAids, ersKey: !o.noAids && thr > 0.9 && Math.abs(steer) < 0.6 && v > 12 };
   };
   return E.run(pilot);
+}
+/* ======================= Jeu caché : poste de pilotage (arcade-pilote.js) =======================
+   Manette (Gamepad API), volant à écran en vue cockpit, bandeau compact en vue arrière / T-cam, secteurs façon télévision.
+   arcOpen (arcade.js) crée le poste avec arcPilot(ctx) et l'appelle à quelques endroits seulement :
+   input() à chaque image, build() avant la préparation des programmes graphiques, frame() à chaque image,
+   sector() au passage d'un secteur, rumble() sur vibreurs et chocs, close() en quittant.
+   Formes et couleurs génériques : aucune marque réelle. Interface mise à jour au plus 15 fois par seconde. */
+const ARC_PAD_KEY = "f1duel:arcade:pad";
+// Boutons de la disposition « standard » du navigateur (Xbox / PlayStation / génériques reconnus)
+const ARC_PAD_MAP = [
+  [7, "RT", "R2", "Accélérer (progressif)"],
+  [6, "LT", "L2", "Freiner (progressif)"],
+  ["ax", "Stick gauche", "Stick gauche", "Tourner"],
+  [0, "A", "Croix", "DRS · Départ dans les menus", "drs"],
+  [1, "B", "Rond", "Boost (maintenu)", "ers"],
+  [3, "Y", "Triangle", "Changer de vue"],
+  [9, "Start", "Options", "Pause"],
+];
+function arcPadLoad() { const d = { sens: 1, inv: false, rumble: true }; try { const v = JSON.parse(localStorage.getItem(ARC_PAD_KEY)); if (v) return { sens: Math.max(0.5, Math.min(1.6, +v.sens || 1)), inv: !!v.inv, rumble: v.rumble !== false }; } catch {} return d; }
+
+function arcPilot(ctx) {
+  const { root, touch } = ctx, ps = arcPadLoad();
+  const savePs = () => { try { localStorage.setItem(ARC_PAD_KEY, JSON.stringify(ps)); } catch {} };
+  const hook = (n) => { try { return ctx.hook ? ctx.hook(n) : null; } catch { return null; } };
+  const call = (n, ...a) => { const f = hook(n); if (f) { try { f(...a); } catch {} } };
+  const fmt3 = (d) => `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(3).replace(".", ",")} s`;
+  const fmtS = (s) => `${s.toFixed(3).replace(".", ",")} s`;
+  const fmt2 = (d) => `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(2).replace(".", ",")}`;
+  const PS = (id) => /playstation|dualsense|dualshock|054c/i.test(id || "") || /^wireless controller/i.test(id || "");
+
+  /* --- Interface : bandeau compact (vue arrière, T-cam), message manette, passage de secteur --- */
+  const dash = document.createElement("div"); dash.className = "a-dash"; dash.hidden = true; dash.setAttribute("aria-hidden", "true");
+  dash.innerHTML = `<div class="a-leds">${"<i></i>".repeat(15)}</div><div class="a-dr"><div class="a-dv"><b data-pk="spd">0</b><small>KM/H</small></div><b class="a-dg" data-pk="gear">N</b><div class="a-dx"><span class="a-drs" data-pk="drs">DRS</span><span class="a-ers" data-pk="ersw"><i data-pk="ers"></i></span></div></div>`;
+  const msg = document.createElement("div"); msg.className = "a-padmsg"; msg.hidden = true; msg.setAttribute("role", "status");
+  const pop = document.createElement("div"); pop.className = "a-secpop"; pop.hidden = true; pop.setAttribute("aria-live", "polite");
+  root.append(dash, msg, pop);
+  const pk = (k, el = root) => el.querySelector(`[data-pk="${k}"]`);
+  const leds = [...dash.querySelectorAll(".a-leds i")], dSpd = pk("spd", dash), dGear = pk("gear", dash), dDrs = pk("drs", dash), dErsW = pk("ersw", dash), dErs = pk("ers", dash);
+  let msgT = 0, popT = 0;
+  const say = (t) => { msg.textContent = t; msg.hidden = false; clearTimeout(msgT); msgT = setTimeout(() => (msg.hidden = true), 2600); };
+
+  /* --- Réglages : section « Manette » dans « Commandes » --- */
+  const setBox = root.querySelector(".a-set"), note = setBox && setBox.querySelector(".a-note");
+  const padSet = document.createElement("div"); padSet.className = "a-gfx a-padset";
+  padSet.innerHTML = `<h3>MANETTE</h3><p class="a-hint" data-pk="pst"></p>
+    <div class="a-sens"><label for="arc-psens">Direction (manette)</label><input id="arc-psens" type="range" min="0.5" max="1.6" step="0.05"><span data-pk="psv"></span></div>
+    <label class="a-opt small"><input type="checkbox" id="arc-pinv"><span>Inverser la direction</span></label>
+    <label class="a-opt small"><input type="checkbox" id="arc-prum"><span>Vibrations sur les vibreurs et les chocs (si la manette en a)</span></label>
+    <details class="a-pmap"><summary>Voir les boutons</summary><ul data-pk="pmap"></ul><p class="a-hint">Appuie sur un bouton : sa ligne s'allume.</p></details>`;
+  if (setBox) setBox.insertBefore(padSet, note || null);
+  const pSens = padSet.querySelector("#arc-psens"), pSv = pk("psv", padSet), pSt = pk("pst", padSet), pMap = pk("pmap", padSet);
+  const sv = () => (pSv.textContent = `×${(+ps.sens).toFixed(2).replace(".", ",")}`);
+  pSens.value = ps.sens; sv(); padSet.querySelector("#arc-pinv").checked = ps.inv; padSet.querySelector("#arc-prum").checked = ps.rumble;
+  pSens.addEventListener("input", () => { ps.sens = +pSens.value; sv(); savePs(); });
+  padSet.querySelector("#arc-pinv").addEventListener("change", (e) => { ps.inv = e.target.checked; savePs(); });
+  padSet.querySelector("#arc-prum").addEventListener("change", (e) => { ps.rumble = e.target.checked; savePs(); if (ps.rumble) rumble("test"); });
+  function renderMap() {
+    const sony = PS(cur && cur.id);
+    pMap.innerHTML = ARC_PAD_MAP.map(([b, x, p, what, need]) => { const off = need && !hook(need === "drs" ? "arcDrsToggle" : "arcErsOn");
+      return `<li data-b="${b}" class="${off ? "off" : ""}"><b>${sony ? p : x}</b><span>${what}</span><small>${sony ? x : p}</small></li>`; }).join("");
+    pSt.textContent = cur ? `Manette détectée : ${String(cur.id).replace(/\s*\(.*\)\s*$/, "").slice(0, 48) || "manette"}${cur.mapping === "standard" ? "" : " (boutons non reconnus : certains peuvent différer)"}.` : "Aucune manette détectée : branche-la (ou connecte-la en Bluetooth) puis appuie sur un bouton.";
+  }
+  padSet.querySelector("details").addEventListener("toggle", renderMap);
+
+  /* --- Manette --- */
+  let cur = null, prev = [], known = "", ersHeld = false, trig = { 2: false, 5: false }, lastRum = 0;
+  const pick = () => { if (!navigator.getGamepads) return null; let list = []; try { list = [...navigator.getGamepads()].filter((g) => g && g.connected); } catch {} return list.find((g) => g.mapping === "standard") || list[0] || null; };
+  function input() {
+    const gp = pick(), was = cur; cur = gp;
+    if (!gp) { if (was) { say("Manette déconnectée"); prev = []; if (ersHeld) { ersHeld = false; call("arcErsOn", false); } if (ctx.state === "race") ctx.pause(); if (!padSet.closest("[hidden]")) renderMap(); } return null; }
+    if (gp.id !== known) { known = gp.id; say(PS(gp.id) ? "Manette PlayStation connectée" : "Manette connectée"); if (!padSet.closest("[hidden]")) renderMap(); }
+    const bv = (n) => { const b = gp.buttons[n]; return b ? (b.value || (b.pressed ? 1 : 0)) : 0; };
+    let rt = bv(7), lt = bv(6);
+    // Disposition non standard : gâchettes souvent en axes (−1 au repos). On ne s'en sert qu'une fois vues au repos, sinon 0 = mi-course.
+    if (gp.mapping !== "standard" && gp.axes.length >= 6) for (const [a, k] of [[5, "rt"], [2, "lt"]]) { const v = gp.axes[a]; if (v <= -0.9) trig[a] = true; if (trig[a]) { const t = Math.max(0, (v + 1) / 2); if (k === "rt") rt = Math.max(rt, t); else lt = Math.max(lt, t); } }
+    // Direction : zone morte, puis courbe douce (précise au centre, pleine en bout de course)
+    const ax = gp.axes[0] || 0, a = Math.abs(ax), DZ = 0.1; let steer = 0;
+    if (a > DZ) { const n = Math.min(1, (a - DZ) / (1 - DZ)); steer = -Math.sign(ax) * (0.35 * n + 0.65 * n * n) * 1.3 * ps.sens * (ps.inv ? -1 : 1); }
+    const on = (n) => bv(n) > 0.5, edge = (n) => on(n) && !(prev[n] > 0.5), up = (n) => !on(n) && prev[n] > 0.5, st = ctx.state;
+    if (edge(3)) ctx.nextView();
+    if (edge(9)) { if (st === "race" || st === "lights") ctx.pause(); else if (st === "pause") ctx.resume(); }
+    if (edge(0)) { if ((st === "menu" || st === "end") && ctx.canStart()) ctx.start(); else if (st === "race") call("arcDrsToggle"); }
+    if (st === "race") { if (edge(1)) { ersHeld = true; call("arcErsOn", true); } else if (up(1) && ersHeld) { ersHeld = false; call("arcErsOn", false); } }
+    else if (ersHeld) { ersHeld = false; call("arcErsOn", false); }
+    // « Voir les boutons » ouvert : la ligne du bouton appuyé s'allume
+    if (pMap.offsetParent) pMap.querySelectorAll("li").forEach((li) => li.classList.toggle("on", li.dataset.b === "ax" ? a > DZ : on(+li.dataset.b) || (+li.dataset.b === 7 && rt > 0.5) || (+li.dataset.b === 6 && lt > 0.5)));
+    for (let n = 0; n < gp.buttons.length; n++) prev[n] = bv(n);
+    return { steer, thr: rt, brk: lt };
+  }
+  function rumble(kind, k = 1) {
+    if (!ps.rumble || !cur) return; const va = cur.vibrationActuator; if (!va || !va.playEffect) return;
+    const now = performance.now(); if (kind === "kerb" && now - lastRum < 110) return; lastRum = now;
+    const e = { kerb: [70, 0.45, 0.08], hit: [120, 0.35, Math.min(1, Math.max(0.2, (k - 6) / 22))], crash: [420, 1, 1], test: [180, 0.6, 0.4] }[kind]; if (!e) return;
+    const type = va.effects && !va.effects.includes("dual-rumble") ? va.effects[0] : "dual-rumble";
+    try { const r = va.playEffect(type, { startDelay: 0, duration: e[0], weakMagnitude: e[1], strongMagnitude: e[2] }); if (r && r.catch) r.catch(() => {}); } catch {}
+  }
+
+  /* --- Volant 3D (vue cockpit) : plaque carbone, deux poignées, écran au centre, voyants de régime en haut, boutons de couleur --- */
+  let wheel = null, spin = null, scr = null, sctx = null, stex = null;
+  function build(THREE, scene, camera) {
+    const lin = (h) => new THREE.Color().setHex(h).convertSRGBToLinear();
+    const body = new THREE.MeshStandardMaterial({ color: lin(0x1b1d22), roughness: 0.55, metalness: 0.25, fog: false });
+    const grip = new THREE.MeshStandardMaterial({ color: lin(0x0d0e10), roughness: 0.95, metalness: 0, fog: false });
+    const sh = new THREE.Shape(), R = 0.018, w = 0.105, top = 0.062, bot = -0.05;
+    // Plaque : haut droit, flancs qui descendent vers les poignées, bas étroit
+    sh.moveTo(-w + R, top); sh.lineTo(w - R, top); sh.quadraticCurveTo(w, top, w + 0.004, top - R);
+    sh.lineTo(w + 0.012, -0.012); sh.quadraticCurveTo(w + 0.006, bot, w - 0.03, bot); sh.lineTo(-w + 0.03, bot);
+    sh.quadraticCurveTo(-w - 0.006, bot, -w - 0.012, -0.012); sh.lineTo(-w - 0.004, top - R); sh.quadraticCurveTo(-w, top, -w + R, top);
+    const plate = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2, curveSegments: 6 }), body);
+    plate.position.z = -0.018;
+    spin = new THREE.Group(); spin.add(plate);
+    for (const s of [-1, 1]) { const g = new THREE.Mesh(new THREE.CapsuleGeometry(0.021, 0.075, 4, 10), grip); g.position.set(s * 0.128, 0.0, -0.006); g.rotation.z = s * 0.12; spin.add(g); }
+    // Boutons et molettes de couleur (génériques)
+    const btn = (c, x, y, r = 0.0075) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.006, 14), new THREE.MeshBasicMaterial({ color: lin(c), fog: false })); m.rotation.x = Math.PI / 2; m.position.set(x, y, 0.004); spin.add(m); };
+    btn(0xe10600, -0.088, 0.03); btn(0x2f7bff, -0.088, 0.006); btn(0xf2c200, 0.088, 0.03); btn(0x4ade80, 0.088, 0.006);
+    btn(0x9aa0aa, -0.05, -0.036, 0.011); btn(0x9aa0aa, 0.05, -0.036, 0.011); btn(0xffffff, 0, -0.04, 0.006);
+    // Écran + bande de voyants : une seule image (canevas) mise à jour au plus 15 fois par seconde
+    scr = document.createElement("canvas"); scr.width = 384; scr.height = 224; sctx = scr.getContext("2d");
+    stex = new THREE.CanvasTexture(scr); stex.colorSpace = THREE.SRGBColorSpace; stex.anisotropy = 4;
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.144, 0.084), new THREE.MeshBasicMaterial({ map: stex, fog: false, toneMapped: false }));
+    face.position.set(0, 0.014, 0.0045); spin.add(face);
+    wheel = new THREE.Group(); wheel.add(spin);
+    // Placé devant la caméra cockpit, un peu bas, incliné vers le pilote
+    wheel.position.set(0, -0.2, -0.5); wheel.rotation.x = -0.28; wheel.scale.setScalar(touch ? 0.9 : 0.78); if (touch) wheel.position.y = -0.21;
+    wheel.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; o.renderOrder = 5; } });
+    if (!camera.parent) scene.add(camera);
+    camera.add(wheel); drawScreen(true);
+    // Visible pendant la préparation des programmes graphiques (pas d'à-coup au premier passage en cockpit), masqué dès la première image
+    wheel.visible = true;
+  }
+  const LED_C = (k) => (k < 5 ? "#3be37a" : k < 10 ? "#ff3b30" : "#b26bff");
+  function drawScreen(force) {
+    if (!sctx) return; const c = sctx, W = scr.width, H = scr.height, d = info;
+    c.fillStyle = "#07080a"; c.fillRect(0, 0, W, H);
+    // Voyants de régime
+    const lit = d.lit, flash = d.max && Math.floor(performance.now() / 90) % 2;
+    for (let k = 0; k < 15; k++) { const x = 22 + k * (W - 44) / 14; c.beginPath(); c.arc(x, 18, 9, 0, 7); c.fillStyle = flash ? "#2f7bff" : k < lit ? LED_C(k) : "#1d2027"; c.fill(); }
+    // Écran
+    c.fillStyle = "#0f1217"; c.beginPath(); c.roundRect ? c.roundRect(10, 40, W - 20, H - 50, 12) : c.rect(10, 40, W - 20, H - 50); c.fill();
+    c.textBaseline = "middle"; c.textAlign = "center"; c.fillStyle = "#f4f5f7";
+    c.font = "700 92px ui-monospace, Menlo, monospace"; c.fillText(d.gear, W / 2, 112);
+    c.textAlign = "left"; c.font = "700 40px ui-monospace, Menlo, monospace"; c.fillText(d.spd, 26, 88);
+    c.font = "600 16px system-ui, sans-serif"; c.fillStyle = "#a7adb8"; c.fillText("KM/H", 28, 118);
+    c.textAlign = "right"; c.font = "700 34px ui-monospace, Menlo, monospace";
+    c.fillStyle = d.delta == null ? "#a7adb8" : d.delta < 0 ? "#4ade80" : "#ff6a5f"; c.fillText(d.delta == null ? "--,--" : fmt2(d.delta), W - 24, 88);
+    c.font = "600 16px system-ui, sans-serif"; c.fillStyle = "#a7adb8"; c.fillText("FANTÔME", W - 26, 118);
+    // Bas d'écran : DRS et batterie
+    if (d.drs != null) { const on = d.drs === 2, av = d.drs === 1; c.lineWidth = 3; c.strokeStyle = on || av ? "#4ade80" : "#3a3f4a"; c.fillStyle = on ? "#4ade80" : "transparent";
+      c.beginPath(); c.roundRect ? c.roundRect(24, 162, 86, 38, 7) : c.rect(24, 162, 86, 38); if (on) c.fill(); c.stroke();
+      c.textAlign = "center"; c.font = "800 22px system-ui, sans-serif"; c.fillStyle = on ? "#07080a" : av ? "#4ade80" : "#5d6370"; c.fillText("DRS", 67, 182); }
+    if (d.ers != null) { const x = 128, y = 170, w = W - 152, h = 22; c.fillStyle = "#1d2027"; c.fillRect(x, y, w, h); c.fillStyle = d.ersOn ? "#f2c200" : "#2f7bff"; c.fillRect(x, y, w * d.ers, h);
+      c.textAlign = "left"; c.font = "600 14px system-ui, sans-serif"; c.fillStyle = "#a7adb8"; c.fillText(d.ersOn ? "BOOST" : "BATTERIE", x, y - 12); }
+    stex.needsUpdate = true;
+  }
+
+  /* --- Image : volant (chaque image), interface (15 fois par seconde au plus) --- */
+  const info = { spd: "0", gear: "N", lit: 0, max: false, delta: null, drs: null, ers: null, ersOn: false };
+  let acc = 1, dashOn = false, sh = {};
+  function frame(dt) {
+    const st = ctx.state, cock = ctx.view === 1 && st !== "menu";
+    if (wheel) { if (wheel.visible !== cock) wheel.visible = cock; if (cock) spin.rotation.z = Math.max(-1.5, Math.min(1.5, ctx.steerS)) * 0.9; }
+    if ((acc += dt) < 1 / 15) return; acc = 0;
+    const car = ctx.car, gb = ctx.gb;
+    info.spd = String(Math.round(Math.abs(car.v) * 3.6)); info.gear = car.v < -0.3 ? "R" : car.v < 0.5 ? "N" : String(gb.g);
+    const f = (gb.rpm - 10200) / 2300; info.lit = Math.max(0, Math.min(15, Math.round(f * 15))); info.max = st === "race" && gb.rpm >= 12450;
+    info.delta = st === "race" ? ctx.delta : null;
+    // DRS / batterie : affichés seulement si la conduite les fournit (car.drs, car.drsZone, car.ers, car.ersOn)
+    info.drs = "drs" in car || "drsZone" in car ? (car.drs ? 2 : car.drsZone ? 1 : 0) : null;
+    info.ers = typeof car.ers === "number" ? Math.max(0, Math.min(1, car.ers > 1 ? car.ers / 100 : car.ers)) : null; info.ersOn = !!car.ersOn;
+    const want = (st === "race" || st === "lights") && !cock;
+    if (want !== dashOn) { dashOn = want; dash.hidden = !want; }
+    dash.classList.toggle("nodx", info.drs == null && info.ers == null);
+    if (want) {
+      if (sh.spd !== info.spd) dSpd.textContent = sh.spd = info.spd;
+      if (sh.gear !== info.gear) dGear.textContent = sh.gear = info.gear;
+      const lk = info.max ? -1 : info.lit; if (sh.lit !== lk) { sh.lit = lk; dash.classList.toggle("max", info.max); leds.forEach((l, k) => l.classList.toggle("on", k < info.lit)); }
+      const dk = info.drs == null ? "na" : ["", "av", "on"][info.drs]; if (sh.drs !== dk) { sh.drs = dk; dDrs.className = "a-drs " + dk; }
+      const ek = info.ers == null ? "na" : Math.round(info.ers * 50) + (info.ersOn ? "b" : ""); if (sh.ers !== ek) { sh.ers = ek; dErsW.classList.toggle("na", info.ers == null); dErsW.classList.toggle("boost", info.ersOn); if (info.ers != null) dErs.style.width = `${Math.round(info.ers * 100)}%`; }
+    }
+    if (cock) drawScreen();
+  }
+
+  /* --- Secteurs façon télévision : violet = record du circuit, vert = meilleur de la session, jaune = plus lent --- */
+  const sess = [];
+  function sector(k, you, gh, best) {
+    const rec = best && best[k], sb = sess[k];
+    const cls = !rec || you < rec ? "p" : !sb || you < sb ? "g" : "y";
+    if (!sb || you < sb) sess[k] = you;
+    const ref = rec || gh, d = you - ref;
+    pop.className = "a-secpop " + cls;
+    pop.innerHTML = `<b>S${k + 1}</b><span>${fmtS(you)}</span><em>${fmt3(d)}</em><small>${rec ? "ton record" : "fantôme"}</small>`;
+    pop.hidden = false; clearTimeout(popT); popT = setTimeout(() => (pop.hidden = true), 2800);
+    return cls;
+  }
+  function close() { clearTimeout(msgT); clearTimeout(popT); if (ersHeld) call("arcErsOn", false); }
+  return { input, build, frame, sector, rumble, close, renderMap };
 }
 </script>
 </body>

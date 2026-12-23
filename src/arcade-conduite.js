@@ -23,6 +23,11 @@ const arcSoft = (x) => { const a = Math.abs(x); return a < 0.85 ? x : Math.sign(
 
 // Zones DRS : longues lignes droites (courbure faible sur au moins 480 m), ouverture permise 90 m après le début
 // et jusqu'au freinage ; 3 zones au plus, les plus longues. Retourne un tableau 0/1 par point du tracé.
+// Manette (arcade-pilote.js) : A demande le DRS (impulsion), B tient le boost ; lus par input() dans arcade.js
+let ARC_PAD_DRS = -1e9, ARC_PAD_ERS = false;
+function arcDrsToggle() { ARC_PAD_DRS = performance.now(); }
+function arcErsOn(on) { ARC_PAD_ERS = !!on; }
+
 function arcDriveZones(K, DS, N) {
   const Z = new Uint8Array(N), str = new Uint8Array(N);
   for (let i = 0; i < N; i++) { let m = 0; for (let k = -3; k <= 3; k++) m = Math.max(m, Math.abs(K[(i + k + N) % N])); str[i] = m < 0.0028 ? 1 : 0; }

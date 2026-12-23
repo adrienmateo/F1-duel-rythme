@@ -217,3 +217,69 @@ html.arc-lock, html.arc-lock body { overflow: hidden !important; overscroll-beha
 #arc .a-drive small { font-size: 11px; }
 #arc.touch .a-drive { top: calc(46px + env(safe-area-inset-top, 0px)); right: calc(50% - min(220px, 29vw) + 12px); padding: 0; background: none; border: 0; z-index: 3; }
 #arc.touch .a-drive .a-ers { width: 44px; }
+/* ======================= Pilote (arcade-pilote.js) : bandeau compact, manette, secteurs ======================= */
+/* Ordinateur : bandeau en bas au centre (voyants de régime, vitesse, rapport, DRS, batterie) ; il remplace la case vitesse du haut */
+#arc:not(.touch) .a-speed { display: none; }
+#arc .a-dash { position: absolute; z-index: 2; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: grid; gap: 6px; padding: 7px 12px 8px; background: var(--arc-panel); border: 2px solid var(--arc-line); border-radius: 8px; pointer-events: none; }
+#arc .a-dash[hidden] { display: none; }
+#arc .a-leds { display: flex; gap: 4px; justify-content: center; }
+#arc .a-leds i { width: 11px; height: 6px; border-radius: 3px; background: #1d2027; }
+#arc .a-leds i.on:nth-child(-n+5) { background: #3be37a; }
+#arc .a-leds i.on:nth-child(n+6):nth-child(-n+10) { background: var(--arc-red); }
+#arc .a-leds i.on:nth-child(n+11) { background: var(--arc-purple); }
+#arc .a-dash.max .a-leds i { background: #2f7bff; animation: arcLed .18s steps(2) infinite; }
+@keyframes arcLed { 50% { background: #1d2027; } }
+#arc .a-dr { display: grid; grid-template-columns: 78px 44px 92px; align-items: center; gap: 10px; }
+#arc .a-dv { display: grid; justify-items: end; gap: 3px; }
+#arc .a-dv b { font: 20px var(--arc-pix); font-variant-numeric: tabular-nums; color: var(--arc-gold); }
+#arc .a-dv small, #arc .a-dash small { font: 7px var(--arc-pix); color: var(--arc-mute); }
+#arc .a-dg { font: 26px var(--arc-pix); font-weight: 400; text-align: center; color: var(--arc-ink); }
+#arc .a-dx { display: grid; gap: 5px; }
+#arc .a-drs { justify-self: start; font: 8px var(--arc-pix); padding: 3px 5px 2px; border-radius: 3px; border: 1px solid #3a3f4a; color: #5d6370; }
+#arc .a-drs.av { border-color: var(--arc-good); color: var(--arc-good); }
+#arc .a-drs.on { border-color: var(--arc-good); background: var(--arc-good); color: var(--arc-black); }
+#arc .a-drs.na, #arc .a-ers.na { display: none; }
+#arc .a-ers { display: block; height: 6px; border-radius: 3px; background: #1d2027; overflow: hidden; }
+#arc .a-ers i { display: block; height: 100%; width: 0; background: #2f7bff; transition: width .1s linear; }
+#arc .a-ers.boost i { background: var(--arc-gold); }
+@media (max-height: 460px) { #arc .a-dash { padding: 5px 10px 6px; gap: 4px; } #arc .a-dv b { font-size: 15px; } #arc .a-dg { font-size: 19px; } }
+/* Téléphone : rien de plus en bas (boutons) ; une rangée fine sous la bande du haut : voyants, rapport, DRS, batterie (la vitesse reste dans la bande) */
+#arc.touch .a-dash { bottom: auto; top: calc(46px + env(safe-area-inset-top, 0px)); padding: 0 8px; height: 14px; gap: 0; background: rgba(10,12,16,.55); border: 0; border-radius: 0 0 6px 6px; width: min(300px, 40vw); }
+#arc.touch .a-dr { position: absolute; inset: 0; grid-template-columns: 1fr auto auto; gap: 6px; padding: 0 8px; }
+#arc.touch .a-dv { display: none; }
+#arc.touch .a-leds { position: absolute; left: 8px; right: 92px; top: 4px; gap: 2px; }
+#arc.touch .a-leds i { flex: 1; width: auto; height: 5px; border-radius: 2px; }
+#arc.touch .a-dg { grid-column: 2; font-size: 9px; }
+#arc.touch .a-dx { grid-column: 3; grid-auto-flow: column; align-items: center; gap: 4px; }
+#arc.touch .a-drs { font-size: 6px; padding: 1px 3px; }
+#arc.touch .a-ers { width: 28px; height: 4px; }
+/* Message « Manette connectée » */
+#arc .a-padmsg { position: absolute; z-index: 5; left: 50%; top: calc(76px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); padding: 8px 14px; border-radius: 8px; background: rgba(10,12,16,.88); border: 1px solid var(--arc-line); font-size: 13px; color: var(--arc-ink); pointer-events: none; animation: arcFade .2s ease-out both; white-space: nowrap; }
+#arc .a-padmsg[hidden] { display: none; }
+/* Passage de secteur : temps et écart à ton record (ou au fantôme la première fois), à la couleur du secteur */
+#arc .a-secpop { position: absolute; z-index: 3; left: 14px; top: calc(92px + env(safe-area-inset-top, 0px)); display: grid; grid-template-columns: auto auto auto; align-items: baseline; gap: 4px 10px; padding: 6px 10px; border-radius: 6px; background: var(--arc-panel); border-left: 4px solid var(--arc-gold); pointer-events: none; animation: arcFade .15s ease-out both; }
+#arc .a-secpop[hidden] { display: none; }
+#arc .a-secpop b { font: 10px var(--arc-pix); font-weight: 400; color: var(--arc-mute); }
+#arc .a-secpop span { font: 600 15px "IBM Plex Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#arc .a-secpop em { font: 600 15px "IBM Plex Sans", system-ui, sans-serif; font-style: normal; font-variant-numeric: tabular-nums; }
+#arc .a-secpop small { grid-column: 1 / -1; font-size: 11px; color: var(--arc-mute); }
+#arc .a-secpop.p { border-left-color: var(--arc-purple); } #arc .a-secpop.p em { color: var(--arc-purple); }
+#arc .a-secpop.g { border-left-color: var(--arc-good); } #arc .a-secpop.g em { color: var(--arc-good); }
+#arc .a-secpop.y { border-left-color: var(--arc-gold); } #arc .a-secpop.y em { color: var(--arc-gold); }
+#arc.touch .a-secpop { top: calc(66px + env(safe-area-inset-top, 0px)); left: calc(50% - min(220px, 29vw)); padding: 3px 8px; gap: 2px 8px; }
+#arc.touch .a-secpop span, #arc.touch .a-secpop em { font-size: 12px; }
+#arc.touch .a-secpop small { display: none; }
+/* Réglages manette */
+#arc .a-pmap summary { cursor: pointer; font-size: 13px; color: var(--arc-ink); padding: 4px 0; }
+#arc .a-pmap ul { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 3px; }
+#arc .a-pmap li { display: grid; grid-template-columns: 96px 1fr auto; gap: 10px; align-items: center; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--arc-line); font-size: 13px; transition: background-color .1s ease-out, border-color .1s ease-out; }
+#arc .a-pmap li b { font: 9px var(--arc-pix); font-weight: 400; color: var(--arc-gold); }
+#arc .a-pmap li small { font-size: 11px; color: var(--arc-mute); }
+#arc .a-pmap li.on { border-color: var(--arc-gold); background: rgba(242,194,0,.14); }
+#arc .a-pmap li.off { opacity: .45; }
+@media (prefers-reduced-motion: reduce) { #arc .a-dash.max .a-leds i { animation: none; } }
+#arc .a-dash.nodx .a-dx { display: none; }
+#arc:not(.touch) .a-dash.nodx .a-dr { grid-template-columns: 78px 44px; }
+
+/* Intégration : le bandeau du pilote affiche DRS et batterie, l'affichage provisoire de la conduite est masqué */
+#arc .a-drive { display: none; }
