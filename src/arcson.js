@@ -12,7 +12,7 @@ constructor(fs){this.fs=fs;this.ph=0;this.rpm=4500;this.tr=4500;this.thr=0;this.
   this.L=[new Float32Array(1024),new Float32Array(1024),new Float32Array(2048)];this.wi=0;
   this.D=[Math.round(2*0.38/343*fs),Math.round(2*0.43/343*fs),Math.round(2*0.78/343*fs)];
   this.lz=[0,0,0];this.tb=0;this.prev=0;this.dc=0;this.n1=0;this.n2=0;this.dr=0;this.dr2=0;this.ts=0;this.wt=0;this.we=0;this.wg=0}
-set(m){if('rpm'in m)this.tr=m.rpm;if('thr'in m)this.tt=m.thr;if('cut'in m)this.cut=m.cut;if('blip'in m)this.blip=m.blip;if('v'in m)this.tv=m.v;if('brk'in m)this.brk=m.brk;if(m.p)Object.assign(this.p,m.p)}
+set(m){if('rpm'in m)this.tr=m.rpm;if('thr'in m)this.tt=m.thr;if('cut'in m)this.cut=m.cut;if('blip'in m)this.blip=m.blip;if('v'in m)this.tv=m.v;if('brk'in m)this.brk=m.brk;if('boost'in m)this.boost=m.boost;if(m.p)Object.assign(this.p,m.p)}
 render(o,n){const fs=this.fs,p=this.p,dt=1/fs,TAU=6.2832;
   for(let s=0;s<n;s++){
     this.rpm+=(this.tr-this.rpm)*0.003;this.thr+=(this.tt-this.thr)*0.002;this.v+=(this.tv-this.v)*0.001;this.bk+=(this.brk-this.bk)*0.001;
@@ -44,7 +44,7 @@ render(o,n){const fs=this.fs,p=this.p,dt=1/fs,TAU=6.2832;
     this.wt+=(2600+this.ts*4200)*dt;if(this.wt>1)this.wt-=1;
     sig+=p.turbo*0.05*this.ts*Math.sin(this.wt*TAU)*(1+0.25*this.n1);
     const fe=150+this.v*24;this.we+=fe*dt;if(this.we>1)this.we-=1;          // moteur électrique (MGU-K)
-    const ea=p.ers*0.05*Math.min(1,this.v/15)*(0.2*this.thr+0.3*(1-this.thr)+0.25*this.bk);
+    const ea=p.ers*0.05*Math.min(1,this.v/15)*(0.2*this.thr+0.3*(1-this.thr)+0.25*this.bk+0.9*(this.boost||0)*this.thr);
     sig+=ea*(Math.sin(this.we*TAU)+0.35*Math.sin(this.we*2*TAU)+0.15*Math.sin(this.we*3*TAU));
     this.wg+=rp/60*2.4*dt;if(this.wg>1)this.wg-=1;
     sig+=p.whine*0.05*Math.sin(this.wg*TAU)*(0.4+0.6*this.thr)*(rp/15000);
@@ -74,7 +74,7 @@ function arcSon() {
     // À appeler pendant un clic ou une touche (sinon le navigateur garde le son bloqué)
     start() { if (!on) return; try { if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); build().catch(() => {}); } if (ctx.state !== "running") ctx.resume(); live = true; } catch {} },
     // Appelé à chaque image : régime, gaz, frein, vitesse (m/s), passage montant (cut) ou descendant (blip)
-    update(s) { if (!ready || !live) return; const t = ctx.currentTime, m = { rpm: Math.round(s.rpm), thr: s.thr, brk: s.brk, v: Math.max(0, s.v) };
+    update(s) { if (!ready || !live) return; const t = ctx.currentTime, m = { rpm: Math.round(s.rpm), thr: s.thr, brk: s.brk, v: Math.max(0, s.v), boost: s.boost || 0 };
       if (s.cut) m.cut = 0.03; if (s.blip) m.blip = 0.09; send(m);
       const r = s.rpm / 15000; N.lp.frequency.setTargetAtTime(1600 + r * 1500 + s.thr * (2000 + ARC_SON_LP * 8000), t, 0.04);
       N.master.gain.setTargetAtTime(on ? ARC_SON_VOL * (s.quiet ? 0.35 : 1) : 0, t, 0.08); },

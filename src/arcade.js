@@ -4,10 +4,13 @@
 // Three.js n'est chargé qu'au lancement. Gagner débloque la figurine secrète « Pilote Arcade » (paddock.js).
 // Le même fichier sert au prototype autonome : arcOpen({ trace, ghostLap, ghostName, ghostColor, circuit, recKey }).
 const ARC = { open: false, three: null, keysKey: "f1duel:arcade:keys", setKey: "f1duel:arcade:set", perfKey: "f1duel:arcade:perf" };
-const ARC_ACTIONS = [["up", "Accélérer"], ["down", "Freiner"], ["left", "Tourner à gauche"], ["right", "Tourner à droite"], ["view", "Changer de vue"]];
-const ARC_DEFAULT_KEYS = { up: ["ArrowUp", "z", "w"], down: ["ArrowDown", "s"], left: ["ArrowLeft", "q", "a"], right: ["ArrowRight", "d"], view: ["c"] };
+const ARC_ACTIONS = [["up", "Accélérer"], ["down", "Freiner"], ["left", "Tourner à gauche"], ["right", "Tourner à droite"], ["drs", "DRS (dans les zones)"], ["ers", "Boost électrique (maintenir)"], ["view", "Changer de vue"]];
+const ARC_DEFAULT_KEYS = { up: ["ArrowUp", "z", "w"], down: ["ArrowDown", "s"], left: ["ArrowLeft", "q", "a"], right: ["ArrowRight", "d"], drs: ["Shift", "x"], ers: [" ", "e"], view: ["c"] };
 const arcKeyName = (k) => ({ ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", " ": "Espace" })[k] || (k.length === 1 ? k.toUpperCase() : k);
-function arcLoadKeys() { try { const v = JSON.parse(localStorage.getItem(ARC.keysKey)); if (v && ARC_ACTIONS.every(([a]) => Array.isArray(v[a]))) return v; } catch {} return JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); }
+function arcLoadKeys() { const d = JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); try { const v = JSON.parse(localStorage.getItem(ARC.keysKey)); if (v && ["up", "down", "left", "right", "view"].every((a) => Array.isArray(v[a]))) {
+  // Ancienne sauvegarde sans DRS ni boost : on ajoute leurs touches par défaut, sauf celles déjà prises par une autre action
+  const used = new Set(Object.values(v).flat().filter((k) => typeof k === "string").map((k) => k.toLowerCase()));
+  ARC_ACTIONS.forEach(([a]) => { if (!Array.isArray(v[a])) v[a] = d[a].filter((k) => !used.has(k.toLowerCase())); }); return v; } } catch {} return d; }
 function arcLoadSet() { const d = { sens: 1, mode: "boutons", inv: false, lvl: 1, gfx: null, son: true, line: 2 }; try { const v = JSON.parse(localStorage.getItem(ARC.setKey)); if (v) return { sens: +v.sens || 1, mode: v.mode === "inclinaison" ? "inclinaison" : "boutons", inv: !!v.inv, lvl: [0, 1, 2].includes(+v.lvl) ? +v.lvl : 1, gfx: ["standard", "ultra"].includes(v.gfx) ? v.gfx : null, son: v.son !== false, line: [0, 1, 2].includes(+v.line) ? +v.line : 2 }; } catch {} return d; }
 // Carte graphique : son nom suffit à repérer les PC qui vont ramer (lu une fois, moins d'une milliseconde).
 // « soft » = rendu sans carte graphique (accélération coupée dans le navigateur) ; « low » = carte intégrée au processeur (PC de bureau, portables légers).
@@ -541,7 +544,7 @@ async function arcOpen(cfg) {
   const show = (s) => root.querySelectorAll(".a-screen").forEach((e) => (e.hidden = e.dataset.s !== s));
   let keys = arcLoadKeys(), set = arcLoadSet();
   const son = arcSon(); son.setOn(set.son);
-  const keyHelp = () => { q("keys").innerHTML = `<span>${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER</span><span>${keys.left.map(arcKeyName).join(" ")} / ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE</span><span>FREIN MAINTENU À L'ARRÊT = MARCHE ARRIÈRE · R REJOUER</span>`;
+  const keyHelp = () => { q("keys").innerHTML = `<span>${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER</span><span>${keys.left.map(arcKeyName).join(" ")} / ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE</span><span>${(keys.drs || []).map(arcKeyName).join(" ")} DRS (ZONES) · ${(keys.ers || []).map(arcKeyName).join(" ")} BOOST</span><span>FREIN MAINTENU À L'ARRÊT = MARCHE ARRIÈRE · R REJOUER</span>`;
     q("help").textContent = touch ? (set.mode === "inclinaison" ? "TOURNE LE TÉLÉPHONE POUR TOURNER · FREIN À GAUCHE, GAZ À DROITE · FREIN MAINTENU = MARCHE ARRIÈRE" : "FLÈCHES À GAUCHE POUR TOURNER · GAZ ET FREIN À DROITE · FREIN MAINTENU = MARCHE ARRIÈRE") : `${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER · ${keys.left.map(arcKeyName).join(" ")} ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE`; };
   keyHelp();
 
@@ -1424,20 +1427,20 @@ async function arcOpen(cfg) {
   }
   function saveSet() { try { localStorage.setItem(ARC.setKey, JSON.stringify(set)); } catch {} }
   const input = () => {
-    let steer = 0, thr = 0, brk = 0;
+    let steer = 0, thr = 0, brk = 0, drs = down.has("drs"), ers = down.has("ers");
     if (down.has("left")) steer += 1; if (down.has("right")) steer -= 1; if (down.has("up")) thr = 1; if (down.has("down")) brk = 1;
     if (touch) { for (const a of pressed.values()) { if (a === "up") thr = 1; else if (a === "down") brk = 1; else if (a === "left") steer += 1; else if (a === "right") steer -= 1; } if (set.mode === "inclinaison") steer += tilt; }
     // Manette : stick gauche pour tourner, gâchettes droite / gauche (ou A / B) pour gaz / frein, Y = vue, Start = pause
     const gp = pad();
     if (gp) { const ax = gp.axes[0] || 0, bv = (n) => (gp.buttons[n] ? gp.buttons[n].value || (gp.buttons[n].pressed ? 1 : 0) : 0);
       if (Math.abs(ax) > 0.12) steer -= Math.sign(ax) * (Math.abs(ax) - 0.12) / 0.88 * 1.3;
-      thr = Math.max(thr, bv(7), bv(0)); brk = Math.max(brk, bv(6), bv(1));
+      thr = Math.max(thr, bv(7), bv(0)); brk = Math.max(brk, bv(6), bv(1)); drs = drs || bv(4) > 0.5 || bv(2) > 0.5; ers = ers || bv(5) > 0.5;   // LB / X = DRS, RB = boost
       const edge = (n) => bv(n) > 0.5 && !(padPrev[n] > 0.5);
       if (edge(3)) view = (view + 1) % 2;
       if (edge(9)) { if (state === "race" || state === "lights") pause(); else if (state === "pause") resume(); }
       if (edge(0) && (state === "menu" || state === "end") && scr("set").hidden && !root.querySelector(".a-reveal")) start();
       gp.buttons.forEach((b, n) => (padPrev[n] = b.value || (b.pressed ? 1 : 0))); }
-    return { steer: steer * set.sens, thr, brk };
+    return { steer: steer * set.sens, thr, brk, drs, ers };
   };
   const padPrev = [];
   const pad = () => { if (!navigator.getGamepads) return null; try { for (const g of navigator.getGamepads()) if (g && g.connected) return g; } catch {} return null; };
@@ -1477,7 +1480,7 @@ async function arcOpen(cfg) {
   /* Partie */
   let state = "menu", view = 0, idx = START, progress = 0, halfway = false, t0 = 0, pausedAt = 0, steerS = 0, timers = [];
   const car = { x: 0, z: 0, h: 0, v: 0, y: 0, i: START, gr: 0, dir: 1 };
-  const reset = () => { const p = P[START]; car.x = p.x + L[START].x * -2; car.z = p.z + L[START].z * -2; car.h = Math.atan2(T[START].x, T[START].z); car.v = 0; car.y = H[START]; car.i = START; car.gr = 0; car.dir = 1; idx = START; progress = 0; halfway = false; steerS = 0; };
+  const reset = () => { const p = P[START]; car.x = p.x + L[START].x * -2; car.z = p.z + L[START].z * -2; car.h = Math.atan2(T[START].x, T[START].z); car.v = 0; car.y = H[START]; car.i = START; car.gr = 0; car.dir = 1; idx = START; progress = 0; halfway = false; steerS = 0; arcDriveReset(car); };
   // Mode test (adresse avec ?arcdebug) : placer la voiture à un point du tracé pour les captures et les tests automatiques
   if (/[?&]arcdebug/.test(location.search)) window.ARC_DBG = { N, light: () => LIGHT, place: (i, off = 0) => { i = ((i % N) + N) % N; car.x = P[i].x + L[i].x * off; car.z = P[i].z + L[i].z * off; car.h = Math.atan2(T[i].x, T[i].z); idx = car.i = i; snapCam = true; prev.x = car.x; prev.z = car.z; prev.h = car.h; }, state: () => state, perf: () => ({ lvl, pr, PR_MIN, slow, warm, fxOff, eco, tier: GPU.tier, gfx: GFX }), toggle: (k) => {
       if (k === "fx") fxOffNow(); else if (k === "shadows") { sun.castShadow = false; renderer.shadowMap.enabled = false; scene.traverse((o) => o.isMesh && [].concat(o.material).forEach((m) => m && (m.needsUpdate = true))); }
@@ -1485,7 +1488,12 @@ async function arcOpen(cfg) {
       else if (k === "trees") scene.traverse((o) => { if (o.isInstancedMesh && o.name !== "arc-grass") o.visible = false; });
       else if (k === "pr07") { renderer.setPixelRatio(0.7); resize(); } else if (k === "pr05") { renderer.setPixelRatio(0.5); resize(); }
       else if (k === "big") scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.index && o.geometry.index.count / 3 > 8000 && o !== asphaltMat) o.visible = false; else if (o.isMesh && !o.isInstancedMesh && !o.geometry.index && o.geometry.attributes.position && o.geometry.attributes.position.count / 3 > 8000) o.visible = false; });
-      else if (k === "std") scene.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.isMeshPhysicalMaterial) { const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map, color: m.color, vertexColors: m.vertexColors, transparent: m.transparent, alphaTest: m.alphaTest, side: m.side }); } }); }, info: () => renderer.info.render, probe: (i, off, y) => { const o = P[i].clone().addScaledVector(L[i], off); o.y = H[i] + y; const rc = new THREE.Raycaster(o, L[i].clone().multiplyScalar(Math.sign(off) || 1).setY(0).normalize(), 0, 30); rc.camera = camera; return rc.intersectObjects(scene.children, true).slice(0, 4).map((h) => [h.distance.toFixed(2), h.object.type, h.object.material && h.object.material.color && h.object.material.color.getHexString(), h.object.material && h.object.material.type]); }, terr: (i, off) => { const o = P[i].clone().addScaledVector(L[i], off); return [H[i], terrH(o.x, o.z), groundH(o.x, o.z)]; }, speed: (v) => { car.v = v; }, steer: (v) => { steerS = v; } };
+      else if (k === "std") scene.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.isMeshPhysicalMaterial) { const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map, color: m.color, vertexColors: m.vertexColors, transparent: m.transparent, alphaTest: m.alphaTest, side: m.side }); } }); }, info: () => renderer.info.render, probe: (i, off, y) => { const o = P[i].clone().addScaledVector(L[i], off); o.y = H[i] + y; const rc = new THREE.Raycaster(o, L[i].clone().multiplyScalar(Math.sign(off) || 1).setY(0).normalize(), 0, 30); rc.camera = camera; return rc.intersectObjects(scene.children, true).slice(0, 4).map((h) => [h.distance.toFixed(2), h.object.type, h.object.material && h.object.material.color && h.object.material.color.getHexString(), h.object.material && h.object.material.type]); }, terr: (i, off) => { const o = P[i].clone().addScaledVector(L[i], off); return [H[i], terrH(o.x, o.z), groundH(o.x, o.z)]; }, speed: (v) => { car.v = v; }, steer: (v) => { steerS = v; }, car: () => car, zones: () => DRSZ,
+    // Banc de mesure : un tour complet (départ arrêté, grille → ligne + 1 tour) avec le pilote automatique, sans affichage
+    bench: (o = {}) => { const st = state; state = "bench"; const r = arcDriveBench({ N, DS, P, L, RL, RLC, run: (pilot) => { reset(); crash = 0; revT = 0; OLDPHYS = !!o.old; car.rail = 0; const res0 = {}; let n = 0, crashes = 0, off = 0, was = false, vmax = 0;
+      while (n < 60 * 400) { const c = pilot(car, car.i); step(STEP, { steer: c.steer, thr: c.thr, brk: c.brk, drs: c.drsKey, ers: c.ersKey, auto: !!o.auto }); n++; vmax = Math.max(vmax, car.v);
+        if (crash > 0 && !was) crashes++; was = crash > 0; const [, of] = nearest(car.x, car.z); if (Math.abs(of) > W / 2 + 1.2) { off++; if (o.trace) (res0.offAt = res0.offAt || []).push([car.i, +of.toFixed(1), +RL[car.i].toFixed(1), Math.round(car.v), crash > 0 ? 1 : 0]); } if (halfway && progress >= FIN) break; }
+      OLDPHYS = false; const t = n * STEP; reset(); const res = { t: +t.toFixed(3), crashes, rail: +((car.rail || 0) * STEP).toFixed(2), offTrack: +(off * STEP).toFixed(2), vmax: Math.round(vmax * 3.6), ghost: [0, 1, 2].map((l) => { buildGhost(lvlLap(l)); return +GHOST_TOTAL.toFixed(3); }), real: cfg.ghostLap, ...res0 }; buildGhost(lvlLap(set.lvl)); return res; } }, o); state = st; return r; } };
   const nearest = (x, z) => { let bi = idx, bd = Infinity; for (let k = -25; k <= 60; k++) { const i = (idx + k + N) % N, dx = P[i].x - x, dz = P[i].z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; bi = i; } } return [bi, (x - P[bi].x) * L[bi].x + (z - P[bi].z) * L[bi].z]; };
   const lights = root.querySelector(".a-lights"), dEl = root.querySelector(".a-delta");
   function start() {
@@ -1578,6 +1586,7 @@ async function arcOpen(cfg) {
   }
 
   /* Boucle : physique à pas fixe (1/60 s), pour que la voiture avance au même rythme que le chrono même si l'appareil affiche peu d'images */
+  const DRSZ = arcDriveZones(K, DS, N); let OLDPHYS = false;
   const VMAX = 93, A_LAT = 32, GRAV = 9.81, camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmp = new THREE.Vector3();
   let last = performance.now(), raf = 0, ghostS = 0, camYaw = 0, camY = 0; const tmp2 = new THREE.Vector3();
   player.rotation.order = ghost.rotation.order = "YXZ";
@@ -1600,12 +1609,18 @@ async function arcOpen(cfg) {
     if (car.v < -0.05 || revT > 0.4) {
       const a = -inp.brk * 7 * (1 - (car.v / -8) ** 2) + inp.thr * 20 + (car.v < 0 ? 1.5 + 0.0009 * car.v * car.v : 0) - GRAV * gr;
       car.v = Math.min(0, Math.max(-8, car.v + a * h));
-    } else {
+      steerS += (Math.max(-1.5, Math.min(1.5, inp.steer)) - steerS) * Math.min(1, h * 7);
+      car.h += steerS * Math.min(1.6, A_LAT / Math.max(car.v, 8)) * Math.min(1, car.v / 6) * h; car.steer = steerS; arcDriveIdle(car, h);
+    } else if (OLDPHYS) {   // ancienne conduite, gardée pour le banc de mesure (ARC_DBG.bench({ old: true }))
       const a = (inp.thr > 0 ? 13 * inp.thr * (1 - (car.v / vmax) ** 2) : -(1.5 + 0.0009 * car.v * car.v)) - inp.brk * 34 - (onTrack ? 0 : 0.6 * Math.max(0, car.v - vmax)) - GRAV * gr;
       car.v = Math.max(0, car.v + a * h);
+      steerS += (Math.max(-1.5, Math.min(1.5, inp.steer)) - steerS) * Math.min(1, h * 7);
+      car.h += steerS * Math.min(1.6, A_LAT / Math.max(car.v, 8)) * Math.min(1, car.v / 6) * h;
+    } else {
+      // Conduite « arcade réaliste » (arcade-conduite.js) : appui, transfert de masse, pneus à limite douce, DRS, boost électrique
+      arcDriveStep(car, inp, h, { onTrack, inGravel, gr, zone: DRSZ[i] === 1, auto: inp.auto ?? touch, drsKey: inp.drs, ersKey: inp.ers });
+      steerS = car.steer;
     }
-    steerS += (Math.max(-1.5, Math.min(1.5, inp.steer)) - steerS) * Math.min(1, h * 7);
-    car.h += steerS * Math.min(1.6, A_LAT / Math.max(car.v, 8)) * Math.min(1, car.v / 6) * h;
     car.x += Math.sin(car.h) * car.v * h; car.z += Math.cos(car.h) * car.v * h;
     // Rail infranchissable : on teste tout le gabarit de la voiture (largeur 2 m, nez à 2,7 m, arrière à 2,3 m),
     // pas seulement son centre (avant, la moitié de la voiture et le nez passaient à travers le rail)
@@ -1613,6 +1628,7 @@ async function arcOpen(cfg) {
     const extR = offJ + 1.0 + Math.max(0, ln * 2.7, -ln * 2.3), extL = offJ - 1.0 + Math.min(0, ln * 2.7, -ln * 2.3);
     const s = extR > RO[j] ? 1 : extL < LO[j] ? -1 : 0;
     if (s) {
+      car.rail = (car.rail || 0) + 1;
       const pen = s > 0 ? extR - RO[j] : LO[j] - extL;
       car.x -= L[j].x * s * pen; car.z -= L[j].z * s * pen;
       const into = ln * s * (car.v < 0 ? -1 : 1), vn = Math.abs(car.v) * Math.max(0, into);   // into : 1 = de face, 0 = parallèle au rail
@@ -1637,7 +1653,7 @@ async function arcOpen(cfg) {
   // l'image affiche une position interpolée entre les deux derniers pas (fluide aussi sur les écrans 90 / 120 Hz)
   const STEP = 1 / 60, prev = { x: 0, z: 0, h: 0 }; let acc = 0, thrS = 0, hitV = 0, hitX = 0, hitZ = 0, lastBuzz = 0;
   // Affichage : on n'écrit dans la page que si la valeur a changé
-  const hud = { lap: q("lap"), spd: q("spd"), gear: q("gear"), delta: q("delta") }, hudV = {};
+  const hud = { lap: q("lap"), spd: q("spd"), gear: q("gear"), delta: q("delta") }, hudV = {}, driveHud = arcDriveHud(root);
   const setT = (k, v) => { if (hudV[k] !== v) { hudV[k] = v; hud[k].textContent = v; } };
   let dCls = "", fxO = -1, crashShown = false; const speedFx = root.querySelector(".a-speedfx"), crashEl = root.querySelector(".a-crash");
   // Netteté adaptative : sous 50 images/s on baisse la résolution d'un cran, on la remonte après 4 s fluides
@@ -1720,10 +1736,12 @@ async function arcOpen(cfg) {
     ghost.position.set(gp.x - gtan.z * side, hS(sAbs), gp.z + gtan.x * side); ghost.rotation.set(-Math.atan(grade(Math.floor(sAbs / DS) % N)), Math.atan2(gtan.x, gtan.z), 0);
     ghost.visible = state !== "menu";
     // Voiture du joueur, inclinée dans les montées et descentes
-    player.position.set(rx, car.y, rz); player.rotation.set(-Math.atan(car.gr || 0), rh, 0);
+    player.position.set(rx, car.y, rz);
+    // Transfert de masse (arcade-conduite.js) : tangage au freinage / à l'accélération, roulis en virage, arrière qui glisse un peu (survirage)
+    player.rotation.set(-Math.atan(car.gr || 0) + (car.pitch || 0), rh + (car.slip || 0), car.roll || 0);
     const spin = car.v * dt / 0.36; player.userData.wheels.forEach((w) => { w.spin.rotation.x += spin; if (w.front) w.g.rotation.y = steerS * 0.3; });
     // Ailerons mobiles 2026 : ouverts en ligne droite à pleine charge (moins de traînée), refermés au freinage et en virage
-    { const ae = player.userData.aero; if (ae) { const want = state === "race" && inp.thr > 0.9 && inp.brk < 0.1 && Math.abs(steerS) < 0.25 && car.v > 45 ? 1 : 0; ae.open += (want - ae.open) * Math.min(1, dt * (want ? 3 : 8)); ae.rear.rotation.x = 0.45 - 0.38 * ae.open; ae.front.rotation.x = 0.2 - 0.14 * ae.open; } }
+    { const ae = player.userData.aero; if (ae) { const want = state === "race" && car.drs ? 1 : 0; /* DRS : aileron ouvert dans les zones, refermé au freinage */ ae.open += (want - ae.open) * Math.min(1, dt * (want ? 3 : 8)); ae.rear.rotation.x = 0.45 - 0.38 * ae.open; ae.front.rotation.x = 0.2 - 0.14 * ae.open; } }
     // Caméra
     const fwd = tmp.set(Math.sin(rh), 0, Math.cos(rh));
     if ((state !== "race" && state !== "pause") || snapCam) { camYaw = rh; camY = car.y + 2.1; snapCam = false; }
@@ -1751,14 +1769,14 @@ async function arcOpen(cfg) {
     const fovT = 55 + Math.min(SPD.fov, Math.max(0, car.v) / (93 / SPD.fov)); if (Math.abs(camera.fov - fovT) > 0.01) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
     // Zone d'ombre calée devant la voiture (là où l'on regarde) : les ombres du décor apparaissent loin devant, plus sous nos yeux
     const sx = rx + fwd.x * SH_AHEAD, sz = rz + fwd.z * SH_AHEAD; sun.target.position.set(sx, car.y, sz); sun.position.copy(sun.target.position).addScaledVector(SUN, 400);
-    const kmh = Math.round(Math.abs(car.v) * 3.6); setT("spd", String(kmh)); gbUpdate(dt, inp.thr, inp.brk); son.update({ rpm: gb.rpm, thr: inp.thr, brk: inp.brk, v: car.v, cut: gb.shift === 1, blip: gb.shift === -1, quiet: state !== "race" && state !== "lights" }); setT("gear", car.v < -0.3 ? "R" : car.v < 0.5 ? "N" : String(gb.g));
+    const kmh = Math.round(Math.abs(car.v) * 3.6); setT("spd", String(kmh)); gbUpdate(dt, inp.thr, inp.brk); driveHud(car); son.update({ rpm: gb.rpm, thr: inp.thr, brk: inp.brk, v: car.v, boost: state === "race" && car.ersOn ? 1 : 0, cut: gb.shift === 1, blip: gb.shift === -1, quiet: state !== "race" && state !== "lights" }); setT("gear", car.v < -0.3 ? "R" : car.v < 0.5 ? "N" : String(gb.g));
     drawMap(player.position, ghost.position);
     if (set.line) rlUpdate();
     // Lignes de vitesse au-delà de 250 km/h, très discrètes
     const o = state === "race" ? Math.round(Math.max(0, Math.min(1, (car.v - 69) / 20)) * 20) / 20 : 0; if (o !== fxO) { fxO = o; speedFx.style.opacity = o; }
     // Fumée et traces au freinage fort, étincelles et vibration contre un rail
     if (fx) {
-      const lx = fwd.z, lz = -fwd.x, skid = state === "race" && ((inp.brk > 0.5 && car.v > 18) || (Math.abs(steerS) > 1.15 && car.v > 45));
+      const lx = fwd.z, lz = -fwd.x, skid = state === "race" && ((inp.brk > 0.5 && car.v > 18) || (Math.abs(steerS) > 1.15 && car.v > 45) || Math.abs(car.slip || 0) > 0.07 || ((car.us || 0) > 0.12 && car.v > 25));
       for (let w = -1; w <= 1; w += 2) { const wx = rx - fwd.x * 1.65 + lx * 0.78 * w, wz = rz - fwd.z * 1.65 + lz * 0.78 * w;
         fx.track(w > 0 ? 1 : 0, skid, wx, car.y + 0.03, wz, lx * 0.17, lz * 0.17);
         if (skid && Math.random() < el * 30) fx.smoke(wx, car.y + 0.25, wz, fwd.x * car.v * 0.25 + (Math.random() - .5), fwd.z * car.v * 0.25 + (Math.random() - .5)); }
