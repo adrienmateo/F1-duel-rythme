@@ -544,6 +544,15 @@ async function arcOpen(cfg) {
   const keyHelp = () => { q("keys").innerHTML = `<span>${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER</span><span>${keys.left.map(arcKeyName).join(" ")} / ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE</span><span>FREIN MAINTENU À L'ARRÊT = MARCHE ARRIÈRE · R REJOUER</span>`;
     q("help").textContent = touch ? (set.mode === "inclinaison" ? "TOURNE LE TÉLÉPHONE POUR TOURNER · FREIN À GAUCHE, GAZ À DROITE · FREIN MAINTENU = MARCHE ARRIÈRE" : "FLÈCHES À GAUCHE POUR TOURNER · GAZ ET FREIN À DROITE · FREIN MAINTENU = MARCHE ARRIÈRE") : `${keys.up.map(arcKeyName).join(" ")} ACCÉLÉRER · ${keys.down.map(arcKeyName).join(" ")} FREINER · ${keys.left.map(arcKeyName).join(" ")} ${keys.right.map(arcKeyName).join(" ")} TOURNER · ${keys.view.map(arcKeyName).join(" ")} VUE`; };
   keyHelp();
+  // Poste de pilotage (arcade-pilote.js) : manette, volant à écran en cockpit, bandeau compact, secteurs façon télévision
+  // Vues : 0 = derrière, 2 = T-cam (au-dessus de l'arceau), 1 = cockpit ; C (ou Y sur la manette) les fait défiler dans cet ordre
+  const nextView = () => (view = [2, 0, 1][view] ?? 0);
+  let pilD = null;
+  const pil = typeof arcPilot === "function" ? arcPilot({ root, touch, nextView, pause: () => pause(), resume: () => resume(), start: () => { tiltOn(); start(); },
+    canStart: () => scr("set").hidden && !root.querySelector(".a-reveal"),
+    // Raccords de la conduite (DRS, boost) : utilisés seulement s'ils existent
+    hook: (n) => { try { return n === "arcDrsToggle" ? (typeof arcDrsToggle === "function" ? arcDrsToggle : null) : n === "arcErsOn" ? (typeof arcErsOn === "function" ? arcErsOn : null) : null; } catch { return null; } },
+    get state() { return state; }, get view() { return view; }, get car() { return car; }, get gb() { return gb; }, get steerS() { return steerS; }, get delta() { return pilD; } }) : null;
 
   /* Piste : spline fermée rééchantillonnée tous les 3 m */
   // Le tour enregistré dépasse souvent un peu la ligne : on coupe ce qui revient sur le début du tracé,
@@ -1372,7 +1381,7 @@ async function arcOpen(cfg) {
     if (!acts.length && !e.repeat && kl === "r") { e.preventDefault(); e.stopPropagation(); if (scr("set").hidden && state !== "menu") { tiltOn(); start(); } return; }
     if (!acts.length && e.key !== " ") return;
     e.preventDefault(); e.stopPropagation();
-    acts.forEach((a) => down.add(a)); if (acts.includes("view")) view = (view + 1) % 2;
+    acts.forEach((a) => down.add(a)); if (acts.includes("view") && !e.repeat) nextView();
     if (e.key === " " && state === "menu" && scr("set").hidden) start();
   };
   const onKeyUp = (e) => { actOf(e.key).forEach((a) => down.delete(a)); };
@@ -1427,20 +1436,11 @@ async function arcOpen(cfg) {
     let steer = 0, thr = 0, brk = 0;
     if (down.has("left")) steer += 1; if (down.has("right")) steer -= 1; if (down.has("up")) thr = 1; if (down.has("down")) brk = 1;
     if (touch) { for (const a of pressed.values()) { if (a === "up") thr = 1; else if (a === "down") brk = 1; else if (a === "left") steer += 1; else if (a === "right") steer -= 1; } if (set.mode === "inclinaison") steer += tilt; }
-    // Manette : stick gauche pour tourner, gâchettes droite / gauche (ou A / B) pour gaz / frein, Y = vue, Start = pause
-    const gp = pad();
-    if (gp) { const ax = gp.axes[0] || 0, bv = (n) => (gp.buttons[n] ? gp.buttons[n].value || (gp.buttons[n].pressed ? 1 : 0) : 0);
-      if (Math.abs(ax) > 0.12) steer -= Math.sign(ax) * (Math.abs(ax) - 0.12) / 0.88 * 1.3;
-      thr = Math.max(thr, bv(7), bv(0)); brk = Math.max(brk, bv(6), bv(1));
-      const edge = (n) => bv(n) > 0.5 && !(padPrev[n] > 0.5);
-      if (edge(3)) view = (view + 1) % 2;
-      if (edge(9)) { if (state === "race" || state === "lights") pause(); else if (state === "pause") resume(); }
-      if (edge(0) && (state === "menu" || state === "end") && scr("set").hidden && !root.querySelector(".a-reveal")) start();
-      gp.buttons.forEach((b, n) => (padPrev[n] = b.value || (b.pressed ? 1 : 0))); }
+    // Manette (arcade-pilote.js) : stick gauche pour tourner, gâchettes droite / gauche pour gaz / frein (progressifs), A = DRS, B = boost, Y = vue, Start = pause
+    const g = pil && pil.input();
+    if (g) { steer += g.steer; thr = Math.max(thr, g.thr); brk = Math.max(brk, g.brk); }
     return { steer: steer * set.sens, thr, brk };
   };
-  const padPrev = [];
-  const pad = () => { if (!navigator.getGamepads) return null; try { for (const g of navigator.getGamepads()) if (g && g.connected) return g; } catch {} return null; };
   function saveKeys() { try { localStorage.setItem(ARC.keysKey, JSON.stringify(keys)); } catch {} keyHelp(); }
   function renderSet() {
     q("acts").innerHTML = ARC_ACTIONS.map(([a, label]) => `<div class="a-act"><span>${label}</span><div class="a-chips">${keys[a].map((k, i) => `<button class="a-chip" data-rm="${a}:${i}" aria-label="Retirer ${esc2(arcKeyName(k))}">${esc2(arcKeyName(k))} <i>×</i></button>`).join("")}<button class="a-chip add ${capture === a ? "wait" : ""}" data-add="${a}">${capture === a ? "Appuie sur une touche…" : "+"}</button></div></div>`).join("");
@@ -1489,7 +1489,7 @@ async function arcOpen(cfg) {
   const nearest = (x, z) => { let bi = idx, bd = Infinity; for (let k = -25; k <= 60; k++) { const i = (idx + k + N) % N, dx = P[i].x - x, dz = P[i].z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; bi = i; } } return [bi, (x - P[bi].x) * L[bi].x + (z - P[bi].z) * L[bi].z]; };
   const lights = root.querySelector(".a-lights"), dEl = root.querySelector(".a-delta");
   function start() {
-    timers.forEach(clearTimeout); timers = []; reset(); resetSecs(); fx.clear(); state = "lights"; show(null); son.start();
+    timers.forEach(clearTimeout); timers = []; reset(); resetSecs(); fx.clear(); state = "lights"; pilD = null; show(null); son.start();
     lights.hidden = false; dEl.hidden = true; setT("lap", fmt(0));
     // Nouveau départ : l'écart de la course précédente ne doit pas rester affiché
     setT("delta", fmtD(0)); dCls = "a-hud a-delta"; dEl.className = dCls; revT = 0; acc = 0; thrS = 0; crash = 0; crashFx = false;
@@ -1561,7 +1561,7 @@ async function arcOpen(cfg) {
     next();
   }
   function quit() {
-    cancelAnimationFrame(raf); timers.forEach(clearTimeout); son.close();
+    cancelAnimationFrame(raf); timers.forEach(clearTimeout); son.close(); pil && pil.close();
     removeEventListener("deviceorientation", onTilt); removeEventListener("keydown", onKey, true); removeEventListener("keyup", onKeyUp, true); removeEventListener("resize", resize);
     removeEventListener("blur", release); document.removeEventListener("visibilitychange", onHide); removeEventListener("pagehide", onHide);
     ["gesturestart", "gesturechange", "gestureend"].forEach((ev) => document.removeEventListener(ev, noGesture)); document.documentElement.classList.remove("arc-lock");
@@ -1678,7 +1678,7 @@ async function arcOpen(cfg) {
   function resetSecs() { secI = 0; secLast = 0; secT = []; secEls.forEach((e) => { e.className = ""; e.removeAttribute("title"); }); }
   function secDone(t) {
     const k = secI++, you = t - secLast, gh = gT[SB[k]] - (k ? gT[SB[k - 1]] : 0); secLast = t; secT[k] = { you, gh };
-    const pb = !bestSec[k] || you < bestSec[k]; secEls[k].className = you < gh ? "p" : pb ? "g" : "y";
+    const pb = !bestSec[k] || you < bestSec[k]; secEls[k].className = pil ? pil.sector(k, you, gh, bestSec) : you < gh ? "p" : pb ? "g" : "y";
     secEls[k].title = `Secteur ${k + 1} : ${fmtS(you)} (${fmtD(you - gh)})`;
     if (pb) { bestSec[k] = you; try { localStorage.setItem(cfg.recKey + ":s", JSON.stringify(bestSec)); } catch {} }
   }
@@ -1705,7 +1705,7 @@ async function arcOpen(cfg) {
       const t = (now - t0) / 1000; setT("lap", fmt(t));
       while (secI < 2 && progress >= SB[secI]) secDone(t);
       if (halfway && progress >= FIN) { finish(t); }
-      else if (progress > 30) { const pi = Math.max(0, Math.min(FIN, progress)), delta = t - gT[Math.floor(pi)]; setT("delta", fmtD(delta)); const c = "a-hud a-delta " + (delta < 0 ? "ahead" : "behind"); if (c !== dCls) { dCls = c; dEl.className = c; } }
+      else if (progress > 30) { const pi = Math.max(0, Math.min(FIN, progress)), delta = t - gT[Math.floor(pi)]; pilD = delta; setT("delta", fmtD(delta)); const c = "a-hud a-delta " + (delta < 0 ? "ahead" : "behind"); if (c !== dCls) { dCls = c; dEl.className = c; } }
     } else { acc = 0; prev.x = car.x; prev.z = car.z; prev.h = car.h; }
     const al = state === "race" ? acc / STEP : 1; let dh = car.h - prev.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
     const rx = prev.x + (car.x - prev.x) * al, rz = prev.z + (car.z - prev.z) * al, rh = prev.h + dh * al;
@@ -1734,6 +1734,7 @@ async function arcOpen(cfg) {
       const back = tmp2.set(Math.sin(camYaw), 0, Math.cos(camYaw));
       camY += (car.y + 2.1 - camY) * Math.min(1, dt * 10);
       camPos.set(rx, camY, rz).addScaledVector(back, -6.0); camLook.set(rx, car.y + 0.9 + (car.gr || 0) * 6, rz).addScaledVector(back, 6); }
+    else if (view === 2) { camPos.set(rx, car.y + 1.42, rz).addScaledVector(fwd, -0.95); camLook.copy(camPos).addScaledVector(fwd, 30).setY(H[(car.i + car.dir * 10 + N) % N] + 1.1); }   // T-cam : au-dessus de l'arceau
     else { camPos.set(rx, car.y + 1.12, rz).addScaledVector(fwd, -0.55); camLook.copy(camPos).addScaledVector(fwd, 30).setY(H[(car.i + car.dir * 10 + N) % N] + 1.0); }
     camera.position.copy(camPos); camera.lookAt(camLook);
     // Accident : secousse de caméra brève qui s'amortit, bandeau « ACCIDENT » le temps de l'arrêt
@@ -1746,6 +1747,7 @@ async function arcOpen(cfg) {
     { const offC = (rx - P[car.i].x) * L[car.i].x + (rz - P[car.i].z) * L[car.i].z, kI = Math.abs(K[car.i]);
       const onKerb = racing && car.v > 8 && Math.abs(offC) > W / 2 - 0.45 && Math.abs(offC) < W / 2 + 1.5 && (kI > 0.02 || (kI > 0.012 && Math.sign(offC) === sideOf(car.i)));
       if (onKerb) { const a = SPD.shake * Math.min(1, car.v / 40); camera.position.y += (Math.random() - .5) * a; camera.position.x += (Math.random() - .5) * a * .5;
+        pil && pil.rumble("kerb");
         if (touch && now - lastBuzz > 110) { lastBuzz = now; try { navigator.vibrate?.(14); } catch {} } } }
     if (blurPass) { const b = racing ? SPD.blur * Math.max(0, Math.min(1, (car.v - 45) / 40)) : 0; blurPass.uniforms.uAmt.value += (b - blurPass.uniforms.uAmt.value) * Math.min(1, dt * 4); blurPass.enabled = !fxOff && blurPass.uniforms.uAmt.value > 0.01; }
     const fovT = 55 + Math.min(SPD.fov, Math.max(0, car.v) / (93 / SPD.fov)); if (Math.abs(camera.fov - fovT) > 0.01) { camera.fov += (fovT - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
@@ -1754,6 +1756,7 @@ async function arcOpen(cfg) {
     const kmh = Math.round(Math.abs(car.v) * 3.6); setT("spd", String(kmh)); gbUpdate(dt, inp.thr, inp.brk); son.update({ rpm: gb.rpm, thr: inp.thr, brk: inp.brk, v: car.v, cut: gb.shift === 1, blip: gb.shift === -1, quiet: state !== "race" && state !== "lights" }); setT("gear", car.v < -0.3 ? "R" : car.v < 0.5 ? "N" : String(gb.g));
     drawMap(player.position, ghost.position);
     if (set.line) rlUpdate();
+    pil && pil.frame(dt);
     // Lignes de vitesse au-delà de 250 km/h, très discrètes
     const o = state === "race" ? Math.round(Math.max(0, Math.min(1, (car.v - 69) / 20)) * 20) / 20 : 0; if (o !== fxO) { fxO = o; speedFx.style.opacity = o; }
     // Fumée et traces au freinage fort, étincelles et vibration contre un rail
@@ -1763,8 +1766,9 @@ async function arcOpen(cfg) {
         fx.track(w > 0 ? 1 : 0, skid, wx, car.y + 0.03, wz, lx * 0.17, lz * 0.17);
         if (skid && Math.random() < el * 30) fx.smoke(wx, car.y + 0.25, wz, fwd.x * car.v * 0.25 + (Math.random() - .5), fwd.z * car.v * 0.25 + (Math.random() - .5)); }
       if (crashFx) { crashFx = false; for (let k = 0; k < 18; k++) fx.smoke(hitX + (Math.random() - .5) * 2, car.y + 0.4, hitZ + (Math.random() - .5) * 2, (Math.random() - .5) * 4, (Math.random() - .5) * 4);
-        try { navigator.vibrate?.([0, 160, 60, 90]); } catch {} lastBuzz = now; }
+        try { navigator.vibrate?.([0, 160, 60, 90]); } catch {} lastBuzz = now; pil && pil.rumble("crash"); }
       if (hitV > 6) { const n = Math.min(26, 6 + hitV * 0.4); for (let k = 0; k < n; k++) fx.spark(hitX, car.y + 0.35, hitZ, fwd.x * hitV * 0.5 + (Math.random() - .5) * 9, 1.5 + Math.random() * 4, fwd.z * hitV * 0.5 + (Math.random() - .5) * 9);
+        if (hitV > 10 && !crashShown) pil && pil.rumble("hit", hitV);
         if (hitV > 10 && now - lastBuzz > 350) { lastBuzz = now; try { navigator.vibrate?.(25); } catch {} } }
       hitV = 0;
       fx.update(dt, renderer.domElement.height * camera.projectionMatrix.elements[5] / 2);
@@ -1782,6 +1786,7 @@ async function arcOpen(cfg) {
   addEventListener("resize", resize); resize(); reset();
   // Programmes graphiques préparés avant la première image (sinon gros à-coup au départ), puis l'écran de chargement s'efface
   await ld.step(94, "Préparation de l'image…");
+  try { pil && pil.build(THREE, scene, camera); } catch (e) { console.warn("Volant :", e); }
   if (PERF0) setLvl(PERF0, false);   // PC déjà repéré comme juste : on démarre directement au bon niveau (avant la préparation des programmes graphiques)
   // Textures photo attendues 8 s au plus pendant le chargement, pour être prises en compte dans la préparation des programmes graphiques
   try { await Promise.race([Promise.all([phReady, envReady]), new Promise((r) => setTimeout(r, 8000))]); if (phRes && !phDone) { phDone = true; phApply(phRes); } } catch {}
