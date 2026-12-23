@@ -677,7 +677,7 @@ async function arcOpen(cfg) {
     const wave = (Math.sin(x * 0.004) + Math.sin(z * 0.0053 + 1.3) + Math.sin((x + z) * 0.0031 + 2)) * (5 + ELEV * 0.08) * (dmin === Infinity ? 1 : Math.max(0, Math.min(1, (dmin - 120) / 300)));
     return (dmin === Infinity ? far : (hn - 0.3) * (1 - t) + far * t) + wave;
   }
-  { const bx = new THREE.Box3().setFromPoints(P), M0 = 700, cell = touch ? 26 : 20;
+  { const bx = new THREE.Box3().setFromPoints(P), M0 = 700, cell = touch && !ARC_LUM[CID] ? 26 : 20;   // lumière précalculée : même grille que la cuisson (hauteur des bâtiments)
     const wx = bx.max.x - bx.min.x + 2 * M0, wz = bx.max.z - bx.min.z + 2 * M0, nx = Math.ceil(wx / cell), nz = Math.ceil(wz / cell);
     const g = new THREE.PlaneGeometry(wx, wz, nx, nz); g.rotateX(-Math.PI / 2); g.translate((bx.min.x + bx.max.x) / 2, 0, (bx.min.z + bx.max.z) / 2);
     const pa = g.attributes.position, ua = g.attributes.uv;
