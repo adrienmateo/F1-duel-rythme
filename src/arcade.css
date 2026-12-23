@@ -206,3 +206,14 @@ html.arc-lock, html.arc-lock body { overflow: hidden !important; overscroll-beha
 #arc-load .al-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #e10600, #f2c200); transition: width .25s ease-out; }
 #arc-load .al-step { margin: 0; font-size: 13px; color: #a7adb8; min-height: 1.4em; }
 @media (prefers-reduced-motion: reduce) { #arc-load, #arc-load .al-bar i { animation: none; transition: none; } }
+/* Conduite : DRS et batterie du boost (affichage minimal provisoire, arcade-conduite.js) */
+#arc .a-drive { right: 70px; top: calc(68px + env(safe-area-inset-top, 0px)); display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+#arc .a-drive .a-drs { font-size: 11px; padding: 3px 5px; border-radius: 3px; color: rgba(255,255,255,.35); border: 1px solid rgba(255,255,255,.2); }
+#arc .a-drive .a-drs.av { color: #fff; border-color: #2ecc71; }
+#arc .a-drive .a-drs.on { color: #0b0d10; background: #2ecc71; border-color: #2ecc71; }
+#arc .a-drive .a-ers { width: 64px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.15); overflow: hidden; }
+#arc .a-drive .a-ers i { display: block; height: 100%; width: 100%; background: #f5c400; transition: width .2s linear; }
+#arc .a-drive .a-ers.on i { background: #35d0ff; }
+#arc .a-drive small { font-size: 11px; }
+#arc.touch .a-drive { top: calc(46px + env(safe-area-inset-top, 0px)); right: calc(50% - min(220px, 29vw) + 12px); padding: 0; background: none; border: 0; z-index: 3; }
+#arc.touch .a-drive .a-ers { width: 44px; }
