@@ -483,6 +483,7 @@ async function arcOpen(cfg) {
   <div class="a-hud a-speed"><div><small>KM/H</small><b class="spd" data-k="spd">0</b></div><div><small>RAPPORT</small><b data-k="gear">N</b></div></div>
   <button class="a-pause" data-a="pause" aria-label="Pause"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></button>
   <canvas class="a-map" width="340" height="240" aria-hidden="true"></canvas>
+  <div class="a-g2tag" data-k="g2tag" hidden></div>
   <div class="a-hud a-keys" data-k="keys"></div>
   <div class="a-crash" hidden><b>ACCIDENT</b><span>Retour en piste…</span></div>
   <div class="a-lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
@@ -492,6 +493,7 @@ async function arcOpen(cfg) {
       <div class="a-tile"><small>FANTÔME</small><b style="color:${cfg.ghostColor}">${esc2(cfg.ghostName.toUpperCase())}</b><span>son meilleur tour : ${fmt(cfg.ghostLap)}</span></div>
       <div class="a-tile"><small>TON RECORD</small><b data-k="rec">${best ? fmt(best) : "—"}</b><span>gardé dans ce navigateur</span></div></div>
     <div class="a-lvls" data-k="lvls" role="radiogroup" aria-label="Niveau"></div>
+    <div class="a-opps" data-k="opps" role="radiogroup" aria-label="Adversaire"></div>
     <p class="a-sub" data-k="help"></p>
     ${cfg.osm ? '<p class="a-hint">Bâtiments, port et tunnel : © les contributeurs d\'OpenStreetMap</p>' : cfg.osmTrack ? '<p class="a-hint">Tracé et décor : © les contributeurs d\'OpenStreetMap · trajectoire et télémétrie : OpenF1</p>' : ""}
     <p class="a-tip" data-k="tip" hidden>Astuce : les panneaux 3, 2, 1 au bord de la piste annoncent les gros freinages. Freine avant le virage, réaccélère à la sortie.</p>
@@ -530,6 +532,7 @@ async function arcOpen(cfg) {
     <h2 class="a-big" data-k="etitle"></h2>
     <div class="a-tiles"><div class="a-tile"><small>TON TOUR</small><b data-k="eyou"></b></div><div class="a-tile"><small data-k="eglab">${esc2(cfg.ghostName.toUpperCase())} (FANTÔME)</small><b data-k="eghost"></b></div></div>
     <div class="a-diff" data-k="ediff"></div>
+    <p class="a-hint" data-k="eg2" hidden></p>
     <div class="a-esecs" data-k="esecs" hidden></div>
     <div class="a-board" data-k="board"></div>
     <div class="a-unlock" data-k="unlock" hidden></div>
@@ -1027,6 +1030,8 @@ async function arcOpen(cfg) {
   const CARM = EXL >= 1 ? await arcCarModel(THREE) : null;
   const player = CARM ? arcCarFromModel(THREE, CARM, 0xd8231f, 0xf4f4f4, false) : arcMergeCar(THREE, arcCar(THREE, 0xd8231f, 0xf4f4f4, false, 1)); scene.add(player);
   const ghost = CARM ? arcCarFromModel(THREE, CARM, new THREE.Color(cfg.ghostColor).getHex(), 0, true) : arcMergeCar(THREE, arcCar(THREE, cfg.ghostColor, cfg.ghostColor, true)); scene.add(ghost);
+  // Fantôme d'un joueur (record en ligne ou mon record) : clone du fantôme du vainqueur, autre couleur ; visible pendant la préparation des programmes graphiques
+  const AF_COLOR = afColorFor(cfg.ghostColor), ghost2 = afCloneGhost(THREE, ghost, AF_COLOR); root.style.setProperty("--af-c", AF_COLOR); ghost2.visible = true; scene.add(ghost2);
 
   /* Fantôme : profil de vitesse tiré du tracé, calé sur le vrai meilleur tour ; départ arrêté */
   const START = N - 6, FIN = N + 6;          // la grille est 18 m avant la ligne ; un tour = de la grille à la ligne, +1 tour
@@ -1176,7 +1181,7 @@ async function arcOpen(cfg) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = WET ? .56 : .5;
   { // Toutes les matières simples deviennent physiques ; couleurs converties en linéaire, sinon tout paraît pastel
     const conv = new Map(), keep = new Set();
-    player.traverse((o) => o.isMesh && keep.add(o)); ghost.traverse((o) => o.isMesh && keep.add(o));
+    player.traverse((o) => o.isMesh && keep.add(o)); ghost.traverse((o) => o.isMesh && keep.add(o)); ghost2.traverse((o) => o.isMesh && keep.add(o));
     const special = new Map([[armco, { metalness: .55, roughness: .42 }], [fence, { metalness: .6, roughness: .4 }], [kerbMat, { roughness: WET ? .25 : .55 }]]);
     const toStd = (m) => { if (!m || !(m.isMeshLambertMaterial || m.isMeshPhongMaterial)) return m; if (conv.has(m)) return conv.get(m);
       const n = new THREE.MeshStandardMaterial({ map: m.map, color: m.map ? m.color.clone() : lin(m.color), transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, flatShading: m.flatShading, vertexColors: m.vertexColors, fog: m.fog, emissive: lin(m.emissive || 0), roughness: .9, metalness: 0, depthWrite: m.depthWrite, envMapIntensity: .3, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits });
@@ -1280,7 +1285,7 @@ async function arcOpen(cfg) {
       const rk = typeof ao._renderOverride === "function" ? "_renderOverride" : "renderOverride";   // renommée dans les versions récentes
       if (typeof ao[rk] === "function") { const ro = ao[rk].bind(ao);
         ao[rk] = (r, mat, ...rest) => { if (mat !== ao.normalMaterial) return ro(r, mat, ...rest);
-          const list = [player.userData.cs, ghost, rain, rlMesh, cloudsGrp, ...(fx ? fx.meshes : [])].filter(Boolean), vis = list.map((o) => o.visible);
+          const list = [player.userData.cs, ghost, ghost2, rain, rlMesh, cloudsGrp, ...(fx ? fx.meshes : [])].filter(Boolean), vis = list.map((o) => o.visible);
           list.forEach((o) => (o.visible = false)); ro(r, mat, ...rest); list.forEach((o, k) => (o.visible = vis[k])); }; } }
     bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(16, 16), .18, .4, .93); composer.addPass(bloomPass);
     // Flou de vitesse : l'image est étirée vers l'extérieur depuis le point de fuite, seulement sur les bords (le centre reste net)
@@ -1357,8 +1362,8 @@ async function arcOpen(cfg) {
   // Le tracé est dessiné une seule fois dans une image ; à chaque image on ne redessine que les deux points
   const mapBg = document.createElement("canvas"); mapBg.width = map.width; mapBg.height = map.height;
   { const c = mapBg.getContext("2d"); c.lineWidth = 6; c.strokeStyle = "#c9ccd2"; c.lineJoin = "round"; c.beginPath(); P.forEach((p, i) => { const [x, y] = mp(p); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.stroke(); }
-  const drawMap = (pp, gp) => { mctx.clearRect(0, 0, map.width, map.height); mctx.drawImage(mapBg, 0, 0);
-    const dot = (p, c) => { const [x, y] = mp(p); mctx.fillStyle = c; mctx.beginPath(); mctx.arc(x, y, 7, 0, 7); mctx.fill(); }; dot(gp, cfg.ghostColor); dot(pp, "#e10600"); const [x, y] = mp(pp); mctx.lineWidth = 2; mctx.strokeStyle = "#fff"; mctx.beginPath(); mctx.arc(x, y, 7, 0, 7); mctx.stroke(); };
+  const drawMap = (pp, gp, g2) => { mctx.clearRect(0, 0, map.width, map.height); mctx.drawImage(mapBg, 0, 0);
+    const dot = (p, c) => { const [x, y] = mp(p); mctx.fillStyle = c; mctx.beginPath(); mctx.arc(x, y, 7, 0, 7); mctx.fill(); }; if (gp) dot(gp, cfg.ghostColor); if (g2) dot(g2, AF_COLOR); dot(pp, "#e10600"); const [x, y] = mp(pp); mctx.lineWidth = 2; mctx.strokeStyle = "#fff"; mctx.beginPath(); mctx.arc(x, y, 7, 0, 7); mctx.stroke(); };
 
   /* Commandes */
   const down = new Set(); let capture = null;
@@ -1437,6 +1442,7 @@ async function arcOpen(cfg) {
       if (edge(9)) { if (state === "race" || state === "lights") pause(); else if (state === "pause") resume(); }
       if (edge(0) && (state === "menu" || state === "end") && scr("set").hidden && !root.querySelector(".a-reveal")) start();
       gp.buttons.forEach((b, n) => (padPrev[n] = b.value || (b.pressed ? 1 : 0))); }
+    if (window.ARC_DBG?.autoOn) return ARC_DBG.autoInput();
     return { steer: steer * set.sens, thr, brk };
   };
   const padPrev = [];
@@ -1452,6 +1458,12 @@ async function arcOpen(cfg) {
     buildGhost(lvlLap(set.lvl));
   }
   renderLvls();
+  // Adversaire : vainqueur du GP (par défaut), record en ligne ou mon record, avec ou sans le vainqueur en plus
+  const AFC = cfg.circuitId || "x", AFS = { ...afOppLoad(), mine: afMineGet(AFC), web: null, webWait: true };
+  let afP = null, afBoth = true, afName = "", afRec = null, afTrace = null; const afV = new THREE.Vector3(), afTag = q("g2tag");
+  const renderOpp = () => { q("opps").innerHTML = afOppHtml(AFS, fmt, esc2); };
+  renderOpp(); afOnlineBest(AFC).then((w) => { AFS.web = w; AFS.webWait = false; renderOpp(); });
+  root.addEventListener("change", (e) => { if (e.target.matches("[data-oppboth]")) { AFS.both = e.target.checked; afOppSave({ opp: AFS.opp, both: AFS.both }); } });
   q("elev").textContent = (ELEV >= 5 ? ` · ${Math.round(ELEV)} m de dénivelé` : "") + (cfg.wet ? " · piste mouillée" : "");
   let setFrom = "start";
   const openSet = () => { setFrom = state === "pause" ? "pause" : "start"; renderSet(); show("set"); };
@@ -1468,9 +1480,10 @@ async function arcOpen(cfg) {
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.add) { capture = b.dataset.add; renderSet(); return; }
     if (b.dataset.lvl) { set.lvl = +b.dataset.lvl; saveSet(); renderLvls(); return; }
+    if (b.dataset.opp) { AFS.opp = b.dataset.opp; afOppSave({ opp: AFS.opp, both: AFS.both }); renderOpp(); return; }
     if (b.dataset.rm) { const [a, i] = b.dataset.rm.split(":"); if (keys[a].length > 1) { keys[a].splice(+i, 1); saveKeys(); } renderSet(); return; }
     if (b.dataset.a === "go" || b.dataset.a === "restart") tiltOn();
-    ({ menu: () => { timers.forEach(clearTimeout); reset(); state = "menu"; dEl.hidden = true; show("start"); }, go: start, restart: start, set: openSet, setok: closeSet, setreset: () => { keys = JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); saveKeys(); renderSet(); }, pause, resume, quit, pick: () => { quit(); cfg.onPick?.(); },
+    ({ menu: () => { timers.forEach(clearTimeout); reset(); state = "menu"; dEl.hidden = true; renderOpp(); show("start"); }, go: start, restart: start, set: openSet, setok: closeSet, setreset: () => { keys = JSON.parse(JSON.stringify(ARC_DEFAULT_KEYS)); saveKeys(); renderSet(); }, pause, resume, quit, pick: () => { quit(); cfg.onPick?.(); },
       board: () => { show("board"); renderBoard(q("board2")); }, boardback: () => show("start"), boardsend: sendScore })[b.dataset.a]?.();
   });
 
@@ -1485,11 +1498,20 @@ async function arcOpen(cfg) {
       else if (k === "trees") scene.traverse((o) => { if (o.isInstancedMesh && o.name !== "arc-grass") o.visible = false; });
       else if (k === "pr07") { renderer.setPixelRatio(0.7); resize(); } else if (k === "pr05") { renderer.setPixelRatio(0.5); resize(); }
       else if (k === "big") scene.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.index && o.geometry.index.count / 3 > 8000 && o !== asphaltMat) o.visible = false; else if (o.isMesh && !o.isInstancedMesh && !o.geometry.index && o.geometry.attributes.position && o.geometry.attributes.position.count / 3 > 8000) o.visible = false; });
-      else if (k === "std") scene.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.isMeshPhysicalMaterial) { const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map, color: m.color, vertexColors: m.vertexColors, transparent: m.transparent, alphaTest: m.alphaTest, side: m.side }); } }); }, info: () => renderer.info.render, probe: (i, off, y) => { const o = P[i].clone().addScaledVector(L[i], off); o.y = H[i] + y; const rc = new THREE.Raycaster(o, L[i].clone().multiplyScalar(Math.sign(off) || 1).setY(0).normalize(), 0, 30); rc.camera = camera; return rc.intersectObjects(scene.children, true).slice(0, 4).map((h) => [h.distance.toFixed(2), h.object.type, h.object.material && h.object.material.color && h.object.material.color.getHexString(), h.object.material && h.object.material.type]); }, terr: (i, off) => { const o = P[i].clone().addScaledVector(L[i], off); return [H[i], terrH(o.x, o.z), groundH(o.x, o.z)]; }, speed: (v) => { car.v = v; }, steer: (v) => { steerS = v; } };
+      else if (k === "std") scene.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.isMeshPhysicalMaterial) { const m = o.material; o.material = new THREE.MeshLambertMaterial({ map: m.map, color: m.color, vertexColors: m.vertexColors, transparent: m.transparent, alphaTest: m.alphaTest, side: m.side }); } }); }, info: () => renderer.info.render, probe: (i, off, y) => { const o = P[i].clone().addScaledVector(L[i], off); o.y = H[i] + y; const rc = new THREE.Raycaster(o, L[i].clone().multiplyScalar(Math.sign(off) || 1).setY(0).normalize(), 0, 30); rc.camera = camera; return rc.intersectObjects(scene.children, true).slice(0, 4).map((h) => [h.distance.toFixed(2), h.object.type, h.object.material && h.object.material.color && h.object.material.color.getHexString(), h.object.material && h.object.material.type]); }, terr: (i, off) => { const o = P[i].clone().addScaledVector(L[i], off); return [H[i], terrH(o.x, o.z), groundH(o.x, o.z)]; }, speed: (v) => { car.v = v; }, steer: (v) => { steerS = v; },
+    // Pilote automatique de test (?arcdebug, ARC_DBG.autoOn = true) : vise la trajectoire idéale un peu devant, freine sous la vitesse conseillée
+    autoOn: false, autoInput: () => { const i = car.i, j = (i + 6 + Math.floor(Math.max(0, car.v) / 7)) % N, tx = P[j].x + L[j].x * RL[j], tz = P[j].z + L[j].z * RL[j];
+      let e = Math.atan2(tx - car.x, tz - car.z) - car.h; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI;
+      let vr = 1e9; for (let k = 0; k < 40; k++) vr = Math.min(vr, vRec[(i + k) % N] + k * 1.2); const over = car.v - vr;
+      return { steer: Math.max(-1.5, Math.min(1.5, e * 3)), thr: over > 0 ? 0 : 1, brk: over > 2 ? 1 : 0 }; } };
   const nearest = (x, z) => { let bi = idx, bd = Infinity; for (let k = -25; k <= 60; k++) { const i = (idx + k + N) % N, dx = P[i].x - x, dz = P[i].z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; bi = i; } } return [bi, (x - P[bi].x) * L[bi].x + (z - P[bi].z) * L[bi].z]; };
   const lights = root.querySelector(".a-lights"), dEl = root.querySelector(".a-delta");
   function start() {
     timers.forEach(clearTimeout); timers = []; reset(); resetSecs(); fx.clear(); state = "lights"; show(null); son.start();
+    { const src = AFS.opp === "web" ? AFS.web : AFS.opp === "moi" ? AFS.mine : null, tr = src && afDecode(src.trace, src.ms);
+      // Trace d'une autre version du tracé (longueur différente de plus de 1 %) : on l'écarte
+      afP = tr && Math.abs(tr.sEnd - FIN * DS) < FIN * DS * 0.01 ? afPlayer(tr) : null; afBoth = !afP || AFS.both;
+      afName = afP ? (AFS.opp === "moi" ? "Mon record" : src.name) : ""; afTag.textContent = afName; afRec = afRecorder(); afTrace = null; q("eg2").hidden = true; }
     lights.hidden = false; dEl.hidden = true; setT("lap", fmt(0));
     // Nouveau départ : l'écart de la course précédente ne doit pas rester affiché
     setT("delta", fmtD(0)); dCls = "a-hud a-delta"; dEl.className = dCls; revT = 0; acc = 0; thrS = 0; crash = 0; crashFx = false;
@@ -1501,6 +1523,11 @@ async function arcOpen(cfg) {
   function resume() { if (state !== "pause") return; t0 += performance.now() - pausedAt; state = "race"; show(null); son.start(); }
   function finish(t) {
     state = "end"; const d = t - GHOST_TOTAL, win = d < 0;
+    // Trace du tour : gardée comme « mon record » si c'est le meilleur temps de ce navigateur sur le circuit (tous niveaux), envoyée avec le temps
+    { const ax = car.x - P[idx].x, az = car.z - P[idx].z; afTrace = afRec ? afRec.end(FIN * DS, t, ax * L[idx].x + az * L[idx].z) : null; afRec = null;
+      let nm = "Moi"; try { nm = localStorage.getItem(ARC_PSEUDO) || nm; } catch {}
+      if (afTrace && afMineSave(AFC, { name: nm, ms: Math.round(t * 1000), lvl: set.lvl, trace: afTrace })) AFS.mine = afMineGet(AFC);
+      if (afP) { const e = q("eg2"), dd = t - afP.total; e.textContent = `Face à ${afName} : ${fmtD(dd)}`; e.hidden = false; } }
     while (secI < 3) secDone(t);
     // Où le temps s'est joué : les trois secteurs face au fantôme
     const es = q("esecs"), loss = secT.map((s) => s.you - s.gh), wk = loss.indexOf(Math.max(...loss));
@@ -1539,8 +1566,9 @@ async function arcOpen(cfg) {
     if (name.length < 2) { note.textContent = "Choisis un pseudo de 2 à 16 caractères."; inp.focus(); return; }
     try { localStorage.setItem(ARC_PSEUDO, name); } catch {}
     const btn = el.querySelector('[data-a="boardsend"]'), ms = Math.round(boardT * 1000); btn.disabled = true; boardSent = true;
-    try { const r = await arcBoardSend(cfg.circuitId || "x", set.lvl, name, ms), top = await arcBoardTop(cfg.circuitId || "x", set.lvl); fillTop(el, top.rows, ms);
-      note.textContent = r.rank ? `Temps enregistré : tu es ${r.rank === 1 ? "1er" : r.rank + "e"}${r.online ? " au classement en ligne" : " dans ce navigateur"}.` : "Temps enregistré."; el.querySelector(".a-send")?.remove(); }
+    try { const r = await arcBoardSend(cfg.circuitId || "x", set.lvl, name, ms, afTrace), top = await arcBoardTop(cfg.circuitId || "x", set.lvl); fillTop(el, top.rows, ms);
+      note.textContent = r.rank ? `Temps enregistré : tu es ${r.rank === 1 ? "1er" : r.rank + "e"}${r.online ? " au classement en ligne" : " dans ce navigateur"}.` : "Temps enregistré."; el.querySelector(".a-send")?.remove();
+      if (r.online && afTrace) afOnlineBest(AFC).then((w) => { if (w) { AFS.web = w; renderOpp(); } }); }
     catch { boardSent = false; btn.disabled = false; note.textContent = "Envoi impossible pour le moment. Réessaie dans un instant."; }
   }
   // Récompense : écran de révélation animé (rayons, confetti, objet qui jaillit), une étape par récompense
@@ -1703,9 +1731,12 @@ async function arcOpen(cfg) {
       acc += el; let n = 0;
       while (acc >= STEP && n < 15) { prev.x = car.x; prev.z = car.z; prev.h = car.h; step(STEP, inp); acc -= STEP; n++; }
       const t = (now - t0) / 1000; setT("lap", fmt(t));
+      // Trace du tour : distance le long de la piste depuis la grille et écart latéral au milieu
+      const afX = car.x - P[idx].x, afZ = car.z - P[idx].z, afS = progress * DS + afX * T[idx].x + afZ * T[idx].z;
+      afRec?.push(afS, t, afX * L[idx].x + afZ * L[idx].z);
       while (secI < 2 && progress >= SB[secI]) secDone(t);
       if (halfway && progress >= FIN) { finish(t); }
-      else if (progress > 30) { const pi = Math.max(0, Math.min(FIN, progress)), delta = t - gT[Math.floor(pi)]; setT("delta", fmtD(delta)); const c = "a-hud a-delta " + (delta < 0 ? "ahead" : "behind"); if (c !== dCls) { dCls = c; dEl.className = c; } }
+      else if (progress > 30) { const pi = Math.max(0, Math.min(FIN, progress)), delta = t - (afP ? afP.timeAt(afS) : gT[Math.floor(pi)]); setT("delta", fmtD(delta)); const c = "a-hud a-delta " + (delta < 0 ? "ahead" : "behind"); if (c !== dCls) { dCls = c; dEl.className = c; } }
     } else { acc = 0; prev.x = car.x; prev.z = car.z; prev.h = car.h; }
     const al = state === "race" ? acc / STEP : 1; let dh = car.h - prev.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
     const rx = prev.x + (car.x - prev.x) * al, rz = prev.z + (car.z - prev.z) * al, rh = prev.h + dh * al;
@@ -1718,7 +1749,13 @@ async function arcOpen(cfg) {
     const gf = ((sAbs / DS) % N + N) % N, gi = Math.floor(gf) % N, rlo = RL[gi] + (RL[(gi + 1) % N] - RL[gi]) * (gf - Math.floor(gf));
     const gp = curve.getPointAt(uG), gtan = curve.getTangentAt(uG), side = 2 * Math.max(0, 1 - sG / 150) + rlo * Math.min(1, sG / 150);
     ghost.position.set(gp.x - gtan.z * side, hS(sAbs), gp.z + gtan.x * side); ghost.rotation.set(-Math.atan(grade(Math.floor(sAbs / DS) % N)), Math.atan2(gtan.x, gtan.z), 0);
-    ghost.visible = state !== "menu";
+    ghost.visible = state !== "menu" && afBoth;
+    // Fantôme du joueur choisi : sa distance à l'instant t, son écart latéral, son cap (suit les changements de ligne) ; masqué quand il se confond avec la voiture
+    if (afP && state !== "menu") { const s2 = afP.at(tg), a2 = START * DS + s2, u2 = (a2 % LEN) / LEN, p2 = curve.getPointAt(u2), t2 = curve.getTangentAt(u2), l2 = afP.latAt(s2);
+      ghost2.position.set(p2.x - t2.z * l2, hS(a2), p2.z + t2.x * l2);
+      ghost2.rotation.set(-Math.atan(grade(Math.floor(a2 / DS) % N)), Math.atan2(t2.x, t2.z) - Math.atan((afP.latAt(s2 + 3) - afP.latAt(s2 - 3)) / 6), 0);
+      ghost2.visible = Math.hypot(ghost2.position.x - player.position.x, ghost2.position.z - player.position.z) > 3.2 || state === "end"; }
+    else ghost2.visible = false;
     // Voiture du joueur, inclinée dans les montées et descentes
     player.position.set(rx, car.y, rz); player.rotation.set(-Math.atan(car.gr || 0), rh, 0);
     const spin = car.v * dt / 0.36; player.userData.wheels.forEach((w) => { w.spin.rotation.x += spin; if (w.front) w.g.rotation.y = steerS * 0.3; });
@@ -1736,6 +1773,7 @@ async function arcOpen(cfg) {
       camPos.set(rx, camY, rz).addScaledVector(back, -6.0); camLook.set(rx, car.y + 0.9 + (car.gr || 0) * 6, rz).addScaledVector(back, 6); }
     else { camPos.set(rx, car.y + 1.12, rz).addScaledVector(fwd, -0.55); camLook.copy(camPos).addScaledVector(fwd, 30).setY(H[(car.i + car.dir * 10 + N) % N] + 1.0); }
     camera.position.copy(camPos); camera.lookAt(camLook);
+    afTagPlace(afTag, ghost2, camera, renderer.domElement.clientWidth, renderer.domElement.clientHeight, afV);
     // Accident : secousse de caméra brève qui s'amortit, bandeau « ACCIDENT » le temps de l'arrêt
     if (crash > 1.2) { const k = (crash - 1.2) * 0.5; camera.position.x += (Math.random() - .5) * k; camera.position.y += (Math.random() - .5) * k * .6; }
     const crOn = crash > 0 && (state === "race" || state === "pause"); if (crOn !== crashShown) { crashShown = crOn; crashEl.hidden = !crOn; }
@@ -1752,7 +1790,7 @@ async function arcOpen(cfg) {
     // Zone d'ombre calée devant la voiture (là où l'on regarde) : les ombres du décor apparaissent loin devant, plus sous nos yeux
     const sx = rx + fwd.x * SH_AHEAD, sz = rz + fwd.z * SH_AHEAD; sun.target.position.set(sx, car.y, sz); sun.position.copy(sun.target.position).addScaledVector(SUN, 400);
     const kmh = Math.round(Math.abs(car.v) * 3.6); setT("spd", String(kmh)); gbUpdate(dt, inp.thr, inp.brk); son.update({ rpm: gb.rpm, thr: inp.thr, brk: inp.brk, v: car.v, cut: gb.shift === 1, blip: gb.shift === -1, quiet: state !== "race" && state !== "lights" }); setT("gear", car.v < -0.3 ? "R" : car.v < 0.5 ? "N" : String(gb.g));
-    drawMap(player.position, ghost.position);
+    drawMap(player.position, ghost.visible ? ghost.position : null, ghost2.visible ? ghost2.position : null);
     if (set.line) rlUpdate();
     // Lignes de vitesse au-delà de 250 km/h, très discrètes
     const o = state === "race" ? Math.round(Math.max(0, Math.min(1, (car.v - 69) / 20)) * 20) / 20 : 0; if (o !== fxO) { fxO = o; speedFx.style.opacity = o; }
@@ -1820,10 +1858,14 @@ async function arcBoardTop(c, l) {
   const r = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=name,ms,lvl&circuit=eq.${c}&order=ms.asc&limit=10`, { headers: arcBoardHeaders() });
   if (!r.ok) throw new Error("board"); return { online: true, rows: await r.json() };
 }
-async function arcBoardSend(c, l, name, ms) {
+async function arcBoardSend(c, l, name, ms, trace) {
   if (!arcOnline()) { arcLocalAdd(c, l, name, ms); return { online: false, rank: arcLocalAll(c).findIndex((e) => e.ms === ms) + 1 }; }
   const h = { ...arcBoardHeaders(), "Content-Type": "application/json" };
-  const r = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores`, { method: "POST", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify({ circuit: c, lvl: l, name, ms }) });
+  const post = (b) => fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores`, { method: "POST", headers: { ...h, Prefer: "return=minimal" }, body: JSON.stringify(b) });
+  // Avec la trace du tour (fantôme pour les autres joueurs) ; si la base la refuse (colonne pas encore créée), envoi du temps seul, sans rien afficher
+  const tr = trace && afDecode(trace, ms) ? trace : null;
+  let r = await post(tr ? { circuit: c, lvl: l, name, ms, trace: tr } : { circuit: c, lvl: l, name, ms });
+  if (!r.ok && tr) r = await post({ circuit: c, lvl: l, name, ms });
   if (!r.ok) throw new Error("send");
   const q2 = await fetch(`${ARC_BOARD.url}/rest/v1/arcade_scores?select=id&circuit=eq.${c}&ms=lt.${ms}`, { headers: { ...h, Prefer: "count=exact", Range: "0-0" } });
   const tot = +(q2.headers.get("content-range") || "").split("/")[1]; return { online: true, rank: Number.isFinite(tot) ? tot + 1 : null };

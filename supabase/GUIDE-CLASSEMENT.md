@@ -30,3 +30,26 @@ create policy "ajout pour tous" on public.arcade_scores for insert to anon with 
 ```
 
 Limite connue : comme le jeu tourne dans le navigateur, un joueur motivé peut toujours envoyer un faux temps plausible. Les garde-fous écartent les temps impossibles, pas la triche fine.
+
+## Fantômes
+
+Le jeu peut faire courir contre le tour d'un autre joueur (« Record en ligne » sur l'écran de départ). Pour cela, chaque temps envoyé emporte aussi la **trace** du tour : le temps de passage tous les 10 m et un écart latéral grossier, en texte compact (préfixe `g1.`, environ 1,5 à 2 Ko pour Monza ou Spa).
+
+Tant que la colonne n'existe pas, le jeu marche comme avant : il envoie le temps seul, sans rien afficher, et l'option « Record en ligne » reste grisée. Pour l'activer : **SQL Editor** → **New query**, coller puis **Run** :
+
+```sql
+alter table public.arcade_scores add column trace text;
+alter table public.arcade_scores add constraint trace_forme check (
+  trace is null or (char_length(trace) <= 8000 and trace ~ '^g1\.[A-Za-z0-9+/=]+$')
+);
+-- Pour trouver vite le meilleur temps avec trace d'un circuit
+create index arcade_scores_trace on public.arcade_scores (circuit, ms) where trace is not null;
+-- Recharge le schéma de l'API tout de suite (sinon quelques minutes d'attente)
+notify pgrst, 'reload schema';
+```
+
+Les droits ne changent pas : les règles existantes (« lecture pour tous » en lecture, « ajout pour tous » en ajout, sans restriction de colonnes) couvrent la nouvelle colonne. Toujours aucune modification ni suppression possible avec la clé publique.
+
+Vérification : `…/rest/v1/arcade_scores?select=name,ms,trace&limit=1` (avec l'en-tête `apikey`) doit répondre une liste au lieu de l'erreur « column arcade_scores.trace does not exist ». Les temps déjà enregistrés n'ont pas de trace : le fantôme en ligne apparaît dès qu'un joueur envoie un temps après la mise à jour (le jeu prend le meilleur temps du circuit qui a une trace).
+
+Limite connue : comme le temps lui-même, une trace peut être fabriquée par un joueur motivé. Le jeu écarte une trace dont la durée ne correspond pas au temps (à 0,1 s près) ou dont la longueur ne correspond pas au circuit.
